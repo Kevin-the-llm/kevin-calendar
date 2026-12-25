@@ -140,5 +140,13 @@ void main() {
     await tapOn(tester, find.text('OK'));
 
     expect(find.bySemanticsLabel(RegExp('^Walk, .*2:00 pm to .*3:30 am')), findsOneWidget);
+
+    await tapOn(tester, find.text('Walk'));
+    await tapOn(tester, find.byTooltip('More'));
+    await tapOn(tester, find.text('Change length…'));
+    await tapOn(tester, find.text('PM'));
+    await tapOn(tester, find.text('OK'));
+
+    expect(find.bySemanticsLabel(RegExp('^Walk, .*2:00 to 3:30 pm')), findsOneWidget);
   });
 }

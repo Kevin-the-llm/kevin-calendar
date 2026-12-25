@@ -159,12 +159,10 @@ class EventDraft {
   /// Changes the day of the end, and keeps its time.
   void setEndDay(DateTime day) => end = day.add(end.difference(dayOf(end)));
 
-  /// Sets the time of the end. An earlier time than the start's means the next
-  /// day, like 10 pm to 1 am.
+  /// Sets the time of the end.
   void setEndTime(Duration timeOfDay) {
-    final onSameDay = dayOf(start) == dayOf(end) || end.difference(start) < oneDay;
-    end = dayOf(onSameDay ? start : end).add(timeOfDay);
-    if (endTimeZone == null && end.isBefore(start)) end = addDays(dayOf(end), 1).add(timeOfDay);
+    final hasTwoZones = endTimeZone != null;
+    end = endAtTime(start, end, timeOfDay, canBeBeforeStart: hasTwoZones);
   }
 
   /// Why this can't be saved, in words to show, or null.

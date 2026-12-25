@@ -80,11 +80,7 @@ Future<DateTime?> _askForEnd(BuildContext context, CalendarData data, CalendarEn
     return lastDay == null ? null : addDays(lastDay, 1);
   }
   final time = await pickTime(context, entry.end, data);
-  if (time == null) return null;
-  final end = dayOf(entry.end).add(time);
-  // Like in the editor, an earlier time is on the next day.
-  final isNextDay = !end.isAfter(entry.start);
-  return isNextDay ? end.add(oneDay) : end;
+  return time == null ? null : endAtTime(entry.start, entry.end, time);
 }
 
 /// Deletes what [instance] shows, after a question when it repeats. Returns

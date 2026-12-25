@@ -11,6 +11,21 @@ DateTime dayOf(DateTime clockTime) => DateTime.utc(clockTime.year, clockTime.mon
 /// The day [count] days after [day], or before it when negative.
 DateTime addDays(DateTime day, int count) => DateTime.utc(day.year, day.month, day.day + count);
 
+/// The [end] of something, moved to [timeOfDay]. What is shorter than a day stays
+/// so: an earlier time than the start's means the next day, like 10 pm to 1 am.
+DateTime endAtTime(
+  DateTime start,
+  DateTime end,
+  Duration timeOfDay, {
+  bool canBeBeforeStart = false,
+}) {
+  final isShort = dayOf(start) == dayOf(end) || end.difference(start) < oneDay;
+  final day = isShort ? dayOf(start) : dayOf(end);
+  final newEnd = day.add(timeOfDay);
+  if (newEnd.isBefore(start) && !canBeBeforeStart) return addDays(day, 1).add(timeOfDay);
+  return newEnd;
+}
+
 /// The first day of the month [count] months after [day]'s month.
 DateTime addMonths(DateTime day, int count) => DateTime.utc(day.year, day.month + count);
 
