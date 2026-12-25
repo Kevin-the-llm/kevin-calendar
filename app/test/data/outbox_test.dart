@@ -114,6 +114,22 @@ void main() {
     expect(titles(), isNot(contains('Buy stamps')));
   });
 
+  test('an event whose answer got lost can be changed, and its delete taken back', () async {
+    api.losesNextAnswer = true;
+    await data.createEvent(_stamps);
+    await leaveHome();
+    await change('Buy stamps', {'title': 'Post cards'});
+    expect((await data.event(find('Post cards'))).title, 'Post cards');
+
+    final undo = await data.deleteEvent(find('Post cards'));
+    expect(titles(), isNot(contains('Post cards')));
+    await undo();
+    await comeHome();
+
+    expect(titles(), contains('Post cards'));
+    expect(api.sent.where((call) => call == 'delete'), isEmpty);
+  });
+
   test('a delete can be taken back away from home', () async {
     await leaveHome();
     final undo = await data.deleteEvent(find('Walk'));

@@ -40,7 +40,7 @@ class Outbox {
   /// The changes to draw, also those that home has but the app hasn't seen yet.
   Iterable<PendingChange> get changes => _changes;
 
-  /// The event with this id, if home never heard of it.
+  /// The new event with this id, if home hasn't said yet that it has it.
   PendingChange? findUnsentNew(String eventId) {
     for (final change in _changes) {
       final isNew = change.kind == PendingKind.create && change.eventId == eventId;

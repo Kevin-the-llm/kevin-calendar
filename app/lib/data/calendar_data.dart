@@ -302,9 +302,10 @@ class CalendarData extends ChangeNotifier {
   /// One event in full, as the person opened it from [instance].
   Future<Event> event(Instance instance) async {
     final unsentEvent = _outbox.findUnsentNew(instance.eventId);
-    if (unsentEvent != null) return Event.fromJson(unsentEvent.fields);
-    var event = await _readEvent(instance.eventId);
     final recurrenceId = instance.recurrenceId;
+    var event = unsentEvent == null
+        ? await _readEvent(instance.eventId)
+        : Event.fromJson(unsentEvent.fields);
     // A changed occurrence is an event of its own, with its own times.
     final isOfSeries = instance.eventId == instance.seriesId;
     if (isOfSeries && recurrenceId != null) event = event.occurrence(recurrenceId);
@@ -381,14 +382,16 @@ class CalendarData extends ChangeNotifier {
       eventId: scope == null ? instance.eventId : instance.seriesId!,
       scope: scope,
     );
-    final unsentEvent = _outbox.findUnsentNew(instance.eventId);
+    // Home may have an event that went out, even when no answer came.
+    final newEvent = _outbox.findUnsentNew(instance.eventId);
+    final wasNeverSent = newEvent != null && !newEvent.wasSent;
     // Undoing "this and following" gives the series its old rule back.
     final needsOldRule = scope?.covers == RepeatScope.following;
     final series = needsOldRule ? await _readEvent(change.eventId) : null;
     await _save(change);
     return () async {
-      if (unsentEvent != null) {
-        await _outbox.add(unsentEvent);
+      if (wasNeverSent) {
+        await _outbox.add(newEvent);
       } else if (_outbox.canTakeBack(change)) {
         await _outbox.remove(change);
       } else {
