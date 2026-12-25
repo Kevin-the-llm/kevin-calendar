@@ -41,6 +41,7 @@ Every setting is an environment variable.
 | `KEVINCAL_DB` | The store's file, default `/data/kevincal.db` |
 | `KEVINCAL_TZ` | The time zone of people who never picked one, default `TZ`, then UTC |
 | `KEVINCAL_LIBRECHAT_EMAIL`, `KEVINCAL_LIBRECHAT_PASSWORD` | Optional: the service's own LibreChat login, to ask Kevin. Its `calendar-helper` entry must have no tools. Without them all but Kevin works |
+| `KEVINCAL_DEBUG_DIR` | Where the app's debug reports are kept, default `debug-reports` next to the store's file |
 | `KEVINCAL_VPN_NETS` | Your VPN's client networks, so the app can say how it connected |
 | `KEVINCAL_LOG_KEY` | Optional: the key that hides ids in the logs, so they match across restarts |
 | `KEVINCAL_PORT`, `KEVINCAL_METRICS_PORT` | The API (8080) and Prometheus `/metrics` (9100). `/metrics` has no login: never publish 9100 |
@@ -61,6 +62,15 @@ network. If it is wrong, the whole household shares one limit.
 Kevin's prompts are in `server/kevincal/kevin/prompts/`. After a change to one, run
 `python -m kevincal.kevin.evaluate` where the service runs. It tries made-up cases
 on the real model.
+
+## Debug reports
+
+The settings have "Send debug logs", and after a crash the app asks once. The
+person sees every line before it goes. The app's log holds event names, statuses and
+stack traces, and no words of events. The server keeps the 50 newest reports as JSON
+files, and asks Kevin what went wrong. To read them:
+
+    kubectl -n kevin exec deploy/<calendar deployment> -- ls /data/debug-reports
 
 ## What a pull request goes through
 

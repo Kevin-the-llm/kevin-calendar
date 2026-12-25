@@ -454,6 +454,16 @@ Future<void> _letKevinFillInAnEvent(WidgetTester tester) async {
   await _waitUntilGone(tester, find.byTooltip('Close without saving'));
 }
 
+/// Sends the app's log. The demo keeps it to itself, and has its own answer.
+Future<void> _sendDebugLogs(WidgetTester tester) async {
+  await _openSettings(tester);
+  await _tapWhenShown(tester, find.text('Send debug logs'));
+  await _tapWhenShown(tester, find.text('Send'));
+  await _waitFor(tester, find.text('Kevin says'));
+  await _tapWhenShown(tester, find.byTooltip('Back').last);
+  await _leaveSettings(tester);
+}
+
 /// A phone has the calendars and the settings in a drawer. A wide window shows
 /// them all the time.
 bool _hasDrawer() => find.byType(PhoneTopBar).evaluate().isNotEmpty;
@@ -505,6 +515,7 @@ void main() {
     await _shareWithOtherApps(tester);
     await _chooseDarkTheme(tester);
     await _importAndExport(tester);
+    await _sendDebugLogs(tester);
     if (onAndroid) await _ringOnThePhone(tester);
     _report(null);
     // The test fails if the page still holds this at the end.

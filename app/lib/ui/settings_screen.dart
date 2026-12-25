@@ -7,6 +7,7 @@ import 'add_calendar.dart';
 import 'calendar_settings.dart';
 import 'calendar_view.dart';
 import 'dates.dart';
+import 'debug_log.dart';
 import 'editor_rows.dart';
 import 'export.dart';
 import 'import_screen.dart';
@@ -69,6 +70,18 @@ class SettingsScreen extends StatelessWidget {
                   const SizedBox(height: 24),
                   const SettingsHeading('Connection'),
                   ConnectionRow(api: data.api),
+                  const SizedBox(height: 24),
+                  const SettingsHeading('Help'),
+                  EditorCard(
+                    rows: [
+                      EditorRow(
+                        icon: Icons.bug_report_outlined,
+                        onTap: () => openDebugLog(context, data, isAfterCrash: false),
+                        trailing: const EditorIcon(Icons.chevron_right),
+                        child: const Text('Send debug logs'),
+                      ),
+                    ],
+                  ),
                   const SizedBox(height: 24),
                   Align(
                     alignment: Alignment.centerLeft,

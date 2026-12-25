@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevincalendar/data/calendar_file.dart';
+import 'package:kevincalendar/data/debug_report.dart';
 import 'package:kevincalendar/data/kevin.dart';
 import 'package:kevincalendar/data/models.dart';
 
@@ -97,6 +98,21 @@ void main() {
     expect((read.title, read.location), (draft['title'], draft['location']));
     expect((read.start, read.end, read.rrule), (draft['start'], draft['end'], draft['rrule']));
     expect([for (final part in read.unsure) part.name], example['unsure']);
+  });
+
+  test('DebugReport reads its example, and has what the app sent', () {
+    final example = _readExample('DebugReport');
+    final report = DebugReport.fromJson(example);
+    final sent = NewDebugReport(
+      isAfterCrash: true,
+      appVersion: '1.0.0',
+      platform: 'android 15',
+      note: '',
+      lines: const ['started'],
+    );
+
+    expect((report.id, report.analysis), (example['id'], example['analysis']));
+    expect(example.keys, containsAll(sent.toJson().keys));
   });
 
   test('KevinAnswer reads its example', () {

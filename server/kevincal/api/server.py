@@ -20,6 +20,7 @@ from ..store.answers import AnswerStore
 from ..store.calendars import CalendarStore, NotAllowed, NotFound, ReadOnlyCalendar
 from ..store.changes import ChangeStore
 from ..store.database import Database
+from ..store.debug_reports import DebugReportStore
 from ..store.events import EventStore
 from ..store.exporter import Exporter
 from ..store.feed_tokens import FeedTokenStore
@@ -28,7 +29,7 @@ from ..store.series import SeriesStore
 from ..store.people import PeopleStore
 from ..store.shares import ShareStore
 from ..store.subscriptions import SubscriptionStore
-from . import feed_calls, file_calls, kevin_calls, validate
+from . import debug_calls, feed_calls, file_calls, kevin_calls, validate
 from .auth import LibreChatAuth, LoginCheckDown
 from .calls import PATHS_WITHOUT_LOGIN, ROUTES
 from .connection import is_post_quantum
@@ -58,6 +59,7 @@ CALLS_WITHOUT_KEY = (
     feed_calls.refresh_subscription,
     kevin_calls.post_quick_add,
     kevin_calls.post_ask,
+    debug_calls.post_debug_report,
 )
 
 MAX_CONNECTIONS = 200
@@ -87,6 +89,7 @@ class Services:
     changes: ChangeStore
     answers: AnswerStore
     kevin: CalendarKevin
+    debug_reports: DebugReportStore
     metrics: Registry
     vpn_networks: list
     live_connections: LiveConnections = dataclasses.field(default_factory=LiveConnections)

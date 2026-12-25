@@ -7,6 +7,7 @@ import dataclasses
 
 from . import (
     calendar_calls,
+    debug_calls,
     event_calls,
     feed_calls,
     file_calls,
@@ -81,6 +82,7 @@ ROUTES = [
     *feed_calls.ROUTES,
     *file_calls.ROUTES,
     *kevin_calls.ROUTES,
+    *debug_calls.ROUTES,
     *share_calls.ROUTES,
     *sync_calls.ROUTES,
     *zone_calls.ROUTES,

@@ -19,6 +19,7 @@ object CalendarEngine {
     fun get(context: Context): FlutterEngine {
         engine?.let { return it }
         val app = context.applicationContext
+        CrashNotes(app).install()
         val newEngine = FlutterEngine(app)
         bridge = Bridge(app, newEngine.dartExecutor.binaryMessenger)
         newEngine.dartExecutor.executeDartEntrypoint(DartExecutor.DartEntrypoint.createDefault())

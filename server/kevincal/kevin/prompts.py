@@ -18,6 +18,9 @@ DAYS_LISTED = 21
 LONGEST_TITLE = 120
 LONGEST_PLACE = 80
 LONGEST_CALENDAR_NAME = 40
+LONGEST_NOTE = 1000
+LONGEST_LOG_LINE = 300
+LONGEST_LOG = 12_000
 
 
 @functools.cache
@@ -90,6 +93,30 @@ def ask_prompt(question, now, time_zone, events, free_times, time_format):
         free=_write_free_times(free_times),
         question=one_line(question, len(question)),
         time_example="2:30 pm" if time_format == "12h" else "14:30")
+
+
+def crash_prompt(report, now):
+    """Asks what went wrong, from the log in a debug report."""
+    return fill(
+        "crash",
+        now=f"Now it is {now:%Y-%m-%d %H:%M} UTC.",
+        app=one_line(f"{report['app_version']}, {report['platform']}", LONGEST_NOTE),
+        reason="the app stopped" if report["reason"] == "crash" else "the person chose to",
+        note=one_line(report["note"], LONGEST_NOTE) or "nothing",
+        log=_write_log(report["lines"]))
+
+
+def _write_log(lines):
+    """Returns the newest lines that fit, because an error is near the end."""
+    written = []
+    room = LONGEST_LOG
+    for line in reversed(lines):
+        line = "| " + one_line(line, LONGEST_LOG_LINE)
+        room -= len(line)
+        if room < 0:
+            break
+        written.append(line)
+    return "\n".join(reversed(written))
 
 
 def _write_events(events):

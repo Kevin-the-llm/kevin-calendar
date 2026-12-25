@@ -1,4 +1,5 @@
-"""What the calendar asks Kevin: an event from a sentence, and a question.
+"""What the calendar asks Kevin: an event from a sentence, a question, and what
+went wrong in the app.
 
 Nothing here is kept or logged, except for how often and how long.
 """
@@ -53,6 +54,12 @@ class CalendarKevin:
         answer, used = self._ask(
             "ask", prompt, lambda answer: guard.read_answer(answer, question, len(events)))
         return {"answer": answer, "sources": [events[number - 1].instance for number in used]}
+
+    def explain_report(self, report):
+        """Returns a few lines about what went wrong, from the app's log."""
+        prompt = prompts.crash_prompt(report, self.clock())
+        own_words = "\n".join(report["lines"])
+        return self._ask("crash", prompt, lambda answer: guard.read_explanation(answer, own_words))
 
     def _ask(self, feature, prompt, read):
         """Returns what read() makes of Kevin's answer, and counts how it went."""
