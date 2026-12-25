@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.3.0...v0.4.0) (2026-12-25)
+
+
+### Features
+
+* keep calendars and events on the server ([#13](https://github.com/Kevin-the-llm/kevin-calendar/issues/13)) ([27fd206](https://github.com/Kevin-the-llm/kevin-calendar/commit/27fd20694e70adbdc3a9080dcba2dcb2c53aa609))
+
 ## [0.3.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.2.0...v0.3.0) (2026-12-25)
 
 
