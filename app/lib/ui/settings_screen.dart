@@ -1,6 +1,8 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_data.dart';
+import '../platform/notices.dart';
 import 'calendar_settings.dart';
 import 'calendar_view.dart';
 import 'dates.dart';
@@ -52,6 +54,9 @@ class SettingsScreen extends StatelessWidget {
                   const SizedBox(height: 24),
                   const SettingsHeading('Calendars'),
                   EditorCard(rows: _buildCalendarRows(context)),
+                  const SizedBox(height: 24),
+                  const SettingsHeading('Notifications'),
+                  const EditorCard(rows: [_NoticeRow()]),
                   const SizedBox(height: 24),
                   const SettingsHeading('Theme'),
                   _buildThemeChoice(context),
@@ -162,5 +167,59 @@ class SettingsScreen extends StatelessWidget {
     ],
     selected: {data.settings.theme},
     onSelectionChanged: (selected) => _change(context, 'theme', selected.single),
+  );
+}
+
+/// Says whether this phone or browser shows reminders. A tap asks for it.
+class _NoticeRow extends StatefulWidget {
+  const _NoticeRow();
+
+  @override
+  State<_NoticeRow> createState() => _NoticeRowState();
+}
+
+class _NoticeRowState extends State<_NoticeRow> {
+  /// Null until it is known.
+  NoticeState? _state;
+
+  /// Android answers in a window of its own. The answer is there after it.
+  late final _lifecycle = AppLifecycleListener(onResume: _read);
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle;
+    _read();
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _read() async {
+    final state = await readNoticeState();
+    if (mounted) setState(() => _state = state);
+  }
+
+  Future<void> _ask() async {
+    if (_state == NoticeState.blocked && kIsWeb) {
+      showMessage(context, "Allow notifications for this page in your browser's settings.");
+      return;
+    }
+    await askForNotices();
+    await _read();
+  }
+
+  @override
+  Widget build(BuildContext context) => SettingRow(
+    name: kIsWeb ? 'Reminders in this browser' : 'Reminders on this phone',
+    value: switch (_state) {
+      NoticeState.on => 'On',
+      null => '',
+      _ => 'Off',
+    },
+    onTap: _ask,
   );
 }

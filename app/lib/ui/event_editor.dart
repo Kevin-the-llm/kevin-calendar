@@ -12,6 +12,7 @@ import 'editor_rows.dart';
 import 'event_colours.dart';
 import 'look.dart';
 import 'pickers.dart';
+import 'reminder_rows.dart';
 import 'repeat_picker.dart';
 import 'repeat_words.dart';
 import 'widgets.dart';
@@ -174,7 +175,11 @@ class _EventEditorState extends State<EventEditor> {
       final length = Duration(minutes: widget.data.settings.eventLengthMinutes);
       _draft.takeTimesFrom(nextHalfHour(widget.data, widget.data.today), length);
     }
-    setState(() => _draft.allDay = allDay);
+    setState(() {
+      _draft.allDay = allDay;
+      // They mean something else now.
+      _draft.reminders = null;
+    });
   }
 
   /// Closes the page, after a question when something would be lost.
@@ -258,6 +263,7 @@ class _EventEditorState extends State<EventEditor> {
       if (widget.event?.seriesId == null) _buildRepeat(),
       EditorText(icon: Icons.place_outlined, hint: 'Add a place', controller: _location),
       _buildCalendar(),
+      _buildReminders(),
       EditorText(
         icon: Icons.notes,
         hint: 'Add a description',
@@ -412,6 +418,17 @@ class _EventEditorState extends State<EventEditor> {
     choices: {for (final calendar in widget.data.calendars) calendar.id: calendar.name},
     onChanged: (calendarId) => setState(() => _draft.calendarId = calendarId),
   );
+
+  Widget _buildReminders() {
+    final calendar = _calendar;
+    final fromCalendar = _draft.allDay ? calendar?.allDayReminders : calendar?.reminders;
+    return ReminderRows(
+      reminders: _draft.reminders ?? fromCalendar ?? const [],
+      allDay: _draft.allDay,
+      timeWords: TimeWords.of(widget.data.settings.timeFormat),
+      onChanged: (reminders) => setState(() => _draft.reminders = reminders),
+    );
+  }
 
   Widget _buildColour() {
     final colour = _draft.colour;

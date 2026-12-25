@@ -123,7 +123,14 @@ class PendingChange {
     final isChangedByItself = instance.eventId != instance.seriesId;
     final json = instance.toJson();
     if (!isChangedByItself) {
-      for (final name in const ['title', 'location', 'colour', 'busy', 'calendar_id']) {
+      for (final name in const [
+        'title',
+        'location',
+        'colour',
+        'busy',
+        'calendar_id',
+        'reminders',
+      ]) {
         if (fields.containsKey(name)) json[name] = fields[name];
       }
     }

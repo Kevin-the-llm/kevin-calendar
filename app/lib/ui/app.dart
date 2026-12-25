@@ -1,12 +1,19 @@
 // The app's frame: the theme, and either the sign-in screen, the demo or the
 // person's calendar.
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_data.dart';
 import '../data/fake_calendar_api.dart';
+import '../platform/channel.dart';
 import '../platform/home.dart';
+import '../platform/notices.dart';
+import '../platform/reminder_watch.dart';
 import 'calendar_screen.dart';
+import 'event_details.dart';
 import 'look.dart';
 import 'pickers.dart';
 import 'sign_in.dart';
@@ -31,43 +38,109 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
 
   /// What the screens show now. Null shows sign-in.
   CalendarData? _data;
+  ReminderWatch? _reminderWatch;
 
-  /// Null in the web app.
-  AppLifecycleListener? _lifecycle;
+  late final AppLifecycleListener _lifecycle;
+
+  /// False while the phone runs this without a screen, for SyncJob.kt.
+  bool _isVisible = false;
+
+  bool get _isDemo => _data?.api is FakeCalendarApi;
 
   @override
   void initState() {
     super.initState();
-    if (widget.isSignedIn) _data = _loadHome();
     // A browser tab goes on in the background, but a phone saves its battery.
-    if (kIsWeb) return;
-    _lifecycle = AppLifecycleListener(onHide: () => _data?.pause(), onShow: () => _data?.resume());
+    _isVisible = !onAndroid || _isOnScreen(WidgetsBinding.instance.lifecycleState);
+    _lifecycle = AppLifecycleListener(onStateChange: _changeVisibility);
+    if (onAndroid) platformChannel.setMethodCallHandler(_answerAndroid);
+    if (widget.isSignedIn) _open(_makeHomeData());
   }
 
   @override
   void dispose() {
-    _lifecycle?.dispose();
+    _lifecycle.dispose();
+    final ringer = _reminderWatch?.ringer;
+    _reminderWatch?.stop();
+    if (ringer is PageRinger) ringer.dispose();
     _data?.dispose();
     super.dispose();
   }
 
+  bool _isOnScreen(AppLifecycleState? state) =>
+      state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
+
+  void _changeVisibility(AppLifecycleState state) {
+    final isVisible = !onAndroid || _isOnScreen(state);
+    if (isVisible == _isVisible) return;
+    _isVisible = isVisible;
+    if (isVisible) {
+      unawaited(_data?.resume());
+      unawaited(_askForNoticesOnce());
+    } else {
+      _data?.pause();
+    }
+  }
+
+  /// What the Android side asks: see Bridge.kt.
+  Future<void> _answerAndroid(MethodCall call) async {
+    switch (call.method) {
+      case 'sync':
+        await _data?.refresh();
+        await _reminderWatch?.plan();
+      case 'openEvent':
+        final arguments = call.arguments as Map;
+        final start = DateTime.fromMillisecondsSinceEpoch(arguments['start'] as int, isUtc: true);
+        await _openEvent(arguments['event_id'] as String, start);
+    }
+  }
+
+  /// Shows the event of a reminder that was tapped.
+  Future<void> _openEvent(String eventId, DateTime start) async {
+    final data = _data;
+    if (data == null) return;
+    // The app may only just have started.
+    if (data.findEntry(eventId, start) == null) await data.refresh();
+    final entry = data.findEntry(eventId, start);
+    final navigator = _navigatorKey.currentState;
+    if (entry == null || navigator == null || !navigator.mounted) return;
+    await showEventDetails(navigator.context, data, entry, Rect.zero, isWide: false);
+  }
+
   /// The person's own calendar.
-  CalendarData _loadHome() =>
-      CalendarData(widget.home.api!, onSignInNeeded: _showSignIn, cache: widget.home.cache)
-        ..start();
+  CalendarData _makeHomeData() =>
+      CalendarData(widget.home.api!, onSignInNeeded: _showSignIn, cache: widget.home.cache);
+
+  /// Loads a calendar, and starts reminding of what is in it.
+  void _open(CalendarData data) {
+    _data = data;
+    unawaited(data.start(listens: _isVisible));
+    // The demo must not ring once it is closed.
+    final ringer = onAndroid && !_isDemo ? const AndroidRinger() : PageRinger();
+    _reminderWatch = ReminderWatch(data, ringer);
+    unawaited(_askForNoticesOnce());
+  }
+
+  /// Android asks once whether reminders may show. A browser only asks after a
+  /// click, in the settings.
+  Future<void> _askForNoticesOnce() async {
+    if (!onAndroid || !_isVisible || _data == null || _isDemo) return;
+    if (await readNoticeState() == NoticeState.canAsk) await askForNotices();
+  }
 
   Future<void> _signIn(String typedAddress, String email, String password) async {
     await widget.home.signIn(typedAddress, email, password);
-    if (mounted) setState(() => _data = _loadHome());
+    if (mounted) setState(() => _open(_makeHomeData()));
   }
 
   void _startDemo() =>
-      setState(() => _data = CalendarData(FakeCalendarApi(), onSignInNeeded: _showSignIn)..start());
+      setState(() => _open(CalendarData(FakeCalendarApi(), onSignInNeeded: _showSignIn)));
 
   Future<void> _signOut() async {
-    final isDemo = _data?.api is FakeCalendarApi;
     if (!await _agreesToLoseChanges()) return;
-    if (!isDemo) await widget.home.signOut();
+    // Before the phone forgets its reminders, so that none are planned again.
+    _reminderWatch?.stop();
+    if (!_isDemo) await widget.home.signOut();
     _showSignIn();
   }
 
@@ -89,9 +162,15 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
     if (!mounted) return;
     _navigatorKey.currentState?.popUntil((route) => route.isFirst);
     final oldData = _data;
+    final oldRinger = _reminderWatch?.ringer;
+    _reminderWatch?.stop();
+    _reminderWatch = null;
     setState(() => _data = null);
     // The screens still listen until they are gone.
-    WidgetsBinding.instance.addPostFrameCallback((_) => oldData?.dispose());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      oldData?.dispose();
+      if (oldRinger is PageRinger) oldRinger.dispose();
+    });
   }
 
   ThemeMode get _themeMode => switch (_data?.settings.theme) {
@@ -127,11 +206,13 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
         onUsePhoneCas: kIsWeb ? null : widget.home.usePhoneCas,
       );
     }
+    final ringer = _reminderWatch?.ringer;
     return CalendarScreen(
       // A new login starts the screens over.
       key: ObjectKey(data),
       data: data,
       onSignOut: _signOut,
+      pageRinger: ringer is PageRinger ? ringer : null,
     );
   }
 }

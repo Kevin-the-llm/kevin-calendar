@@ -8,6 +8,7 @@ import 'editor_rows.dart';
 import 'event_colours.dart';
 import 'look.dart';
 import 'pickers.dart';
+import 'reminder_rows.dart';
 import 'setting_rows.dart';
 import 'widgets.dart';
 import 'zone_picker.dart';
@@ -93,6 +94,12 @@ class CalendarSettingsScreen extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 24),
+          const SettingsHeading('Reminders'),
+          EditorCard(rows: [_buildReminders(context, calendar, allDay: false)]),
+          const SizedBox(height: 24),
+          const SettingsHeading('Reminders for all-day events'),
+          EditorCard(rows: [_buildReminders(context, calendar, allDay: true)]),
+          const SizedBox(height: 24),
           Align(
             alignment: Alignment.centerLeft,
             child: OutlinedButton(
@@ -105,6 +112,17 @@ class CalendarSettingsScreen extends StatelessWidget {
       ),
     ),
   );
+
+  Widget _buildReminders(BuildContext context, Calendar calendar, {required bool allDay}) {
+    final name = allDay ? 'reminders_all_day' : 'reminders';
+    return ReminderRows(
+      reminders: allDay ? calendar.allDayReminders : calendar.reminders,
+      allDay: allDay,
+      timeWords: TimeWords.of(data.settings.timeFormat),
+      onChanged: (reminders) =>
+          callHome(context, () => data.changeMyCalendar(calendar, {name: reminders})),
+    );
+  }
 
   Future<void> _change(BuildContext context, Calendar calendar, String name, Object value) =>
       callHome(context, () => data.changeCalendar(calendar, {name: value}));

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/calendar_data.dart';
 import '../data/days.dart';
 import '../data/pending_change.dart';
+import '../platform/reminder_watch.dart';
 import 'calendar_view.dart';
 import 'conflict_question.dart';
 import 'dates.dart';
@@ -16,6 +17,7 @@ import 'look.dart';
 import 'mini_month.dart';
 import 'month_grid.dart';
 import 'quick_create.dart';
+import 'reminder_banner.dart';
 import 'schedule_list.dart';
 import 'settings_screen.dart';
 import 'side_panel.dart';
@@ -29,9 +31,12 @@ const wideLayoutWidth = 1000.0;
 
 /// The main screen: the top bar, the side panel or drawer, and a view.
 class CalendarScreen extends StatefulWidget {
-  const CalendarScreen({super.key, required this.data, required this.onSignOut});
+  const CalendarScreen({super.key, required this.data, required this.onSignOut, this.pageRinger});
 
   final CalendarData data;
+
+  /// Shows reminders in the page itself. Null where Android shows them.
+  final PageRinger? pageRinger;
   final VoidCallback onSignOut;
 
   @override
@@ -260,6 +265,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   Widget _buildView(CalendarView view, {required bool isWide}) => Column(
     children: [
+      if (widget.pageRinger case final pageRinger?) ReminderBanner(ringer: pageRinger),
       if (widget.data.cantReachHome)
         _NotHomeBanner(waitingCount: widget.data.waitingCount, onRetry: widget.data.refresh),
       Expanded(child: _buildDays(view, isWide: isWide)),

@@ -27,7 +27,9 @@ Future<void> openDemo(WidgetTester tester, Size size) async {
 
 /// Taps something, and waits until the screen is still again.
 Future<void> tapOn(WidgetTester tester, Finder finder) async {
+  await tester.pumpAndSettle();
   await tester.ensureVisible(finder);
+  await tester.pumpAndSettle();
   await tester.tap(finder);
   await tester.pumpAndSettle();
 }

@@ -18,6 +18,7 @@ import 'live_connection.dart';
 import 'models.dart';
 import 'outbox.dart';
 import 'pending_change.dart';
+import 'reminders.dart';
 import 'zone_clock.dart';
 
 export 'calendar_entry.dart';
@@ -84,10 +85,10 @@ class CalendarData extends ChangeNotifier {
   late final LiveConnection? _live = _makeLiveConnection();
   Timer? _changeTimer;
 
-  bool _isClosed = false;
+  /// True while someone sees the app.
+  bool _isListening = false;
 
-  /// False while nobody sees the app.
-  bool _isListening = true;
+  bool _isClosed = false;
 
   /// The time on the person's clock.
   DateTime get clockNow {
@@ -99,8 +100,15 @@ class CalendarData extends ChangeNotifier {
 
   DateTime get today => dayOf(clockNow);
 
-  /// Shows the phone's own copy, and then what is new at home.
-  Future<void> start() async {
+  DateTime get now => _now().toUtc();
+
+  /// The day on the person's clock at a UTC moment.
+  DateTime dayAt(DateTime moment) => dayOf(_zoneClock?.clockTimeAt(moment) ?? moment);
+
+  /// Shows the phone's own copy, and then what is new at home. Without
+  /// [listens] it doesn't wait for more, until [resume].
+  Future<void> start({bool listens = true}) async {
+    _isListening = listens;
     await _readCache();
     await refresh();
     if (_isListening && !_isClosed) _live?.start(_cursor);
@@ -294,7 +302,7 @@ class CalendarData extends ChangeNotifier {
     _firstDay = firstDay;
     _dayAfter = dayAfter;
     // The first try failed, so the settings and calendars are missing too.
-    if (cantReachHome && _cursor == null) return start();
+    if (cantReachHome && _cursor == null) return start(listens: _isListening);
     if (_listMissing(firstDay, dayAfter).isEmpty) return;
     return _callHome(_loadShownDays);
   }
@@ -527,6 +535,7 @@ class CalendarData extends ChangeNotifier {
       busy: event.busy,
       seriesId: instance?.seriesId,
       recurrenceId: instance?.recurrenceId,
+      reminders: event.reminders,
     );
   }
 
@@ -612,6 +621,36 @@ class CalendarData extends ChangeNotifier {
     }
     entries.sort(compareEntries);
     return entries;
+  }
+
+  /// The reminders that come after [from] and until [until], the first one
+  /// first. A calendar that isn't ticked still reminds. Null until anything is
+  /// loaded.
+  List<Reminder>? remindersBetween(DateTime from, DateTime until) {
+    final zoneClock = _zoneClock;
+    if (zoneClock == null) return null;
+    final reminders = <Reminder>[];
+    final firstDay = addDays(dayAt(from), -1);
+    final dayAfter = addDays(dayAt(until.add(longestReminder)), 2);
+    for (final instance in _listInstances(firstDay, dayAfter)) {
+      final calendar = findCalendar(instance.calendarId);
+      if (calendar == null || instance.status == 'cancelled') continue;
+      for (final reminder in remindersOf(_makeEntry(instance, calendar), zoneClock)) {
+        if (reminder.at.isAfter(from) && !reminder.at.isAfter(until)) reminders.add(reminder);
+      }
+    }
+    reminders.sort((first, second) => first.at.compareTo(second.at));
+    return reminders;
+  }
+
+  /// The event that starts at [start], if the app knows it.
+  CalendarEntry? findEntry(String eventId, DateTime start) {
+    for (final instance in _listInstances(addDays(dayOf(start), -1), addDays(dayOf(start), 2))) {
+      final calendar = findCalendar(instance.calendarId);
+      final isIt = instance.eventId == eventId && instance.start.isAtSameMomentAs(start);
+      if (isIt && calendar != null) return _makeEntry(instance, calendar);
+    }
+    return null;
   }
 
   /// What home said, with the changes that it doesn't have yet.

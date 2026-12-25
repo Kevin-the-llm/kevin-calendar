@@ -146,6 +146,7 @@ class FakeCalendarApi implements CalendarApi {
     busy: event.busy,
     seriesId: seriesId,
     recurrenceId: event.rrule == null ? event.recurrenceId : event.start,
+    reminders: event.reminders,
   );
 
   DateTime _toMoment(String clockTime, String? timeZone) {
