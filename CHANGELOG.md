@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.2.0...v0.3.0) (2026-12-25)
+
+
+### Features
+
+* sign in, try the demo, and the new look ([#10](https://github.com/Kevin-the-llm/kevin-calendar/issues/10)) ([dd02e22](https://github.com/Kevin-the-llm/kevin-calendar/commit/dd02e2275d39bf119086b23789dc7bb144bbffea))
+
 ## [0.2.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.1.0...v0.2.0) (2026-12-25)
 
 
