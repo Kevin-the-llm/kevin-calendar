@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.15.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.14.0...v0.15.0) (2026-12-25)
+
+
+### Features
+
+* show calendars from a link, and public holidays ([#42](https://github.com/Kevin-the-llm/kevin-calendar/issues/42)) ([b1fb3bd](https://github.com/Kevin-the-llm/kevin-calendar/commit/b1fb3bdd0980ceb5b9f58b68f9109884e4bf477b))
+
 ## [0.14.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.13.0...v0.14.0) (2026-12-25)
 
 
