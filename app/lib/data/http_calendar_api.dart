@@ -15,22 +15,26 @@ class HttpCalendarApi implements CalendarApi {
   final KevinLogin login;
 
   @override
-  Future<Me> me() async => Me.fromJson(await _call('GET', '/v1/me'));
+  Future<Me> me() => _call('GET', '/v1/me', Me.fromJson);
 
   @override
-  Future<Connection> connection() async =>
-      Connection.fromJson(await _call('GET', '/v1/connection'));
+  Future<Connection> connection() => _call('GET', '/v1/connection', Connection.fromJson);
 
   @override
-  Future<Settings> settings() async => Settings.fromJson(await _call('GET', '/v1/settings'));
+  Future<Settings> settings() => _call('GET', '/v1/settings', Settings.fromJson);
 
   @override
-  Future<Settings> changeSettings(Map<String, Object?> changes) async =>
-      Settings.fromJson(await _call('PUT', '/v1/settings', body: changes));
+  Future<Settings> changeSettings(Map<String, Object?> changes) =>
+      _call('PUT', '/v1/settings', Settings.fromJson, body: changes);
 
-  /// Makes one call and returns its JSON answer. A refused token is renewed
-  /// once, and the call is made again.
-  Future<Map<String, Object?>> _call(String method, String path, {Object? body}) async {
+  /// Makes one call and reads its JSON answer with [read]. A refused token is
+  /// renewed once, and the call is made again.
+  Future<T> _call<T>(
+    String method,
+    String path,
+    T Function(Map<String, Object?>) read, {
+    Object? body,
+  }) async {
     var token = await login.token();
     var response = await _send(method, path, token, body);
     if (response.status == 401) {
@@ -43,7 +47,15 @@ class HttpCalendarApi implements CalendarApi {
       await login.forget();
       throw const SignInAgain();
     }
-    return _readAnswer(response);
+    final answer = _readAnswer(response);
+    try {
+      return read(answer);
+    } on TypeError {
+      // A field is missing or of another type, in a much older or newer server.
+      throw const CalendarRefused(
+        "This app and the calendar server don't fit together. Update both.",
+      );
+    }
   }
 
   Future<HomeResponse> _send(String method, String path, String token, Object? body) {

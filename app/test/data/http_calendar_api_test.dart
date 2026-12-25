@@ -75,4 +75,10 @@ void main() {
 
     await expectLater(api.connection(), throwsA(isA<NotHome>()));
   });
+
+  test('an answer with a missing field is an error to show', () async {
+    http.answer(200, '{"tls_group": "X25519MLKEM768"}');
+
+    await expectLater(api.connection(), throwsA(isA<CalendarRefused>()));
+  });
 }
