@@ -42,7 +42,7 @@ void main() {
     expect(find.text('Secure, on your home network'), findsOneWidget);
   });
 
-  testWidgets('the demo opens today on a phone', (tester) async {
+  testWidgets('the demo opens the schedule on a phone', (tester) async {
     await openDemo(tester, phoneSize);
 
     expect(find.text(monthName(DateTime.now())), findsOneWidget);
@@ -60,8 +60,7 @@ void main() {
     await openSettings(tester);
     expect(_brightness(tester), Brightness.light);
 
-    await tester.tap(find.text('Dark'));
-    await tester.pumpAndSettle();
+    await tapOn(tester, find.text('Dark'));
 
     expect(_brightness(tester), Brightness.dark);
   });
@@ -70,8 +69,7 @@ void main() {
     await openDemo(tester, phoneSize);
     await openSettings(tester);
 
-    await tester.tap(find.text('Sign out'));
-    await tester.pumpAndSettle();
+    await tapOn(tester, find.text('Sign out'));
 
     expect(find.byType(SignInScreen), findsOneWidget);
   });

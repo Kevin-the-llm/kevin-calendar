@@ -68,6 +68,9 @@ class TimeWords {
     return '${_digits(clockTime)} ${_half(clockTime)}';
   }
 
+  /// Like "2:00" or "14:00", where there is no room for more.
+  String shortTime(DateTime clockTime) => _digits(clockTime);
+
   /// Like "2:00 to 3:30 pm", "11:00 am to 12:00 pm" or "14:00 to 15:30".
   String range(DateTime start, DateTime end) {
     final sharesHalf = !uses24Hours && dayOf(start) == dayOf(end) && _half(start) == _half(end);

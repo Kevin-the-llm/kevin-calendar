@@ -28,6 +28,20 @@ DateTime weekOf(DateTime day, String weekStart) {
   return addDays(day, -daysIntoWeek);
 }
 
+/// The same day of the month [count] months later, or that month's last day.
+DateTime sameDayInMonth(DateTime day, int count) {
+  final lastDay = addDays(addMonths(day, count + 1), -1);
+  return day.day > lastDay.day ? lastDay : addDays(addMonths(day, count), day.day - 1);
+}
+
+/// The ISO number of the week that starts on [firstDay]. A week belongs to the
+/// year that its Thursday is in.
+int weekNumber(DateTime firstDay) {
+  final daysToThursday = (DateTime.thursday - firstDay.weekday) % DateTime.daysPerWeek;
+  final thursday = addDays(firstDay, daysToThursday);
+  return daysBetween(DateTime.utc(thursday.year), thursday) ~/ DateTime.daysPerWeek + 1;
+}
+
 int daysBetween(DateTime firstDay, DateTime dayAfter) => dayAfter.difference(firstDay).inDays;
 
 /// A day as the API writes it, like 2026-12-25.

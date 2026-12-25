@@ -8,6 +8,9 @@ import 'home_http.dart';
 import 'models.dart';
 import 'zone_clock.dart';
 
+/// The service answers at most 400 days at once.
+const _mostMonthsPerCall = 12;
+
 /// One time that an event happens, in the person's own zone.
 class CalendarEntry {
   const CalendarEntry({
@@ -30,6 +33,8 @@ class CalendarEntry {
 
   /// Drawn in the row above the hours: a whole day or longer.
   bool get isLong => instance.allDay || end.difference(start) >= oneDay;
+
+  bool startsOn(DateTime day) => dayOf(start) == day;
 
   /// True when any part of it falls on [day].
   bool isOn(DateTime day) {
@@ -56,6 +61,9 @@ class CalendarData extends ChangeNotifier {
   /// Null until the first answer. The device's own zone does until then.
   ZoneClock? _zoneClock;
   String? _timeZone;
+
+  /// For the second row of hours, when the settings ask for one.
+  ZoneClock? _secondaryZoneClock;
 
   /// What happens in each month that was loaded, by its first day.
   final _instancesByMonth = <DateTime, List<Instance>>{};
@@ -104,7 +112,27 @@ class CalendarData extends ChangeNotifier {
       // The service lists days in the person's zone, so they moved.
       _instancesByMonth.clear();
     }
+    final secondaryTimeZone = newSettings.secondaryTimeZone;
+    if (secondaryTimeZone == null) {
+      _secondaryZoneClock = null;
+    } else if (secondaryTimeZone != settings.secondaryTimeZone || _secondaryZoneClock == null) {
+      final offsets = await api.zoneOffsets(
+        secondaryTimeZone,
+        _yearsFromNow(-5),
+        _yearsFromNow(14),
+      );
+      _secondaryZoneClock = ZoneClock(offsets);
+    }
     settings = newSettings;
+  }
+
+  /// How far the clocks of the second zone are ahead on [day]. Null when the
+  /// person has no second zone.
+  Duration? secondaryZoneIsAheadBy(DateTime day) {
+    final zoneClock = _zoneClock, secondaryZoneClock = _secondaryZoneClock;
+    if (zoneClock == null || secondaryZoneClock == null) return null;
+    final noon = day.add(const Duration(hours: 12));
+    return secondaryZoneClock.clockTimeAt(noon).difference(zoneClock.clockTimeAt(noon));
   }
 
   DateTime _yearsFromNow(int years) => DateTime.utc(_now().year + years);
@@ -220,8 +248,19 @@ class CalendarData extends ChangeNotifier {
       months.removeWhere(_instancesByMonth.containsKey);
     }
     if (months.isEmpty) return;
-    final instances = await api.instances(months.first, addMonths(months.last, 1));
-    for (final month in _monthsBetween(months.first, addMonths(months.last, 1))) {
+    final monthAfterLast = addMonths(months.last, 1);
+    var month = months.first;
+    while (month.isBefore(monthAfterLast)) {
+      var monthAfter = addMonths(month, _mostMonthsPerCall);
+      if (monthAfter.isAfter(monthAfterLast)) monthAfter = monthAfterLast;
+      await _loadMonths(month, monthAfter);
+      month = monthAfter;
+    }
+  }
+
+  Future<void> _loadMonths(DateTime firstMonth, DateTime monthAfter) async {
+    final instances = await api.instances(firstMonth, monthAfter);
+    for (final month in _monthsBetween(firstMonth, monthAfter)) {
       _instancesByMonth[month] = _instancesIn(month, instances);
     }
   }

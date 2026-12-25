@@ -37,3 +37,15 @@ Future<void> openSettings(WidgetTester tester) async {
   await tapOn(tester, find.byTooltip('Menu'));
   await tapOn(tester, find.text('Settings'));
 }
+
+/// Picks a view in the drawer of a phone.
+Future<void> pickViewOnPhone(WidgetTester tester, String view) async {
+  await tapOn(tester, find.byTooltip('Menu'));
+  await tapOn(tester, find.widgetWithText(ListTile, view));
+}
+
+/// Picks a view in the menu of the top bar.
+Future<void> pickViewOnComputer(WidgetTester tester, String view) async {
+  await tapOn(tester, find.byIcon(Icons.keyboard_arrow_down));
+  await tapOn(tester, find.widgetWithText(MenuItemButton, view));
+}

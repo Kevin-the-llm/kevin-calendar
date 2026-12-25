@@ -1,4 +1,5 @@
-// The week and day views: a column of hours for each day.
+// The day and week views, and the custom view of up to seven days: a column of
+// hours for each day.
 import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_data.dart';
@@ -66,12 +67,23 @@ class _TimeGridState extends State<TimeGrid> {
     final days = widget.days;
     final entries = widget.data.entriesBetween(days.first, addDays(days.last, 1));
     final timeWords = TimeWords.of(widget.settings.timeFormat);
+    final secondaryZoneIsAheadBy = widget.data.secondaryZoneIsAheadBy(days.first);
+    final hoursWidth = secondaryZoneIsAheadBy == null ? _hoursWidth : 2 * _hoursWidth;
     final longEntries = entries.where((entry) => entry.isLong).toList();
     return Column(
       children: [
-        _DayHeads(days: days, today: widget.data.today),
+        _DayHeads(
+          days: days,
+          today: widget.data.today,
+          hoursWidth: hoursWidth,
+          // A day view can start in the middle of a week.
+          weekNumber: widget.settings.showWeekNumbers
+              ? weekNumber(weekOf(days.first, widget.settings.weekStart))
+              : null,
+        ),
         _AllDayRow(
           days: days,
+          hoursWidth: hoursWidth,
           bars: placeBars(days, longEntries),
           timeWords: timeWords,
           onOpen: widget.onOpen,
@@ -86,6 +98,8 @@ class _TimeGridState extends State<TimeGrid> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (secondaryZoneIsAheadBy != null)
+                    _HourLabels(timeWords: timeWords, isAheadBy: secondaryZoneIsAheadBy),
                   _HourLabels(timeWords: timeWords),
                   for (final day in days)
                     Expanded(
@@ -112,20 +126,40 @@ class _TimeGridState extends State<TimeGrid> {
 
 /// The names and numbers of the days along the top.
 class _DayHeads extends StatelessWidget {
-  const _DayHeads({required this.days, required this.today});
+  const _DayHeads({
+    required this.days,
+    required this.today,
+    required this.hoursWidth,
+    required this.weekNumber,
+  });
 
   final List<DateTime> days;
   final DateTime today;
+  final double hoursWidth;
+
+  /// Null leaves it out.
+  final int? weekNumber;
 
   @override
   Widget build(BuildContext context) => Container(
     height: 72,
-    padding: const EdgeInsets.only(left: _hoursWidth),
     decoration: BoxDecoration(
       border: Border(bottom: BorderSide(color: context.palette.edge)),
     ),
     child: Row(
       children: [
+        SizedBox(
+          width: hoursWidth,
+          child: weekNumber == null
+              ? null
+              : Text(
+                  'W$weekNumber',
+                  semanticsLabel: 'Week $weekNumber',
+                  textAlign: TextAlign.center,
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(fontSize: 11, color: context.palette.soft),
+                ),
+        ),
         for (final day in days)
           Expanded(
             child: DayHead(day: day, isToday: day == today),
@@ -137,10 +171,11 @@ class _DayHeads extends StatelessWidget {
 
 /// A weekday over a number, which stands on a filled circle today.
 class DayHead extends StatelessWidget {
-  const DayHead({super.key, required this.day, required this.isToday});
+  const DayHead({super.key, required this.day, required this.isToday, this.numberSize = 20});
 
   final DateTime day;
   final bool isToday;
+  final double numberSize;
 
   @override
   Widget build(BuildContext context) {
@@ -170,7 +205,7 @@ class DayHead extends StatelessWidget {
                 '${day.day}',
                 textScaler: TextScaler.noScaling,
                 style: TextStyle(
-                  fontSize: 20,
+                  fontSize: numberSize,
                   fontWeight: FontWeight.w700,
                   color: isToday ? palette.onAccent : palette.ink,
                 ),
@@ -187,6 +222,7 @@ class DayHead extends StatelessWidget {
 class _AllDayRow extends StatelessWidget {
   const _AllDayRow({
     required this.days,
+    required this.hoursWidth,
     required this.bars,
     required this.timeWords,
     required this.onOpen,
@@ -195,6 +231,7 @@ class _AllDayRow extends StatelessWidget {
   });
 
   final List<DateTime> days;
+  final double hoursWidth;
   final List<PlacedBar> bars;
   final TimeWords timeWords;
   final OpenEntry onOpen;
@@ -211,7 +248,7 @@ class _AllDayRow extends StatelessWidget {
     final shownRowCount = rowCount > _mostBarRows ? _mostBarRows : rowCount;
     return Container(
       height: _heightOf(shownRowCount),
-      padding: const EdgeInsets.only(left: _hoursWidth),
+      padding: EdgeInsets.only(left: hoursWidth),
       decoration: BoxDecoration(border: Border(bottom: edge)),
       child: Stack(
         children: [
@@ -292,9 +329,18 @@ class BarBlock extends StatelessWidget {
 }
 
 class _HourLabels extends StatelessWidget {
-  const _HourLabels({required this.timeWords});
+  const _HourLabels({required this.timeWords, this.isAheadBy = Duration.zero});
 
   final TimeWords timeWords;
+
+  /// How far this zone's clocks are ahead of the person's own.
+  final Duration isAheadBy;
+
+  /// Like "2 pm", or "2:30 pm" for a zone that is half an hour off.
+  String _labelOf(int hour) {
+    final clockTime = DateTime.utc(2000, 1, 1, hour).add(isAheadBy);
+    return clockTime.minute == 0 ? timeWords.hour(clockTime.hour) : timeWords.time(clockTime);
+  }
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -308,7 +354,7 @@ class _HourLabels extends StatelessWidget {
             left: 0,
             right: 8,
             child: Text(
-              timeWords.hour(hour),
+              _labelOf(hour),
               textAlign: TextAlign.right,
               textScaler: TextScaler.noScaling,
               style: TextStyle(fontSize: 11, color: context.palette.soft),

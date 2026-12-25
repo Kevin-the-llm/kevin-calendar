@@ -10,6 +10,7 @@ class WideTopBar extends StatelessWidget {
     super.key,
     required this.title,
     required this.view,
+    required this.customDays,
     required this.onMenu,
     required this.onToday,
     required this.onStep,
@@ -20,6 +21,9 @@ class WideTopBar extends StatelessWidget {
   /// The months that are shown.
   final String title;
   final CalendarView view;
+
+  /// The length of the custom view.
+  final int customDays;
   final VoidCallback onMenu;
   final VoidCallback onToday;
 
@@ -30,7 +34,7 @@ class WideTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final period = view.label.toLowerCase();
+    final period = view.period(customDays);
     return _Bar(
       padding: 20,
       children: [
@@ -61,7 +65,7 @@ class WideTopBar extends StatelessWidget {
             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
           ),
         ),
-        _ViewPicker(view: view, onView: onView),
+        _ViewPicker(view: view, customDays: customDays, onView: onView),
         const SizedBox(width: 12),
         IconButton(
           tooltip: 'Settings',
@@ -79,14 +83,22 @@ class PhoneTopBar extends StatelessWidget {
     super.key,
     required this.title,
     required this.today,
+    required this.isMonthOpen,
     required this.onMenu,
+    required this.onTitle,
     required this.onToday,
   });
 
   /// The month that is shown.
   final String title;
   final DateTime today;
+
+  /// True while the small month is under the bar.
+  final bool isMonthOpen;
   final VoidCallback onMenu;
+
+  /// Opens or closes the small month.
+  final VoidCallback onTitle;
   final VoidCallback onToday;
 
   @override
@@ -96,13 +108,9 @@ class PhoneTopBar extends StatelessWidget {
       padding: 8,
       children: [
         IconButton(tooltip: 'Menu', icon: const Icon(Icons.menu), onPressed: onMenu),
-        const SizedBox(width: 12),
+        const SizedBox(width: 4),
         Expanded(
-          child: Text(
-            title,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-          ),
+          child: Align(alignment: Alignment.centerLeft, child: _buildTitle(ink)),
         ),
         IconButton(
           tooltip: 'Go to today',
@@ -125,6 +133,36 @@ class PhoneTopBar extends StatelessWidget {
       ],
     );
   }
+
+  Widget _buildTitle(Color ink) => Semantics(
+    expanded: isMonthOpen,
+    child: TextButton(
+      onPressed: onTitle,
+      style: TextButton.styleFrom(
+        foregroundColor: ink,
+        minimumSize: const Size(0, 44),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 6,
+        children: [
+          Flexible(
+            child: Text(
+              title,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontFamily: calendarFont,
+                fontSize: 20,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+          Icon(isMonthOpen ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down, size: 20),
+        ],
+      ),
+    ),
+  );
 }
 
 class _Bar extends StatelessWidget {
@@ -177,26 +215,27 @@ class OutlinePill extends StatelessWidget {
 }
 
 class _ViewPicker extends StatelessWidget {
-  const _ViewPicker({required this.view, required this.onView});
+  const _ViewPicker({required this.view, required this.customDays, required this.onView});
 
   final CalendarView view;
+  final int customDays;
   final ValueChanged<CalendarView> onView;
 
   @override
   Widget build(BuildContext context) => MenuAnchor(
     menuChildren: [
-      for (final choice in CalendarView.values)
+      for (final choice in CalendarView.choices(isWide: true))
         MenuItemButton(
           onPressed: () => onView(choice),
           trailingIcon: choice == view ? const Icon(Icons.check, size: 18) : null,
-          child: Text(choice.label),
+          child: Text(choice.label(customDays)),
         ),
     ],
     builder: (context, menu, _) => OutlinePill(
       onPressed: () => menu.isOpen ? menu.close() : menu.open(),
       child: Row(
         spacing: 8,
-        children: [Text(view.label), const Icon(Icons.keyboard_arrow_down, size: 18)],
+        children: [Text(view.label(customDays)), const Icon(Icons.keyboard_arrow_down, size: 18)],
       ),
     ),
   );
