@@ -37,7 +37,8 @@ Keep the job ids as they are, or the check names stop matching the rulesets in
 `.github/rulesets/`.
 
 The release bot's own pull requests skip every check. The rulesets let that bot
-(app id 6191379), and no one else, merge without them.
+(app id 6191379), and no one else, merge without them. Only that bot can push to
+its `release-please--` branches, so no one can slip code into such a merge.
 
 ## Releases
 
