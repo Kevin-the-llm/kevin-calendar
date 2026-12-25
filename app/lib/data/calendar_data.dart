@@ -14,6 +14,7 @@ import 'days.dart';
 import 'event_draft.dart';
 import 'home_http.dart';
 import 'kept_months.dart';
+import 'kevin.dart';
 import 'live_connection.dart';
 import 'models.dart';
 import 'outbox.dart';
@@ -847,6 +848,15 @@ class CalendarData extends ChangeNotifier {
       earlier: _makeEntries(results.earlier),
       isFromHome: isFromHome,
     );
+  }
+
+  /// Lets Kevin read an event in a sentence. Nothing is saved.
+  Future<KevinDraft> quickAdd(String sentence) => api.quickAdd(sentence, settings.timeZone);
+
+  /// Asks Kevin a question. Returns what he says, and the events he used.
+  Future<(String, List<CalendarEntry>)> askKevin(String question) async {
+    final answer = await api.askKevin(question, settings.timeZone);
+    return (answer.answer, _makeEntries(answer.sources));
   }
 
   List<CalendarEntry> _makeEntries(List<Instance> instances) {

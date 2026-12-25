@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import 'days.dart';
+import 'kevin.dart';
 import 'models.dart';
 import 'repeat_rule.dart';
 
@@ -125,6 +126,18 @@ class EventDraft {
   /// differ after the 28th.
   bool _staysInEveryMonth(DateTime oldStart) =>
       monthOf(start) == monthOf(oldStart) && start.day <= 28 && oldStart.day <= 28;
+
+  /// Fills in what Kevin read in a sentence. The rest stays as it is.
+  void takeFrom(KevinDraft read) {
+    title = read.title;
+    location = read.location;
+    allDay = read.allDay;
+    start = readDayOrClockTime(read.start);
+    end = readDayOrClockTime(read.end);
+    if (allDay) end = addDays(end, -1);
+    endTimeZone = null;
+    rrule = read.rrule;
+  }
 
   /// Moves the start. The end moves along, so the length stays.
   void moveStart(DateTime newStart) {

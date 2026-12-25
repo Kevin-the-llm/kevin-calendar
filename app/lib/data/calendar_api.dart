@@ -1,6 +1,7 @@
 // The seam between the screens and the data. HttpCalendarApi talks to the
 // calendar service. FakeCalendarApi powers the demo and the tests.
 import 'calendar_file.dart';
+import 'kevin.dart';
 import 'live_connection.dart';
 import 'models.dart';
 
@@ -163,6 +164,13 @@ abstract class CalendarApi {
 
   /// All of the person's own calendars in a .zip file.
   Future<CalendarFile> exportAll();
+
+  /// Lets Kevin read a sentence like "Dinner Friday 7pm". Its times are in
+  /// [timeZone]. Nothing is saved.
+  Future<KevinDraft> quickAdd(String sentence, String timeZone);
+
+  /// Asks Kevin about the person's calendar.
+  Future<KevinAnswer> askKevin(String question, String timeZone);
 
   /// Every time zone, with its offset on [day].
   Future<List<Zone>> zones(DateTime day);

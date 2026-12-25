@@ -4,6 +4,7 @@ import 'calendar_api.dart';
 import 'calendar_file.dart';
 import 'days.dart';
 import 'demo_events.dart';
+import 'demo_kevin.dart';
 import 'demo_files.dart';
 import 'demo_series.dart';
 import 'demo_shares.dart';
@@ -11,6 +12,7 @@ import 'demo_subscriptions.dart';
 import 'event_draft.dart';
 import 'home_http.dart';
 import 'live_connection.dart';
+import 'kevin.dart';
 import 'models.dart';
 import 'word_search.dart';
 
@@ -354,6 +356,30 @@ class FakeCalendarApi implements CalendarApi {
     if (recurrenceId != null) return _series.restore(_events[eventId]!, recurrenceId);
     return _events[eventId] = _deletedEvents.remove(eventId)!;
   }
+
+  @override
+  Future<KevinDraft> quickAdd(String sentence, String timeZone) async {
+    _checkHome();
+    return readDemoSentence(sentence, dayOf(_clockTimeOf(_now().toUtc())));
+  }
+
+  @override
+  Future<KevinAnswer> askKevin(String question, String timeZone) async {
+    final now = _clockTimeOf(_now().toUtc());
+    final comingEvents = await instances(dayOf(now), addDays(dayOf(now), 14));
+    final times = [
+      for (final instance in comingEvents)
+        (
+          instance: instance,
+          start: instance.allDay ? instance.start : _clockTimeOf(instance.start),
+          end: instance.allDay ? instance.end : _clockTimeOf(instance.end),
+        ),
+    ]..sort((first, second) => first.start.compareTo(second.start));
+    return answerInDemo(question, times, now);
+  }
+
+  DateTime _clockTimeOf(DateTime moment) =>
+      moment.add(Duration(minutes: _offsetOf(_settings.timeZone)));
 
   @override
   Future<List<Zone>> zones(DateTime day) async {

@@ -7,8 +7,9 @@ import '../data/calendar_data.dart';
 import '../data/days.dart';
 import '../data/pending_change.dart';
 import '../platform/reminder_watch.dart';
-import 'calendar_panels.dart';
 import 'add_calendar.dart';
+import 'ask_kevin.dart';
+import 'calendar_panels.dart';
 import 'calendar_view.dart';
 import 'conflict_question.dart';
 import 'dates.dart';
@@ -73,6 +74,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   /// True while the search is in place of the days, on a wide screen.
   bool _isSearching = false;
+
+  /// True while the questions to Kevin are beside the days, on a wide screen.
+  bool _showsKevin = false;
 
   /// True while the question about a conflict is on the screen.
   bool _isAsking = false;
@@ -176,6 +180,23 @@ class _CalendarScreenState extends State<CalendarScreen> {
     showEventDetails(context, widget.data, entry, place, isWide: isWide);
   }
 
+  /// Null when Kevin is off, so no button offers him.
+  VoidCallback? _kevinAction({required bool isWide}) {
+    if (!widget.data.settings.kevin) return null;
+    if (isWide) return () => setState(() => _showsKevin = !_showsKevin);
+    return () => openAskKevin(
+      context,
+      widget.data,
+      (entry, place) => _openFromKevin(entry, place, isWide: false),
+    );
+  }
+
+  /// Shows an event that Kevin used, and its day behind it.
+  void _openFromKevin(CalendarEntry entry, Rect place, {required bool isWide}) {
+    _goTo(dayOf(entry.start));
+    showEventDetails(context, widget.data, entry, place, isWide: isWide);
+  }
+
   Future<void> _askForDay() async {
     final day = await pickDay(context, _day, widget.data);
     if (day != null) _goTo(day);
@@ -204,11 +225,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
       LogicalKeyboardKey.keyP: back,
       LogicalKeyboardKey.keyG: _askForDay,
       LogicalKeyboardKey.keyC: _create,
+      if (widget.data.settings.kevin) LogicalKeyboardKey.keyQ: () => _openQuickAdd(isWide: isWide),
       LogicalKeyboardKey.keyR: widget.data.refresh,
       LogicalKeyboardKey.keyS: _openSettings,
       LogicalKeyboardKey.slash: () => _openSearch(isWide: isWide),
       LogicalKeyboardKey.add: () => addCalendar(context, widget.data),
-      LogicalKeyboardKey.question: () => showKeyboardHelp(context),
+      LogicalKeyboardKey.question: () =>
+          showKeyboardHelp(context, hasKevin: widget.data.settings.kevin),
       if (_isSearching) LogicalKeyboardKey.escape: () => setState(() => _isSearching = false),
     };
   }
@@ -217,6 +240,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
   void _create() {
     final start = nextHalfHour(widget.data, _day);
     openEditor(context, widget.data, newDraft(widget.data, start));
+  }
+
+  /// Opens the box for a title in the middle, to type a sentence for Kevin.
+  void _openQuickAdd({required bool isWide}) {
+    final middle = MediaQuery.sizeOf(context).center(Offset.zero);
+    final draft = newDraft(widget.data, nextHalfHour(widget.data, _day));
+    openQuickCreate(context, widget.data, draft, middle & Size.zero, isWide: isWide);
   }
 
   @override
@@ -257,6 +287,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           onStep: (steps) => _step(view, steps, widget.data.settings.customViewDays),
           onView: _pickView,
           onSearch: () => _openSearch(isWide: true),
+          onKevin: _kevinAction(isWide: true),
           onSettings: _openSettings,
         ),
         Expanded(
@@ -282,10 +313,24 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   ),
                 ),
               Expanded(child: _isSearching ? _buildSearch() : _buildView(view, isWide: true)),
+              if (_showsKevin && widget.data.settings.kevin) _buildKevin(),
             ],
           ),
         ),
       ],
+    ),
+  );
+
+  Widget _buildKevin() => Container(
+    width: 328,
+    decoration: BoxDecoration(
+      border: Border(left: BorderSide(color: context.palette.edge)),
+    ),
+    child: AskKevin(
+      data: widget.data,
+      isWide: true,
+      onOpen: (entry, place) => _openFromKevin(entry, place, isWide: true),
+      onClose: () => setState(() => _showsKevin = false),
     ),
   );
 
@@ -326,6 +371,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             onTitle: () => setState(() => _isMonthOpen = !_isMonthOpen),
             onMenu: () => _scaffoldKey.currentState!.openDrawer(),
             onSearch: () => _openSearch(isWide: false),
+            onKevin: _kevinAction(isWide: false),
             onToday: _goToday,
           ),
           if (_isMonthOpen)

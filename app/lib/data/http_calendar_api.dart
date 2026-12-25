@@ -5,6 +5,7 @@ import 'calendar_api.dart';
 import 'calendar_file.dart';
 import 'days.dart';
 import 'home_http.dart';
+import 'kevin.dart';
 import 'kevin_login.dart';
 import 'live_connection.dart';
 import 'models.dart';
@@ -17,6 +18,9 @@ const _subscriptionTimeout = Duration(seconds: 60);
 /// Home answers an import after at most 20 seconds of work, but the file itself
 /// can take a while from far away.
 const _fileTimeout = Duration(minutes: 2);
+
+/// Home gives up on Kevin after 55 seconds.
+const _kevinTimeout = Duration(seconds: 65);
 
 class HttpCalendarApi implements CalendarApi {
   HttpCalendarApi({required this.base, required this.http, required this.login});
@@ -198,6 +202,24 @@ class HttpCalendarApi implements CalendarApi {
     ).query;
     return _call('GET', '/v1/search?$query', SearchResults.fromJson);
   }
+
+  @override
+  Future<KevinDraft> quickAdd(String sentence, String timeZone) => _call(
+    'POST',
+    '/v1/kevin/quick-add',
+    KevinDraft.fromJson,
+    body: {'text': sentence, 'zone': timeZone},
+    timeout: _kevinTimeout,
+  );
+
+  @override
+  Future<KevinAnswer> askKevin(String question, String timeZone) => _call(
+    'POST',
+    '/v1/kevin/ask',
+    KevinAnswer.fromJson,
+    body: {'question': question, 'zone': timeZone},
+    timeout: _kevinTimeout,
+  );
 
   @override
   Future<List<Zone>> zones(DateTime day) => _call(

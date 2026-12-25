@@ -6,11 +6,13 @@ import '../data/calendar_api.dart';
 import '../data/calendar_data.dart';
 import '../data/days.dart';
 import '../data/event_draft.dart';
+import '../data/kevin.dart';
 import '../data/models.dart';
 import '../data/repeat_rule.dart';
 import 'dates.dart';
 import 'editor_rows.dart';
 import 'event_colours.dart';
+import 'kevin_help.dart';
 import 'look.dart';
 import 'pickers.dart';
 import 'reminder_rows.dart';
@@ -36,18 +38,20 @@ DateTime nextHalfHour(CalendarData data, DateTime day) {
 }
 
 /// Opens the editor. [event] is null for a new event. [instance] is where the
-/// person opened it from.
+/// person opened it from. [help] is there when Kevin filled in the draft.
 Future<void> openEditor(
   BuildContext context,
   CalendarData data,
   EventDraft draft, {
   Event? event,
   Instance? instance,
+  KevinHelp? help,
 }) {
   return Navigator.of(context).push(
     MaterialPageRoute<void>(
       fullscreenDialog: true,
-      builder: (_) => EventEditor(data: data, draft: draft, event: event, instance: instance),
+      builder: (_) =>
+          EventEditor(data: data, draft: draft, event: event, instance: instance, help: help),
     ),
   );
 }
@@ -59,6 +63,7 @@ class EventEditor extends StatefulWidget {
     required this.draft,
     this.event,
     this.instance,
+    this.help,
   });
 
   final CalendarData data;
@@ -71,6 +76,7 @@ class EventEditor extends StatefulWidget {
 
   /// Which time of a repeating event the person opened.
   final Instance? instance;
+  final KevinHelp? help;
 
   @override
   State<EventEditor> createState() => _EventEditorState();
@@ -88,6 +94,12 @@ class _EventEditorState extends State<EventEditor> {
   late final String _newId = newEventId();
 
   bool _isSaving = false;
+
+  /// True while Kevin reads the title.
+  bool _isReading = false;
+
+  /// Null when Kevin filled in nothing.
+  late KevinHelp? _help = widget.help;
 
   EventDraft get _draft => widget.draft;
 
@@ -111,8 +123,32 @@ class _EventEditorState extends State<EventEditor> {
     _draft.description = _description.text;
   }
 
+  /// Lets Kevin read the title, and fills in what he read.
+  Future<void> _fillIn() async {
+    final sentence = _title.text.trim();
+    setState(() => _isReading = true);
+    final read = await askToFillIn(context, widget.data, sentence);
+    if (!mounted) return;
+    setState(() {
+      _isReading = false;
+      if (read == null) return;
+      _draft.takeFrom(read);
+      _title.text = _draft.title;
+      _location.text = _draft.location;
+      _help = KevinHelp(sentence, read);
+    });
+  }
+
+  bool _isGuess(DraftPart part) => _help?.unsure.contains(part) ?? false;
+
+  /// Changes the draft. The person has looked at [part] now.
+  void _change(DraftPart part, VoidCallback change) => setState(() {
+    change();
+    _help?.unsure.remove(part);
+  });
+
   Future<void> _save() async {
-    if (_isSaving) return;
+    if (_isSaving || _isReading) return;
     _readTextFields();
     final problem = _draft.problem;
     if (problem != null) {
@@ -180,6 +216,7 @@ class _EventEditorState extends State<EventEditor> {
       _draft.allDay = allDay;
       // They mean something else now.
       _draft.reminders = null;
+      _help?.unsure.removeAll([DraftPart.start, DraftPart.end]);
     });
   }
 
@@ -225,7 +262,7 @@ class _EventEditorState extends State<EventEditor> {
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 640),
-                  child: _buildFields(),
+                  child: _buildForm(),
                 ),
               ),
             ),
@@ -256,14 +293,50 @@ class _EventEditorState extends State<EventEditor> {
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
         ),
-        AccentButton(label: 'Save', onPressed: _isSaving ? null : _save),
+        AccentButton(label: 'Save', onPressed: _isSaving || _isReading ? null : _save),
       ],
     ),
   );
 
+  Widget _buildForm() {
+    final help = _help;
+    if (help == null) return _buildFields();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 12,
+      children: [
+        KevinNote(sentence: help.sentence),
+        _buildFields(),
+        const SmallText('Nothing is on your calendar until you tap Save.'),
+      ],
+    );
+  }
+
+  /// Says under [child] when Kevin guessed it.
+  Widget _markGuess(DraftPart part, Widget child) {
+    if (!_isGuess(part)) return child;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 2,
+        children: [child, GuessWords(part)],
+      ),
+    );
+  }
+
+  bool get _offersKevin => widget.event == null && _help == null && widget.data.settings.kevin;
+
   Widget _buildFields() => EditorCard(
     rows: [
-      _TitleField(controller: _title, startsHere: widget.event == null, onSubmitted: _save),
+      _TitleField(
+        controller: _title,
+        startsHere: widget.event == null,
+        isGuess: _isGuess(DraftPart.title),
+        onChanged: () => _change(DraftPart.title, () {}),
+        onSubmitted: _save,
+      ),
+      if (_offersKevin) FillInRow(isReading: _isReading, onTap: _fillIn),
       _buildStartDay(),
       if (!_draft.allDay) _buildTimes(),
       if (_draft.allDay || dayOf(_draft.end) != dayOf(_draft.start)) _buildEndDay(),
@@ -271,7 +344,13 @@ class _EventEditorState extends State<EventEditor> {
       if (!_draft.allDay) ..._buildZones(),
       // An occurrence that was changed by itself has no rule of its own.
       if (widget.event?.seriesId == null) _buildRepeat(),
-      EditorText(icon: Icons.place_outlined, hint: 'Add a place', controller: _location),
+      EditorText(
+        icon: Icons.place_outlined,
+        hint: 'Add a place',
+        controller: _location,
+        below: _isGuess(DraftPart.location) ? const GuessWords(DraftPart.location) : null,
+        onChanged: () => _change(DraftPart.location, () {}),
+      ),
       _buildCalendar(),
       _buildReminders(),
       EditorText(
@@ -291,9 +370,12 @@ class _EventEditorState extends State<EventEditor> {
     label: 'Day',
     onTap: () async {
       final day = await pickDay(context, _draft.start, widget.data);
-      if (day != null) setState(() => _draft.moveStartDay(day));
+      if (day != null) _change(DraftPart.day, () => _draft.moveStartDay(day));
     },
-    child: Text(fullDay(_draft.start), style: const TextStyle(fontWeight: FontWeight.w600)),
+    child: _markGuess(
+      DraftPart.day,
+      Text(fullDay(_draft.start), style: const TextStyle(fontWeight: FontWeight.w600)),
+    ),
   );
 
   Widget _buildEndDay() =>
@@ -301,7 +383,7 @@ class _EventEditorState extends State<EventEditor> {
 
   Future<void> _pickEndDay() async {
     final day = await pickDay(context, _draft.end, widget.data);
-    if (day != null) setState(() => _draft.setEndDay(day));
+    if (day != null) _change(DraftPart.end, () => _draft.setEndDay(day));
   }
 
   Widget _buildTimes() {
@@ -318,14 +400,18 @@ class _EventEditorState extends State<EventEditor> {
             _TimeButton(
               label: 'Starts at ${timeWords.time(_draft.start)}',
               words: timeWords.time(_draft.start),
+              isGuess: _isGuess(DraftPart.start),
               onPressed: _pickStartTime,
             ),
             Text('to', style: TextStyle(color: context.palette.soft)),
             _TimeButton(
               label: 'Ends at ${timeWords.time(_draft.end)}',
               words: timeWords.time(_draft.end),
+              isGuess: _isGuess(DraftPart.end),
               onPressed: _pickEndTime,
             ),
+            for (final part in [DraftPart.start, DraftPart.end])
+              if (_isGuess(part)) GuessWords(part),
             if (endsOnSameDay)
               TextButton(onPressed: _pickEndDay, child: const Text('Ends on another day')),
           ],
@@ -336,12 +422,13 @@ class _EventEditorState extends State<EventEditor> {
 
   Future<void> _pickStartTime() async {
     final time = await pickTime(context, _draft.start, widget.data);
-    if (time != null) setState(() => _draft.moveStart(dayOf(_draft.start).add(time)));
+    if (time == null) return;
+    _change(DraftPart.start, () => _draft.moveStart(dayOf(_draft.start).add(time)));
   }
 
   Future<void> _pickEndTime() async {
     final time = await pickTime(context, _draft.end, widget.data);
-    if (time != null) setState(() => _draft.setEndTime(time));
+    if (time != null) _change(DraftPart.end, () => _draft.setEndTime(time));
   }
 
   List<Widget> _buildZones() {
@@ -388,12 +475,12 @@ class _EventEditorState extends State<EventEditor> {
     return MenuAnchor(
       menuChildren: [
         MenuItemButton(
-          onPressed: () => setState(() => _draft.rrule = null),
+          onPressed: () => _change(DraftPart.repeat, () => _draft.rrule = null),
           child: const Text("Doesn't repeat"),
         ),
         for (final rule in listCommonRules(_draft.start))
           MenuItemButton(
-            onPressed: () => setState(() => _draft.rrule = rule.write()),
+            onPressed: () => _change(DraftPart.repeat, () => _draft.rrule = rule.write()),
             // The words wrap when they are wider than a phone.
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width - 80),
@@ -407,7 +494,10 @@ class _EventEditorState extends State<EventEditor> {
         label: 'Repeat',
         onTap: () => menu.isOpen ? menu.close() : menu.open(),
         trailing: const EditorIcon(Icons.keyboard_arrow_down),
-        child: Text(rrule == null ? "Doesn't repeat" : repeatWords(rrule, _draft.start)),
+        child: _markGuess(
+          DraftPart.repeat,
+          Text(rrule == null ? "Doesn't repeat" : repeatWords(rrule, _draft.start)),
+        ),
       ),
     );
   }
@@ -416,7 +506,7 @@ class _EventEditorState extends State<EventEditor> {
     final rrule = _draft.rrule;
     final oldRule = rrule == null ? null : RepeatRule.read(rrule);
     final rule = await pickRepeatRule(context, widget.data, _draft.start, oldRule);
-    if (rule != null) setState(() => _draft.rrule = rule.write());
+    if (rule != null) _change(DraftPart.repeat, () => _draft.rrule = rule.write());
   }
 
   Calendar? get _calendar => widget.data.findCalendar(_draft.calendarId);
@@ -479,6 +569,8 @@ class _TitleField extends StatelessWidget {
   const _TitleField({
     required this.controller,
     required this.startsHere,
+    required this.isGuess,
+    required this.onChanged,
     required this.onSubmitted,
   });
 
@@ -486,6 +578,10 @@ class _TitleField extends StatelessWidget {
 
   /// True puts the cursor here when the page opens.
   final bool startsHere;
+
+  /// True when Kevin was not sure of it.
+  final bool isGuess;
+  final VoidCallback onChanged;
   final VoidCallback onSubmitted;
 
   @override
@@ -495,12 +591,14 @@ class _TitleField extends StatelessWidget {
       controller: controller,
       autofocus: startsHere,
       textCapitalization: TextCapitalization.sentences,
+      onChanged: (_) => onChanged(),
       onSubmitted: (_) => onSubmitted(),
       style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
       decoration: InputDecoration(
         labelText: 'Title',
         floatingLabelBehavior: FloatingLabelBehavior.always,
         labelStyle: TextStyle(fontWeight: FontWeight.w700, color: context.palette.soft),
+        helper: isGuess ? const GuessWords(DraftPart.title) : null,
         border: InputBorder.none,
         isDense: true,
       ),
@@ -510,37 +608,49 @@ class _TitleField extends StatelessWidget {
 
 /// A time with an edge around it, to change it.
 class _TimeButton extends StatelessWidget {
-  const _TimeButton({required this.label, required this.words, required this.onPressed});
+  const _TimeButton({
+    required this.label,
+    required this.words,
+    required this.isGuess,
+    required this.onPressed,
+  });
 
   /// What a screen reader says.
   final String label;
   final String words;
+
+  /// True when Kevin was not sure of it.
+  final bool isGuess;
   final VoidCallback onPressed;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final button = _buildButton(palette);
     return Semantics(
       label: label,
       button: true,
       excludeSemantics: true,
       onTap: onPressed,
-      child: OutlinedButton(
-        onPressed: onPressed,
-        style: OutlinedButton.styleFrom(
-          foregroundColor: palette.ink,
-          side: BorderSide(color: palette.edge),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          minimumSize: const Size(0, 44),
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          textStyle: const TextStyle(
-            fontFamily: calendarFont,
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-        child: Text(words),
-      ),
+      child: isGuess ? GuessOutline(child: button) : button,
     );
   }
+
+  Widget _buildButton(CalPalette palette) => OutlinedButton(
+    onPressed: onPressed,
+    style: OutlinedButton.styleFrom(
+      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      foregroundColor: palette.ink,
+      side: BorderSide(color: palette.edge),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      minimumSize: const Size(0, 44),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      textStyle: const TextStyle(
+        fontFamily: calendarFont,
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+    child: Text(words),
+  );
 }

@@ -126,6 +126,20 @@ void main() {
     });
   });
 
+  test('Kevin gets the words and the zone, and says when he is busy', () async {
+    http.answer(503, '{"error": "Kevin is busy. Try again in a moment.", "code": "kevin_busy"}');
+
+    await expectLater(
+      api.askKevin('Sum up my day', 'Europe/Paris'),
+      throwsA(
+        isA<CalendarRefused>().having((refusal) => refusal.message, 'message', contains('busy')),
+      ),
+    );
+    expect(http.sent.last.url.path, '/v1/kevin/ask');
+    expect(jsonDecode(http.sent.last.body!), {'question': 'Sum up my day', 'zone': 'Europe/Paris'});
+    expect(await login.hasLogin(), isTrue);
+  });
+
   test('an exported file is not read as JSON', () async {
     http.answer(200, 'BEGIN:VCALENDAR');
 
