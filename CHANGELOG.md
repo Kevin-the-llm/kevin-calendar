@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.14.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.13.0...v0.14.0) (2026-12-25)
+
+
+### Features
+
+* import and export calendars in the app ([#38](https://github.com/Kevin-the-llm/kevin-calendar/issues/38)) ([8fa1a7d](https://github.com/Kevin-the-llm/kevin-calendar/commit/8fa1a7d0cb97e65f813580b6aea7900cb90efd01))
+
 ## [0.13.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.12.0...v0.13.0) (2026-12-25)
 
 
