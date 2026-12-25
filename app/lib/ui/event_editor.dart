@@ -62,6 +62,9 @@ class _EventEditorState extends State<EventEditor> {
   /// What would be saved if the person changed nothing.
   late final Event _untouched;
 
+  /// One id for every try, so a second try can't make a second event.
+  late final String _newId = newEventId();
+
   bool _isSaving = false;
 
   EventDraft get _draft => widget.draft;
@@ -87,6 +90,7 @@ class _EventEditorState extends State<EventEditor> {
   }
 
   Future<void> _save() async {
+    if (_isSaving) return;
     _readTextFields();
     final problem = _draft.problem;
     if (problem != null) {
@@ -106,9 +110,19 @@ class _EventEditorState extends State<EventEditor> {
 
   Future<Event> _send() async {
     final event = widget.event;
-    if (event == null) return widget.data.createEvent(_draft.toEvent(newEventId()));
+    if (event == null) return widget.data.createEvent(_draft.toEvent(_newId));
     final changes = _draft.changesFrom(event);
     return changes.isEmpty ? event : widget.data.changeEvent(event, changes);
+  }
+
+  /// Turns "All day" on or off. An all-day event has no times to go back to.
+  void _setAllDay(bool allDay) {
+    final hasTimes = _draft.start != dayOf(_draft.start) || _draft.end != dayOf(_draft.end);
+    if (!allDay && !hasTimes) {
+      final length = Duration(minutes: widget.data.settings.eventLengthMinutes);
+      _draft.takeTimesFrom(nextHalfHour(widget.data, widget.data.today), length);
+    }
+    setState(() => _draft.allDay = allDay);
   }
 
   /// Closes the page, after a question when something would be lost.
@@ -186,11 +200,7 @@ class _EventEditorState extends State<EventEditor> {
       _buildStartDay(),
       if (!_draft.allDay) _buildTimes(),
       if (_draft.allDay || dayOf(_draft.end) != dayOf(_draft.start)) _buildEndDay(),
-      EditorSwitch(
-        label: 'All day',
-        value: _draft.allDay,
-        onChanged: (value) => setState(() => _draft.allDay = value),
-      ),
+      EditorSwitch(label: 'All day', value: _draft.allDay, onChanged: _setAllDay),
       if (!_draft.allDay) ..._buildZones(),
       EditorText(icon: Icons.place_outlined, hint: 'Add a place', controller: _location),
       _buildCalendar(),

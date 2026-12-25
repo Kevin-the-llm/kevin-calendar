@@ -57,6 +57,24 @@ Future<void> _tapWhenShown(WidgetTester tester, Finder finder) async {
   await tester.tap(finder);
 }
 
+/// Types [text] in a field, in place of what it holds. Not enterText: in a
+/// browser the page's own field stays empty then, and empties this one again.
+Future<void> _type(WidgetTester tester, Finder field, String text) async {
+  await _tapWhenShown(tester, field);
+  await tester.pump();
+  final editable = find.descendant(of: field, matching: find.byType(EditableText));
+  tester
+      .state<EditableTextState>(editable)
+      .userUpdateTextEditingValue(
+        TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        ),
+        SelectionChangedCause.keyboard,
+      );
+  await tester.pump();
+}
+
 /// Taps an icon button once it can be used. Some wait for the whole event.
 Future<void> _tapWhenEnabled(WidgetTester tester, Finder iconButton) async {
   await _waitUntil(tester, () {
@@ -91,7 +109,7 @@ Future<void> _readAnEvent(WidgetTester tester) async {
 Future<void> _createAndDeleteAnEvent(WidgetTester tester) async {
   await _tapWhenShown(tester, _createButton());
   await _waitFor(tester, find.text('New event'));
-  await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Buy stamps');
+  await _type(tester, find.widgetWithText(TextField, 'Title'), 'Buy stamps');
   await _tapWhenShown(tester, find.text('All day'));
   await _save(tester);
   await _tapWhenShown(tester, find.text('Buy stamps'));
@@ -112,7 +130,7 @@ Future<void> _renameAnEvent(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('Buy stamps'));
   await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.edit_outlined));
   await _waitFor(tester, find.text('Edit event'));
-  await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Post cards');
+  await _type(tester, find.widgetWithText(TextField, 'Title'), 'Post cards');
   await _save(tester);
   await _waitFor(tester, find.text('Post cards'));
 }

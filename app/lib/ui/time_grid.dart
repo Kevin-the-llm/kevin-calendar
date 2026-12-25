@@ -218,10 +218,14 @@ class _AllDayRow extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final _ in days)
+              for (final day in days)
                 Expanded(
                   child: DecoratedBox(
                     decoration: BoxDecoration(border: Border(left: edge)),
+                    child: EmptyPlace(
+                      createsOnTap: createsOnTap,
+                      onPressed: (_, place) => onCreate(day, place, allDay: true),
+                    ),
                   ),
                 ),
             ],

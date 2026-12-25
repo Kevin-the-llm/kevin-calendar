@@ -48,6 +48,10 @@ class QuickCreate extends StatefulWidget {
 
 class _QuickCreateState extends State<QuickCreate> {
   final _title = TextEditingController();
+
+  /// One id for every try, so a second try can't make a second event.
+  late final String _newId = newEventId();
+
   bool _isSaving = false;
 
   EventDraft get _draft => widget.draft;
@@ -59,9 +63,10 @@ class _QuickCreateState extends State<QuickCreate> {
   }
 
   Future<void> _save() async {
+    if (_isSaving) return;
     _draft.title = _title.text;
     setState(() => _isSaving = true);
-    final event = _draft.toEvent(newEventId());
+    final event = _draft.toEvent(_newId);
     final saved = await callHome(context, () => widget.data.createEvent(event));
     if (!mounted) return;
     if (saved == null) {

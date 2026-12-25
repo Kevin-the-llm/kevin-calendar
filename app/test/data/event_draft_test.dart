@@ -60,6 +60,16 @@ void main() {
     expect(draft.changesFrom(_lunch), isEmpty);
   });
 
+  test('an all-day event that gets times starts and ends on its days', () {
+    final draft = _draftOf(_trip)
+      ..allDay = false
+      ..takeTimesFrom(DateTime.utc(2026, 12, 25, 10, 30), const Duration(hours: 1));
+
+    final changes = draft.changesFrom(_trip);
+    expect(changes['end'], '2026-12-30T11:30');
+    expect(changes['start'], endsWith('T10:30'));
+  });
+
   test('an end before the start is a problem', () {
     final draft = _draftOf(_lunch)..setEndDay(DateTime.utc(2026, 12, 25));
 

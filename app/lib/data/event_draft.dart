@@ -64,6 +64,14 @@ class EventDraft {
     start = newStart;
   }
 
+  /// Takes the time of [moment] for the start. The end is [length] later, on the
+  /// last day.
+  void takeTimesFrom(DateTime moment, Duration length) {
+    final time = moment.difference(dayOf(moment));
+    start = dayOf(start).add(time);
+    end = dayOf(end).add(time + length);
+  }
+
   /// Changes the day of the start, and keeps its time.
   void moveStartDay(DateTime day) => moveStart(day.add(start.difference(dayOf(start))));
 

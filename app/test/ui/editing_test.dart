@@ -62,6 +62,36 @@ void main() {
     expect(find.text('Buy stamps'), findsOneWidget);
   });
 
+  testWidgets('pressing Enter twice makes one event', (tester) async {
+    await openDemo(tester, computerSize);
+    await tester.tapAt(tester.getRect(find.byType(TimeGrid)).center);
+    await tester.pumpAndSettle();
+    await tester.enterText(_field('Add a title'), 'Buy stamps');
+
+    final field = tester.widget<TextField>(_field('Add a title'));
+    field.onSubmitted!('');
+    field.onSubmitted!('');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Buy stamps'), findsOneWidget);
+  });
+
+  testWidgets('a click beside the all-day events makes an all-day event', (tester) async {
+    await openDemo(tester, computerSize);
+
+    final grid = tester.getRect(find.byType(TimeGrid));
+    final bar = tester.getRect(find.text('Sam is away'));
+    await tester.tapAt(Offset(grid.left + 80, bar.center.dy));
+    await tester.pumpAndSettle();
+
+    expect(_field('Add a title'), findsOneWidget);
+    final times = find.descendant(
+      of: find.byType(QuickCreate),
+      matching: find.textContaining(' to '),
+    );
+    expect(times, findsNothing);
+  });
+
   testWidgets('more options keeps the title', (tester) async {
     await openDemo(tester, phoneSize);
 
