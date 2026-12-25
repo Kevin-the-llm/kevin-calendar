@@ -201,6 +201,11 @@ class HousekeepingTest(SeriesTestCase):
         written_ahead = datetime.date.fromisoformat(row["written_until"]) - store.today()
         self.assertEqual(written_ahead.days, instances.DAYS_AHEAD)
 
+    def test_a_series_that_began_long_ago_is_written_out_past_today(self):
+        self.change(
+            "all", "2027-01-04T09:00", start="1995-01-02T09:00", end="1995-01-02T10:00", rrule="FREQ=DAILY")
+        self.assertEqual(self.service.services.events.instances.extend(), 0)
+
     def test_a_series_that_ends_is_written_out_once(self):
         store = self.service.services.events.instances
         store.today = lambda: datetime.date(2040, 1, 1)

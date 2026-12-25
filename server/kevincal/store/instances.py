@@ -11,10 +11,6 @@ DAYS_AHEAD = 3 * 366
 # A series is written out further when this much of its time ahead is used up.
 DAYS_BEFORE_EXTENDING = 30
 
-# A daily event gets here after 13 years. What is later is worked out when it
-# is asked for.
-MOST_INSTANCES = 5000
-
 # For a series that is written out to its end.
 WHOLE_SERIES = "9999-12-31"
 
@@ -42,13 +38,11 @@ class InstanceStore:
             self._insert(event, None)
             return
         horizon = self.today() + datetime.timedelta(days=DAYS_AHEAD)
-        occurrences = list_occurrences(event, horizon)[:MOST_INSTANCES]
+        occurrences = list_occurrences(event, horizon)
         for occurrence, recurrence_id in self._with_changes(event, occurrences):
             self._insert(occurrence, recurrence_id)
         written_until = WHOLE_SERIES
-        if len(occurrences) == MOST_INSTANCES:
-            written_until = occurrences[-1][:len(WHOLE_SERIES)]
-        elif has_more(event, horizon):
+        if has_more(event, horizon):
             written_until = horizon.isoformat()
         self.database.execute(
             "UPDATE events SET written_until = ? WHERE id = ?", (written_until, event_id))
