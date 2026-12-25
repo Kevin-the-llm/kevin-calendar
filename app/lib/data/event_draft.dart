@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
+
 import 'days.dart';
 import 'models.dart';
 import 'repeat_rule.dart';
@@ -20,6 +22,7 @@ class EventDraft {
     this.busy = true,
     this.visibility = 'default',
     String? rrule,
+    this.reminders,
   }) : _pickedRule = rrule,
        _pickedRuleOn = start;
 
@@ -40,6 +43,7 @@ class EventDraft {
       busy: event.busy,
       visibility: event.visibility,
       rrule: event.rrule,
+      reminders: event.reminders,
     );
   }
 
@@ -65,6 +69,9 @@ class EventDraft {
   /// The rule that the event had or the person picked, and the start at that time.
   String? _pickedRule;
   DateTime _pickedRuleOn;
+
+  /// The person's own reminders, or null for those of the calendar.
+  List<int>? reminders;
 
   /// How it repeats, as the API writes it, or null. "Every Monday" becomes
   /// "every Tuesday" when the start moves to a Tuesday.
@@ -175,6 +182,7 @@ class EventDraft {
     busy: busy,
     visibility: visibility,
     rrule: rrule,
+    reminders: reminders,
   );
 
   /// The fields that differ from [event], by their API names.
@@ -184,10 +192,16 @@ class EventDraft {
     final before = event.toJson();
     final changes = <String, Object?>{};
     toEvent(event.id).toJson().forEach((name, value) {
-      if (!notTyped.contains(name) && before[name] != value) changes[name] = value;
+      if (!notTyped.contains(name) && !_isSame(before[name], value)) changes[name] = value;
     });
     return changes;
   }
+}
+
+/// Reminders are lists, which are only equal item by item.
+bool _isSame(Object? before, Object? after) {
+  if (before is List && after is List) return listEquals(before, after);
+  return before == after;
 }
 
 /// A new random UUID (version 4). The app makes it, so that sending an event

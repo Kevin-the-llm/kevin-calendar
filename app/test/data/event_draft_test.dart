@@ -30,6 +30,23 @@ void main() {
     expect(_draftOf(_trip).changesFrom(_trip), isEmpty);
   });
 
+  test('reminders only count as changed when they are', () {
+    final reminded = Event.fromJson({
+      ..._lunch.toJson(),
+      'reminders': [10, 60],
+    });
+    expect(_draftOf(reminded).changesFrom(reminded), isEmpty);
+
+    final draft = _draftOf(reminded)..title = 'Brunch';
+    expect(draft.changesFrom(reminded), {'title': 'Brunch'});
+
+    draft.reminders = [10];
+    expect(draft.changesFrom(reminded), {
+      'title': 'Brunch',
+      'reminders': [10],
+    });
+  });
+
   test('a new title leaves the rule and the series of an event alone', () {
     const standup = Event(
       id: 'standup',
