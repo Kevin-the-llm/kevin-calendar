@@ -3,3 +3,8 @@
 
 # AES-256-GCM and HKDF for the encrypted store. Python has no AES of its own.
 cryptography==51.0.1
+
+# Works out repeat rules. Writing our own is the classic way to get them wrong.
+python-dateutil==4.0.0
+# It brings this along. The image has the system's own zones, which win.
+tzdata==2026.6

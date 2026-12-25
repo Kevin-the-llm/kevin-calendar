@@ -17,6 +17,7 @@ from ..metrics import Registry
 from ..store.calendars import CalendarStore, NotFound
 from ..store.database import Database
 from ..store.events import EventStore
+from ..store.series import SeriesStore
 from ..store.people import PeopleStore
 from .auth import LibreChatAuth, LoginCheckDown
 from .calls import HEALTH_PATH, ROUTES
@@ -39,6 +40,7 @@ class Services:
     people: PeopleStore
     calendars: CalendarStore
     events: EventStore
+    series: SeriesStore
     metrics: Registry
     vpn_networks: list
 

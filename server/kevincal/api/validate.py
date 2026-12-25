@@ -3,10 +3,13 @@
 import dataclasses
 import datetime
 import functools
+import re
 import uuid
 import zoneinfo
 
 from ..models import Event
+from ..repeats import RULE_DAY_FORMAT, has_ended_before, read_rule
+from ..store.series import SCOPES
 from ..times import CLOCK_FORMAT, DAY_FORMAT, when_it_happens
 from .errors import bad_request
 
@@ -169,6 +172,50 @@ MY_CALENDAR_CHECKS = {
 }
 
 # start and end are checked together with all_day, in check_event_times().
+RULE_PARTS = {
+    "FREQ": re.compile("DAILY|WEEKLY|MONTHLY|YEARLY"),
+    "INTERVAL": re.compile("[1-9][0-9]{0,2}"),
+    "COUNT": re.compile("[1-9][0-9]{0,3}"),
+    "UNTIL": re.compile("[0-9]{8}"),
+    "WKST": re.compile("MO|SA|SU"),
+    "BYDAY": re.compile("(-1|[1-5])?(MO|TU|WE|TH|FR|SA|SU)(,(MO|TU|WE|TH|FR|SA|SU))*"),
+    "BYMONTHDAY": re.compile("-1|[1-9]|[12][0-9]|3[01]"),
+}
+
+
+def repeat_rule(name, value):
+    """The field must be a rule that the app can make, or null.
+
+    Each of these gives occurrences for ever. Other rules can give none, and
+    looking for the next one would then take seconds."""
+    if value is None:
+        return None
+    problem = bad_request(f"{name} is not a repeat rule that can be sent")
+    try:
+        parts = read_rule(text_up_to(500)(name, value))
+    except ValueError:
+        raise problem from None
+    for part, text in parts.items():
+        if part not in RULE_PARTS or not RULE_PARTS[part].fullmatch(text):
+            raise problem
+    frequency = parts.get("FREQ")
+    weekdays = parts.get("BYDAY", "")
+    has_number = weekdays[:1].isdigit() or weekdays.startswith("-")
+    if frequency is None or ("COUNT" in parts and "UNTIL" in parts):
+        raise problem
+    if weekdays and frequency not in ("WEEKLY", "MONTHLY"):
+        raise problem
+    if weekdays and has_number != (frequency == "MONTHLY"):
+        raise problem
+    if has_number and ("," in weekdays or "BYMONTHDAY" in parts):
+        raise problem
+    if "BYMONTHDAY" in parts and frequency != "MONTHLY":
+        raise problem
+    if "UNTIL" in parts:
+        _written_as(RULE_DAY_FORMAT, "a rule with an UNTIL like 20270131", name, parts["UNTIL"])
+    return value
+
+
 EVENT_CHECKS = {
     "calendar_id": filled_text_up_to(100),
     "title": text_up_to(1000),
@@ -182,6 +229,7 @@ EVENT_CHECKS = {
     "colour": optional_colour,
     "busy": switch,
     "visibility": one_of(("default", "public", "private")),
+    "rrule": repeat_rule,
 }
 
 
@@ -222,6 +270,8 @@ def check_event_times(event):
     check_time = day if event.all_day else clock_time
     check_time("start", event.start)
     check_time("end", event.end)
+    if event.rrule is not None and has_ended_before(event.rrule, event.start):
+        raise bad_request("the last repeat is before the event starts")
     if event.all_day:
         if event.end <= event.start:
             raise bad_request("an all-day event must end on a later day than it starts")
@@ -244,6 +294,15 @@ def day_range(query, longest_in_days):
     if (day_after - first_day).days > longest_in_days:
         raise bad_request(f"ask for at most {longest_in_days} days at once")
     return first_day, day_after
+
+
+def occurrence_query(query):
+    """Returns (scope, at) of a call about a repeating event. at can be None."""
+    scope = one_of(SCOPES)("scope", _one_value(query, "scope")) if "scope" in query else "all"
+    recurrence_id = _one_value(query, "at") if "at" in query else None
+    if recurrence_id is None and scope != "all":
+        raise bad_request("at is missing")
+    return scope, recurrence_id
 
 
 def query_value(query, name, check):

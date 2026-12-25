@@ -1,0 +1,162 @@
+"""The times that events happen, worked out ahead so that a list is quick."""
+
+import datetime
+import operator
+
+from ..repeats import has_more, list_occurrences, occurrence_of
+from ..times import ONE_DAY, day_start_in_utc, when_it_happens
+
+DAYS_AHEAD = 3 * 366
+
+# A series is written out further when this much of its time ahead is used up.
+DAYS_BEFORE_EXTENDING = 30
+
+# For a series that is written out to its end.
+WHOLE_SERIES = "9999-12-31"
+
+
+class InstanceStore:
+    """Reads and writes the instances table.
+
+    read_event turns a row of the events table into an Event."""
+
+    def __init__(self, database, read_event, today=datetime.date.today):
+        self.database = database
+        self.read_event = read_event
+        self.today = today
+
+    def write(self, event_id):
+        """Works out again when an event happens, with its changed occurrences."""
+        self.database.execute(
+            "DELETE FROM instances WHERE event_id = :id "
+            "OR event_id IN (SELECT id FROM events WHERE series_id = :id)", {"id": event_id})
+        row = self.database.row("SELECT * FROM events WHERE id = ?", (event_id,))
+        if row["deleted_at"] is not None:
+            return
+        event = self.read_event(row)
+        if event.rrule is None:
+            self._insert(event, None)
+            return
+        horizon = self.today() + datetime.timedelta(days=DAYS_AHEAD)
+        occurrences = list_occurrences(event, horizon)
+        for occurrence, recurrence_id in self._with_changes(event, occurrences):
+            self._insert(occurrence, recurrence_id)
+        written_until = WHOLE_SERIES
+        if has_more(event, horizon):
+            written_until = horizon.isoformat()
+        self.database.execute(
+            "UPDATE events SET written_until = ? WHERE id = ?", (written_until, event_id))
+
+    def extend(self):
+        """Writes long series out further, as time passes. Returns how many."""
+        soon = self.today() + datetime.timedelta(days=DAYS_AHEAD - DAYS_BEFORE_EXTENDING)
+        rows = self.database.rows(
+            "SELECT id FROM events WHERE rrule IS NOT NULL AND deleted_at IS NULL AND written_until < ?",
+            (soon.isoformat(),))
+        for row in rows:
+            with self.database.transaction():
+                self.write(row["id"])
+        return len(rows)
+
+    def list(self, user_id, first_day, day_after, time_zone):
+        """Returns what happens from first_day until before day_after.
+
+        The days are ISO dates in the given time zone."""
+        values = {
+            "user_id": user_id,
+            "first_day": first_day,
+            "day_after": day_after,
+            "range_start": day_start_in_utc(first_day, time_zone),
+            "range_end": day_start_in_utc(day_after, time_zone),
+        }
+        rows = self.database.rows(
+            "SELECT events.*, instances.starts, instances.ends, instances.occurrence FROM instances "
+            "JOIN events ON events.id = event_id "
+            "JOIN calendar_users ON calendar_users.calendar_id = events.calendar_id "
+            "WHERE user_id = :user_id AND ("
+            "  (instances.all_day AND starts < :day_after AND ends > :first_day) OR "
+            # An event without a length still happens when it starts.
+            "  (NOT instances.all_day AND starts < :range_end "
+            "   AND (ends > :range_start OR starts = :range_start)))", values)
+        instances = []
+        for row in rows:
+            event = self.read_event(row)
+            instances.append(_make_instance(event, row["starts"], row["ends"], row["occurrence"]))
+        instances += self._list_unwritten(values)
+        instances.sort(key=operator.itemgetter("start", "event_id"))
+        return instances
+
+    def _list_unwritten(self, values):
+        """Returns the instances in a range that is further ahead than a series
+        is written out."""
+        rows = self.database.rows(
+            "SELECT events.* FROM events "
+            "JOIN calendar_users ON calendar_users.calendar_id = events.calendar_id "
+            "WHERE user_id = :user_id AND rrule IS NOT NULL AND deleted_at IS NULL "
+            "AND written_until < :day_after", values)
+        # A day more, for zones that are behind the person's own.
+        last_day = datetime.date.fromisoformat(values["day_after"]) + ONE_DAY
+        instances = []
+        for row in rows:
+            event = self.read_event(row)
+            occurrences = []
+            for occurrence in list_occurrences(event, last_day):
+                if occurrence[:len(WHOLE_SERIES)] > row["written_until"]:
+                    occurrences.append(occurrence)
+            for occurrence, recurrence_id in self._with_changes(event, occurrences):
+                starts, ends = when_it_happens(occurrence)
+                if _is_in_range(occurrence, starts, ends, values):
+                    instances.append(_make_instance(occurrence, starts, ends, recurrence_id))
+        return instances
+
+    def _with_changes(self, series, occurrences):
+        """Returns (event, recurrence id) for each occurrence that is not deleted.
+
+        An occurrence that was changed by itself comes with its own event."""
+        rows = self.database.rows("SELECT * FROM events WHERE series_id = ?", (series.id,))
+        changed_rows = {row["recurrence_id"]: row for row in rows}
+        found = []
+        for recurrence_id in occurrences:
+            row = changed_rows.get(recurrence_id)
+            if row is None:
+                found.append((occurrence_of(series, recurrence_id), recurrence_id))
+            elif row["deleted_at"] is None:
+                found.append((self.read_event(row), recurrence_id))
+        return found
+
+    def _insert(self, event, recurrence_id):
+        """Saves one time that an event happens."""
+        starts, ends = when_it_happens(event)
+        self.database.execute(
+            "INSERT INTO instances (event_id, calendar_id, all_day, starts, ends, occurrence) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (event.id, event.calendar_id, event.all_day, starts, ends, recurrence_id))
+
+
+def _is_in_range(event, starts, ends, values):
+    """Returns whether part of an event is in the days that were asked for."""
+    if event.all_day:
+        return starts < values["day_after"] and ends > values["first_day"]
+    is_before_end = starts < values["range_end"]
+    return is_before_end and (ends > values["range_start"] or starts == values["range_start"])
+
+
+def _make_instance(event, starts, ends, recurrence_id):
+    """Returns an Instance of the API."""
+    series_id = event.series_id
+    if event.rrule is not None:
+        series_id = event.id
+    return {
+        "event_id": event.id,
+        "calendar_id": event.calendar_id,
+        "title": event.title,
+        "location": event.location,
+        "colour": event.colour,
+        "all_day": event.all_day,
+        "start": starts,
+        "end": ends,
+        "status": event.status,
+        "busy": event.busy,
+        "series_id": series_id,
+        "recurrence_id": recurrence_id,
+    }

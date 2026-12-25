@@ -74,4 +74,19 @@ MIGRATIONS = [
     CREATE INDEX instances_by_event ON instances (event_id);
     CREATE INDEX instances_by_start ON instances (calendar_id, all_day, starts);
     """,
+    """
+    -- exdates is JSON: the occurrences of a series that were deleted.
+    -- written_until is the last day that instances holds a series for.
+    ALTER TABLE events ADD COLUMN rrule TEXT;
+    ALTER TABLE events ADD COLUMN exdates TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE events ADD COLUMN written_until TEXT;
+
+    -- An occurrence that was changed by itself is an event with these two.
+    ALTER TABLE events ADD COLUMN series_id TEXT REFERENCES events (id) ON DELETE CASCADE;
+    ALTER TABLE events ADD COLUMN recurrence_id TEXT;
+    CREATE INDEX events_by_series ON events (series_id, recurrence_id);
+
+    -- The start that this instance has by the rule of its series.
+    ALTER TABLE instances ADD COLUMN occurrence TEXT;
+    """,
 ]

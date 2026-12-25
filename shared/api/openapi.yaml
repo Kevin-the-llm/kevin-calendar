@@ -637,7 +637,8 @@ components:
         - $ref: "#/components/schemas/EventFields"
         - type: object
           required: [id, revision, status, calendar_id, title, description, location, all_day,
-                     start, end, time_zone, end_time_zone, colour, busy, visibility]
+                     start, end, time_zone, end_time_zone, colour, busy, visibility,
+                     rrule, series_id, recurrence_id]
           properties:
             id: {type: string}
             revision: {type: integer, description: Goes up with every change.}
@@ -674,7 +675,8 @@ components:
     Instance:
       description: One time that an event happens.
       type: object
-      required: [event_id, calendar_id, title, location, colour, all_day, start, end, status, busy]
+      required: [event_id, calendar_id, title, location, colour, all_day, start, end, status, busy,
+                 series_id, recurrence_id]
       properties:
         event_id: {type: string}
         calendar_id: {type: string}

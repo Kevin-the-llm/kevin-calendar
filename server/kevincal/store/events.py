@@ -1,17 +1,17 @@
-"""Events, and the times they happen."""
+"""Events as they were typed. When they happen is in instances.py."""
 
 import dataclasses
 import json
 import time
 
 from ..models import Event
-from ..times import day_start_in_utc, when_it_happens
 from .calendars import NotFound
+from .instances import InstanceStore
 
 SEALED_FIELDS = ("title", "description", "location", "colour")
 
 # Merging these one by one could make an event that ends before it starts.
-TIME_FIELDS = {"all_day", "start", "end", "time_zone", "end_time_zone"}
+TIME_FIELDS = {"all_day", "start", "end", "time_zone", "end_time_zone", "rrule", "exdates"}
 
 
 class ChangedElsewhere(Exception):
@@ -26,21 +26,26 @@ class DeletedElsewhere(ChangedElsewhere):
     """The event was deleted since."""
 
 
+class WholeSeriesOnly(Exception):
+    """One occurrence can't repeat by itself, or be in another calendar."""
+
+
 class EventStore:
-    """Reads and writes the events and instances tables.
+    """Reads and writes the events table.
 
     Every method takes the person who asks, and answers for them only."""
 
     def __init__(self, database, calendars):
         self.database = database
         self.calendars = calendars
+        self.instances = InstanceStore(database, self.read)
 
     def get(self, user_id, event_id):
         """Returns an event that is not deleted."""
-        row = self._row(user_id, event_id)
+        row = self.find_row(user_id, event_id)
         if row["deleted_at"] is not None:
             raise NotFound()
-        return self._read(row)
+        return self.read(row)
 
     def create(self, user_id, event):
         """Saves a new event. Returns (event, whether it is new).
@@ -48,9 +53,9 @@ class EventStore:
         An event that is already there came from an earlier try."""
         with self.database.transaction():
             if self.database.row("SELECT 1 FROM events WHERE id = ?", (event.id,)):
-                return self._read(self._row(user_id, event.id)), False
-            self._require_calendar(user_id, event.calendar_id)
-            self._write(event, field_revisions={})
+                return self.read(self.find_row(user_id, event.id)), False
+            self.require_calendar(user_id, event.calendar_id)
+            self.write(event, field_revisions={})
         return event, True
 
     def change(self, user_id, event_id, base_revision, make_changed):
@@ -59,75 +64,65 @@ class EventStore:
         make_changed takes the event as it is now and returns the changed one.
         Raises ChangedElsewhere when that would undo someone else's change."""
         with self.database.transaction():
-            row = self._row(user_id, event_id)
-            event = self._read(row)
+            row = self.find_row(user_id, event_id)
+            event = self.read(row)
             if row["deleted_at"] is not None:
                 raise DeletedElsewhere(event)
             changed_event = make_changed(event)
-            changed_fields = _list_changed_fields(event, changed_event)
-            field_revisions = json.loads(row["field_revisions"])
-            for field in _list_compared_fields(changed_fields):
-                if field_revisions.get(field, 1) > base_revision:
-                    raise ChangedElsewhere(event)
-            if not changed_fields:
-                return event
-            self._require_calendar(user_id, changed_event.calendar_id)
-            changed_event = dataclasses.replace(changed_event, revision=event.revision + 1)
-            for field in changed_fields:
-                field_revisions[field] = changed_event.revision
-            self._write(changed_event, field_revisions)
+            if event.series_id and (changed_event.rrule or changed_event.calendar_id != event.calendar_id):
+                raise WholeSeriesOnly()
+            require_unchanged(row, event, changed_event, base_revision)
+            return self.replace(user_id, row, changed_event)
+
+    def replace(self, user_id, row, changed_event):
+        """Saves an event over the one in row, with the next revision."""
+        event = self.read(row)
+        changed_fields = list_changed_fields(event, changed_event)
+        if not changed_fields:
+            return event
+        self.require_calendar(user_id, changed_event.calendar_id)
+        changed_event = dataclasses.replace(changed_event, revision=event.revision + 1)
+        field_revisions = json.loads(row["field_revisions"])
+        for field in changed_fields:
+            field_revisions[field] = changed_event.revision
+        self.write(changed_event, field_revisions)
         return changed_event
 
     def delete(self, user_id, event_id):
         """Deletes an event. It keeps its row, so it can be restored."""
         with self.database.transaction():
-            row = self._row(user_id, event_id)
+            row = self.find_row(user_id, event_id)
             if row["deleted_at"] is not None:
                 return
             self.database.execute(
                 "UPDATE events SET deleted_at = ? WHERE id = ?", (int(time.time()), event_id))
-            self.database.execute("DELETE FROM instances WHERE event_id = ?", (event_id,))
+            self._write_instances(self.read(row))
 
     def restore(self, user_id, event_id):
         """Undoes a delete."""
         with self.database.transaction():
-            event = self._read(self._row(user_id, event_id))
+            event = self.read(self.find_row(user_id, event_id))
             self.database.execute("UPDATE events SET deleted_at = NULL WHERE id = ?", (event_id,))
             self._write_instances(event)
         return event
 
-    def list_instances(self, user_id, first_day, day_after, time_zone):
-        """Returns what happens from first_day until before day_after.
+    def _write_instances(self, event):
+        """Works out again when an event happens, or the series it is part of."""
+        self.instances.write(event.series_id or event.id)
 
-        The days are ISO dates in the given time zone."""
-        range_start = day_start_in_utc(first_day, time_zone)
-        range_end = day_start_in_utc(day_after, time_zone)
-        rows = self.database.rows(
-            "SELECT instances.starts, instances.ends, events.* FROM instances "
-            "JOIN events ON events.id = event_id "
-            "JOIN calendar_users ON calendar_users.calendar_id = instances.calendar_id "
-            "WHERE user_id = :user_id AND ("
-            "  (instances.all_day AND starts < :day_after AND ends > :first_day) OR "
-            # An event without a length still happens when it starts.
-            "  (NOT instances.all_day AND starts < :range_end AND (ends > :range_start OR starts = :range_start))) "
-            "ORDER BY starts, ends DESC, events.id",
-            {"user_id": user_id, "first_day": first_day, "day_after": day_after,
-             "range_start": range_start, "range_end": range_end})
-        return [self._read_instance(row) for row in rows]
-
-    def _row(self, user_id, event_id):
+    def find_row(self, user_id, event_id):
         """Returns an event's row, deleted or not, if the person may see it."""
         row = self.database.row("SELECT * FROM events WHERE id = ?", (event_id,))
         if row is None or self.calendars.role_for(user_id, row["calendar_id"]) is None:
             raise NotFound()
         return row
 
-    def _require_calendar(self, user_id, calendar_id):
+    def require_calendar(self, user_id, calendar_id):
         """Raises NotFound unless the person has the calendar."""
         if self.calendars.role_for(user_id, calendar_id) is None:
             raise NotFound()
 
-    def _write(self, event, field_revisions):
+    def write(self, event, field_revisions):
         """Saves an event over the one it replaces."""
         words = {name: getattr(event, name) for name in SEALED_FIELDS}
         values = {
@@ -143,22 +138,23 @@ class EventStore:
             "visibility": event.visibility,
             "revision": event.revision,
             "field_revisions": json.dumps(field_revisions),
+            "rrule": event.rrule,
+            "exdates": json.dumps(event.exdates),
+            "series_id": event.series_id,
+            "recurrence_id": event.recurrence_id,
             "data": self.database.seal_json(words, _data_place(event.id)),
         }
         columns = ", ".join(values)
         places = ", ".join(":" + name for name in values)
-        self.database.execute(f"INSERT OR REPLACE INTO events ({columns}) VALUES ({places})", values)
+        # Not INSERT OR REPLACE: that deletes the row first, and with it the
+        # changed occurrences of a series.
+        updates = ", ".join(f"{name} = excluded.{name}" for name in values)
+        self.database.execute(
+            f"INSERT INTO events ({columns}) VALUES ({places}) ON CONFLICT (id) DO UPDATE SET {updates}",
+            values)
         self._write_instances(event)
 
-    def _write_instances(self, event):
-        """Works out again when an event happens."""
-        self.database.execute("DELETE FROM instances WHERE event_id = ?", (event.id,))
-        starts, ends = when_it_happens(event)
-        self.database.execute(
-            "INSERT INTO instances (event_id, calendar_id, all_day, starts, ends) VALUES (?, ?, ?, ?, ?)",
-            (event.id, event.calendar_id, event.all_day, starts, ends))
-
-    def _read(self, row):
+    def read(self, row):
         """Turns a row of the events table into an Event."""
         words = self.database.open_json(row["data"], _data_place(row["id"]))
         return Event(
@@ -173,26 +169,23 @@ class EventStore:
             visibility=row["visibility"],
             status=row["status"],
             revision=row["revision"],
+            rrule=row["rrule"],
+            exdates=tuple(json.loads(row["exdates"])),
+            series_id=row["series_id"],
+            recurrence_id=row["recurrence_id"],
             **words)
 
-    def _read_instance(self, row):
-        """Returns an Instance of the API."""
-        event = self._read(row)
-        return {
-            "event_id": event.id,
-            "calendar_id": event.calendar_id,
-            "title": event.title,
-            "location": event.location,
-            "colour": event.colour,
-            "all_day": event.all_day,
-            "start": row["starts"],
-            "end": row["ends"],
-            "status": event.status,
-            "busy": event.busy,
-        }
+
+def require_unchanged(row, event, changed_event, base_revision):
+    """Raises ChangedElsewhere when someone changed one of the same fields after
+    base_revision. row holds the event as it is saved."""
+    field_revisions = json.loads(row["field_revisions"])
+    for field in _list_compared_fields(list_changed_fields(event, changed_event)):
+        if field_revisions.get(field, 1) > base_revision:
+            raise ChangedElsewhere(event)
 
 
-def _list_changed_fields(event, changed_event):
+def list_changed_fields(event, changed_event):
     """Returns the names of the fields that differ."""
     changed_fields = []
     for field in dataclasses.fields(Event):
