@@ -245,6 +245,8 @@ paths:
         A field that is left out keeps its value. When someone else changed
         other fields since base_revision, both changes are kept. When they
         changed one of the same fields, or deleted the event, nothing is saved.
+        all_day, start, end, time_zone and end_time_zone count as one field here,
+        because half of two changes can be an event that ends before it starts.
       requestBody:
         required: true
         content:
