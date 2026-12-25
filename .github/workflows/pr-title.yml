@@ -10,5 +10,6 @@ permissions: {}
 
 jobs:
   pr-title:
+    if: ${{ github.event.pull_request.user.login != 'kevin-llm-release-bot[bot]' }}
     permissions: {}
     uses: kevin-the-llm/.github/.github/workflows/pr-title.yml@main

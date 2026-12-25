@@ -20,4 +20,5 @@ permissions: {}
 
 jobs:
   description:
+    if: ${{ github.event.pull_request.user.login != 'kevin-llm-release-bot[bot]' }}
     uses: kevin-the-llm/.github/.github/workflows/description-check.yml@main
