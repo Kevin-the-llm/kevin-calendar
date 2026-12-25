@@ -22,6 +22,9 @@ MOST_REDIRECTS = 5
 REDIRECT_STATUSES = (301, 302, 303, 307, 308)
 HTTPS_PORT = 443
 
+# Calendar apps write https addresses like this, so that a tap opens them.
+CALENDAR_APP_SCHEMES = ("webcal", "webcals")
+
 # Says nothing about the person or the app's version.
 USER_AGENT = "Mozilla/5.0 (compatible; CalendarReader)"
 
@@ -113,6 +116,7 @@ class FeedFetcher:
 
         Raises FeedProblem."""
         deadline = time.monotonic() + MOST_SECONDS
+        url = _with_https(url)
         for _ in range(MOST_REDIRECTS + 1):
             target = _read_address(url)
             connection = _PinnedConnection(target, self._find_address(target), self.tls_context, deadline)
@@ -142,6 +146,16 @@ class FeedFetcher:
         return addresses[0]
 
 
+def _with_https(url):
+    """Returns a webcal address as the https address it stands for.
+
+    urljoin() can't follow a redirect like "/new.ics" from a webcal address."""
+    scheme, separator, rest = url.strip().partition("://")
+    if separator and scheme.lower() in CALENDAR_APP_SCHEMES:
+        return f"https://{rest}"
+    return url
+
+
 def _read_address(url):
     """Returns the _Target of an address. Raises FeedProblem."""
     try:
@@ -149,8 +163,7 @@ def _read_address(url):
         port = parts.port or HTTPS_PORT
     except ValueError:
         raise FeedProblem("bad_address") from None
-    # Calendar apps write https addresses like this, so that a tap opens them.
-    if parts.scheme.lower() not in ("https", "webcal", "webcals"):
+    if parts.scheme.lower() not in ("https", *CALENDAR_APP_SCHEMES):
         raise FeedProblem("bad_address")
     if not parts.hostname or parts.username or parts.password:
         raise FeedProblem("bad_address")

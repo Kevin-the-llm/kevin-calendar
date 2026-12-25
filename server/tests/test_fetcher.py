@@ -55,6 +55,8 @@ class FeedRequest(http.server.BaseHTTPRequestHandler):
             self._send(302, {"Location": "https://192.168.1.1/secret"})
         elif self.path == "/redirect-forever":
             self._send(302, {"Location": "/redirect-forever"})
+        elif self.path == "/moved":
+            self._send(302, {"Location": "/calendar.ics?key=1%20a"})
         elif self.path == "/drip":
             self._drip()
         elif self.path == "/large":
@@ -130,6 +132,12 @@ class FetcherTest(unittest.TestCase):
         file = self.make_fetcher().fetch(url)
         self.assertEqual((file.content, file.etag), (FILE, '"one"'))
         self.assertIsNone(self.make_fetcher().fetch(url, file.etag))
+
+    def test_follows_a_redirect_within_the_same_server(self):
+        for scheme in ("https", "webcal", "webcals"):
+            with self.subTest(scheme=scheme):
+                url = self.url("/moved").replace("https", scheme)
+                self.assertEqual(self.make_fetcher().fetch(url).content, FILE)
 
     def test_a_request_says_nothing_about_the_person(self):
         self.make_fetcher().fetch(self.url("/calendar.ics?key=1%20a"))
