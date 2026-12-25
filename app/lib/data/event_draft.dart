@@ -100,8 +100,14 @@ class EventDraft {
     // Of "every Monday and Wednesday" only one moves, and the Wednesday after the
     // second Tuesday can be the third one.
     if (oldDays.weekdays.length > 1 || oldDays.weekOfMonth != null) return false;
+    if (oldDays.monthDay != null && !_staysInEveryMonth(oldStart)) return false;
     return newDays.hasSameDaysAs(oldDays.movedWith(oldStart, start));
   }
+
+  /// Whether a move from [oldStart] gives the same day in every month. The months
+  /// differ after the 28th.
+  bool _staysInEveryMonth(DateTime oldStart) =>
+      monthOf(start) == monthOf(oldStart) && start.day <= 28 && oldStart.day <= 28;
 
   /// Moves the start. The end moves along, so the length stays.
   void moveStart(DateTime newStart) {

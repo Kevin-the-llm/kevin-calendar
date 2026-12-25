@@ -72,6 +72,7 @@ void main() {
     ('FREQ=WEEKLY;BYDAY=WE,SA', false),
     ('FREQ=MONTHLY;BYDAY=4SA', false),
     ('FREQ=MONTHLY;BYMONTHDAY=26', true),
+    ('FREQ=YEARLY', true),
   ]) {
     test('moving all of $rule ${fits ? 'works' : 'gives wrong days'}', () {
       final event = Event.fromJson({..._lunch.toJson(), 'rrule': rule});
@@ -82,6 +83,19 @@ void main() {
       expect(draft.fitsWholeSeries(event), fits);
     });
   }
+
+  test('all of a monthly series moves only where every month has the days', () {
+    final lastDay = Event.fromJson({
+      ..._lunch.toJson(),
+      'start': '2027-04-30T12:30',
+      'end': '2027-04-30T14:30',
+      'rrule': 'FREQ=MONTHLY;BYMONTHDAY=-1',
+    });
+    for (final days in [-1, 1]) {
+      final draft = _draftOf(lastDay)..moveStart(DateTime.utc(2027, 4, 30 + days, 12, 30));
+      expect(draft.fitsWholeSeries(lastDay), isFalse);
+    }
+  });
 
   for (final (rule, fits) in [
     ('FREQ=YEARLY', false),
