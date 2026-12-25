@@ -43,6 +43,11 @@ and everything else to the web image. The web image passes sign-in calls at
 `http://librechat:3080`), so the login cookie belongs to the calendar's host. It
 writes its nginx config at start, so `/etc/nginx/conf.d` must be writable.
 
+LibreChat limits sign-in tries by address. The web image takes the person's
+address from the ingress's `X-Real-IP` header, and believes it only from
+`KEVIN_INGRESS_NETWORK` (default `10.0.0.0/8`). Set that to your cluster's pod
+network. If it is wrong, the whole household shares one limit.
+
 ## What a pull request goes through
 
 | Check | What it does | Required |

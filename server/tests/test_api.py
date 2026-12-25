@@ -105,6 +105,7 @@ class SettingsTest(ApiTestCase):
             {"time_zone": None},
             {"week_start": "friday"},
             {"custom_view_days": 8},
+            {"custom_view_days": 3.0},
             {"event_length_minutes": 0},
             {"event_length_minutes": True},
             {"show_weekends": "yes"},

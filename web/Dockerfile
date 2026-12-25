@@ -28,4 +28,6 @@ COPY web/nginx.conf.template /etc/nginx/templates/default.conf.template
 COPY --from=build /src/app/build/web/ /usr/share/nginx/html/
 # Kevin's chat server, which checks logins.
 ENV KEVIN_CHAT_URL=http://librechat:3080
+# Where the ingress's requests come from. Most clusters use 10.x for pods.
+ENV KEVIN_INGRESS_NETWORK=10.0.0.0/8
 EXPOSE 8080

@@ -20,10 +20,12 @@ def json_object(body):
 
 
 def one_of(allowed_values):
-    """Makes a check for a field with a fixed list of values."""
+    """Makes a check for a field with a fixed list of values of one type."""
+    expected_type = type(allowed_values[0])
+
     def check(name, value):
-        # In Python True == 1, so a switch must not pass as a number.
-        if isinstance(value, bool) or value not in allowed_values:
+        # In Python 3.0 == 3 and True == 1, so the type must match too.
+        if type(value) is not expected_type or value not in allowed_values:
             raise bad_request(f"{name} must be one of {', '.join(map(str, allowed_values))}")
         return value
     return check
