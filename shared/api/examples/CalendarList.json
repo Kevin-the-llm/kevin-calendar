@@ -7,6 +7,10 @@
       "time_zone": "Europe/Paris",
       "kind": "own",
       "role": "owner",
+      "owner": {
+        "id": "u_alex@example.com",
+        "name": "Alex"
+      },
       "colour": "indigo",
       "shown": true,
       "position": 0,
@@ -24,6 +28,10 @@
       "time_zone": "Europe/Paris",
       "kind": "own",
       "role": "owner",
+      "owner": {
+        "id": "u_alex@example.com",
+        "name": "Alex"
+      },
       "colour": "teal",
       "shown": false,
       "position": 1,
@@ -43,6 +51,10 @@
       "time_zone": "Europe/Paris",
       "kind": "subscription",
       "role": "owner",
+      "owner": {
+        "id": "u_alex@example.com",
+        "name": "Alex"
+      },
       "colour": "green",
       "shown": true,
       "position": 2,
@@ -63,6 +75,10 @@
       "time_zone": "Europe/Paris",
       "kind": "subscription",
       "role": "owner",
+      "owner": {
+        "id": "u_alex@example.com",
+        "name": "Alex"
+      },
       "colour": "rust",
       "shown": true,
       "position": 3,
@@ -74,6 +90,25 @@
         "refreshed_at": null,
         "problem": "Nothing is at this address any more."
       },
+      "has_secret_address": false
+    },
+    {
+      "id": "c_sam",
+      "name": "Sam",
+      "description": "",
+      "time_zone": "Europe/Paris",
+      "kind": "own",
+      "role": "freebusy",
+      "owner": {
+        "id": "u_sam@example.com",
+        "name": "Sam"
+      },
+      "colour": "rose",
+      "shown": true,
+      "position": 4,
+      "reminders": [],
+      "reminders_all_day": [],
+      "subscription": null,
       "has_secret_address": false
     }
   ]

@@ -23,6 +23,10 @@
       "time_zone": "Europe/Paris",
       "kind": "own",
       "role": "owner",
+      "owner": {
+        "id": "u_alex@example.com",
+        "name": "Alex"
+      },
       "colour": "indigo",
       "shown": true,
       "position": 0,
@@ -38,6 +42,10 @@
       "time_zone": "Europe/Paris",
       "kind": "own",
       "role": "owner",
+      "owner": {
+        "id": "u_alex@example.com",
+        "name": "Alex"
+      },
       "colour": "teal",
       "shown": false,
       "position": 1,
@@ -47,6 +55,15 @@
       "reminders_all_day": [
         420
       ]
+    }
+  ],
+  "share_requests": [
+    {
+      "id": "r_4c1b",
+      "person": {
+        "id": "u_sam@example.com",
+        "name": "Sam"
+      }
     }
   ],
   "event_ids": [
@@ -76,7 +93,8 @@
       "reminders": [
         180,
         1440
-      ]
+      ],
+      "details_hidden": false
     }
   ],
   "instances": [
@@ -96,7 +114,8 @@
       "reminders": [
         180,
         1440
-      ]
+      ],
+      "details_hidden": false
     }
   ]
 }

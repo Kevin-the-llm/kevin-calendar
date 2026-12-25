@@ -318,6 +318,21 @@ Future<void> _addAndRemoveHolidays(WidgetTester tester) async {
   await _leaveSettings(tester);
 }
 
+/// Lets someone at home change a calendar, and stops that again.
+Future<void> _shareAtHome(WidgetTester tester) async {
+  await _openCalendarSettings(tester, 'Family');
+  await _tapWhenShown(tester, find.text('Share with someone'));
+  await _tapWhenShown(tester, find.text('Make changes to events'));
+  await _tapWhenShown(tester, find.text('Share'));
+  await _waitUntilGone(tester, find.text('Share with'));
+  await _tapWhenShown(tester, find.text('Sam'));
+  await _tapWhenShown(tester, find.text('Stop sharing'));
+  await _waitUntilGone(tester, find.text('Sam'));
+  await _tapWhenShown(tester, find.byTooltip('Back').last);
+  await _waitUntilGone(tester, find.text('Share with someone'));
+  await _leaveSettings(tester);
+}
+
 /// Lets other apps read a calendar, and stops that again.
 Future<void> _shareWithOtherApps(WidgetTester tester) async {
   await _openCalendarSettings(tester, 'Family');
@@ -441,6 +456,7 @@ void main() {
     await _hideACalendar(tester);
     await _addAndDeleteACalendar(tester);
     await _addAndRemoveHolidays(tester);
+    await _shareAtHome(tester);
     await _shareWithOtherApps(tester);
     await _chooseDarkTheme(tester);
     await _importAndExport(tester);

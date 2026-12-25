@@ -19,7 +19,7 @@ class CalendarEntry {
 
   String get title => instance.title.isEmpty ? '(No title)' : instance.title;
 
-  bool get canChange => calendar.canChangeEvents;
+  bool get canChange => calendar.canChangeEvents && !instance.detailsHidden;
 
   String get colour => instance.colour ?? calendar.colour;
 

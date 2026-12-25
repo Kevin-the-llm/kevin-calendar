@@ -23,6 +23,7 @@
     "reminders": [
       180,
       1440
-    ]
+    ],
+    "details_hidden": false
   }
 }

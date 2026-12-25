@@ -87,6 +87,17 @@ Future<T?> callHome<T>(BuildContext context, Future<T> Function() call) async {
   return null;
 }
 
+/// A second, quieter line under another text.
+class SmallText extends StatelessWidget {
+  const SmallText(this.words, {super.key});
+
+  final String words;
+
+  @override
+  Widget build(BuildContext context) =>
+      Text(words, style: TextStyle(fontSize: 13, color: context.palette.soft));
+}
+
 /// A labelled text field on a card.
 class LabeledField extends StatelessWidget {
   const LabeledField({

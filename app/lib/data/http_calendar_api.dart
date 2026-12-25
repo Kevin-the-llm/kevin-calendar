@@ -109,6 +109,26 @@ class HttpCalendarApi implements CalendarApi {
       _call('DELETE', '/v1/calendars/$calendarId/feed', (_) {});
 
   @override
+  Future<Shares> shares(String calendarId) =>
+      _call('GET', '/v1/calendars/$calendarId/shares', Shares.fromJson);
+
+  @override
+  Future<Shares> changeShare(String calendarId, String personId, Role? role) => _call(
+    'PUT',
+    '/v1/calendars/$calendarId/shares',
+    Shares.fromJson,
+    body: {'user_id': personId, 'role': role?.name},
+  );
+
+  @override
+  Future<void> askToShare(String personId) =>
+      _call('POST', '/v1/share-requests', (_) {}, body: {'user_id': personId});
+
+  @override
+  Future<void> declineShareRequest(String requestId) =>
+      _call('DELETE', '/v1/share-requests/$requestId', (_) {});
+
+  @override
   Future<void> deleteCalendar(String calendarId) =>
       _call('DELETE', '/v1/calendars/$calendarId', (_) {});
 

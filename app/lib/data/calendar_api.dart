@@ -85,6 +85,18 @@ abstract class CalendarApi {
 
   Future<void> removeSecretAddress(String calendarId);
 
+  /// Who at home has a calendar.
+  Future<Shares> shares(String calendarId);
+
+  /// Gives someone at home a role in a calendar, or takes them off it when [role]
+  /// is null. [personId] can be [everyoneId]. Returns who has it now.
+  Future<Shares> changeShare(String calendarId, String personId, Role? role);
+
+  /// Asks someone at home to share a calendar.
+  Future<void> askToShare(String personId);
+
+  Future<void> declineShareRequest(String requestId);
+
   /// Deletes a calendar with everything in it.
   Future<void> deleteCalendar(String calendarId);
 

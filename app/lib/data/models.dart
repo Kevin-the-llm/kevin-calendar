@@ -1,32 +1,8 @@
 // The JSON of shared/api/openapi.yaml as Dart classes.
 import 'days.dart';
+import 'household.dart';
 
-class Person {
-  const Person({required this.id, required this.name});
-
-  factory Person.fromJson(Map<String, Object?> json) =>
-      Person(id: json['id'] as String, name: json['name'] as String);
-
-  final String id;
-  final String name;
-}
-
-class Me {
-  const Me({required this.user, required this.household});
-
-  factory Me.fromJson(Map<String, Object?> json) {
-    final household = <Person>[];
-    for (final person in json['household'] as List) {
-      household.add(Person.fromJson(person as Map<String, Object?>));
-    }
-    return Me(user: Person.fromJson(json['user'] as Map<String, Object?>), household: household);
-  }
-
-  final Person user;
-
-  /// The other people who use this server.
-  final List<Person> household;
-}
+export 'household.dart';
 
 /// How the app reaches home.
 class Connection {
@@ -190,7 +166,8 @@ class Calendar {
     this.description = '',
     this.timeZone = 'UTC',
     this.kind = 'own',
-    this.role = 'owner',
+    this.role = Role.owner,
+    this.owner = const Person(id: '', name: ''),
     this.shown = true,
     this.position = 0,
     this.reminders = const [],
@@ -205,7 +182,8 @@ class Calendar {
     description: json['description'] as String,
     timeZone: json['time_zone'] as String,
     kind: json['kind'] as String,
-    role: json['role'] as String,
+    role: Role.fromName(json['role']),
+    owner: _readOwner(json['owner']),
     colour: json['colour'] as String,
     shown: json['shown'] as bool,
     position: json['position'] as int,
@@ -219,12 +197,18 @@ class Calendar {
   static Subscription? _readSubscription(Object? json) =>
       json == null ? null : Subscription.fromJson(json as Map<String, Object?>);
 
+  /// A copy on the phone from before calendars were shared has no owner.
+  static Person _readOwner(Object? owner) => owner == null
+      ? const Person(id: '', name: '')
+      : Person.fromJson(owner as Map<String, Object?>);
+
   final String id;
   final String name;
   final String description;
   final String timeZone;
   final String kind;
-  final String role;
+  final Role role;
+  final Person owner;
 
   /// One of the names in ui/event_colours.dart.
   final String colour;
@@ -242,7 +226,10 @@ class Calendar {
   final bool hasSecretAddress;
 
   /// Whether the person can change its events.
-  bool get canChangeEvents => subscription == null;
+  bool get canChangeEvents => subscription == null && role.canWrite;
+
+  /// Whether the person made it here, and nobody else did.
+  bool get isOwn => subscription == null && role == Role.owner;
 
   Map<String, Object?> toJson() => {
     'id': id,
@@ -250,7 +237,8 @@ class Calendar {
     'description': description,
     'time_zone': timeZone,
     'kind': kind,
-    'role': role,
+    'role': role.name,
+    'owner': owner.toJson(),
     'colour': colour,
     'shown': shown,
     'position': position,
@@ -283,6 +271,7 @@ class Event {
     this.seriesId,
     this.recurrenceId,
     this.reminders,
+    this.detailsHidden = false,
   });
 
   factory Event.fromJson(Map<String, Object?> json) => Event(
@@ -305,6 +294,7 @@ class Event {
     seriesId: json['series_id'] as String?,
     recurrenceId: json['recurrence_id'] as String?,
     reminders: _readMinutes(json['reminders']),
+    detailsHidden: json['details_hidden'] as bool? ?? false,
   );
 
   final String id;
@@ -342,6 +332,9 @@ class Event {
   /// those of its calendar.
   final List<int>? reminders;
 
+  /// True when the person may only see when it is.
+  final bool detailsHidden;
+
   /// A repeating event with the start and end of one of its times.
   Event occurrence(String recurrenceId) {
     final length = readDayOrClockTime(end).difference(readDayOrClockTime(start));
@@ -373,6 +366,7 @@ class Event {
     'series_id': seriesId,
     'recurrence_id': recurrenceId,
     'reminders': reminders,
+    'details_hidden': detailsHidden,
   };
 }
 
@@ -392,6 +386,7 @@ class Instance {
     this.seriesId,
     this.recurrenceId,
     this.reminders,
+    this.detailsHidden = false,
     this.isWaiting = false,
   });
 
@@ -409,6 +404,7 @@ class Instance {
     seriesId: json['series_id'] as String?,
     recurrenceId: json['recurrence_id'] as String?,
     reminders: _readMinutes(json['reminders']),
+    detailsHidden: json['details_hidden'] as bool? ?? false,
   );
 
   final String eventId;
@@ -433,6 +429,9 @@ class Instance {
   /// The person's own reminders for it, or null for those of its calendar.
   final List<int>? reminders;
 
+  /// True when the person may only see when it is.
+  final bool detailsHidden;
+
   /// True while home doesn't have it like this yet.
   final bool isWaiting;
 
@@ -451,6 +450,7 @@ class Instance {
     seriesId: seriesId,
     recurrenceId: recurrenceId,
     reminders: reminders,
+    detailsHidden: detailsHidden,
     isWaiting: true,
   );
 
@@ -468,6 +468,7 @@ class Instance {
     'series_id': seriesId,
     'recurrence_id': recurrenceId,
     'reminders': reminders,
+    'details_hidden': detailsHidden,
   };
 }
 
@@ -502,6 +503,7 @@ class Changes {
     required this.reset,
     required this.settings,
     required this.calendars,
+    this.shareRequests = const [],
     this.eventIds = const {},
     this.events = const [],
     this.instances = const [],
@@ -512,6 +514,7 @@ class Changes {
     reset: json['reset'] as bool,
     settings: Settings.fromJson(json['settings'] as Map<String, Object?>),
     calendars: readList(json['calendars'], Calendar.fromJson),
+    shareRequests: readList(json['share_requests'] ?? const [], ShareRequest.fromJson),
     eventIds: (json['event_ids'] as List).cast<String>().toSet(),
     events: readList(json['events'], Event.fromJson),
     instances: readList(json['instances'], Instance.fromJson),
@@ -525,6 +528,9 @@ class Changes {
 
   /// All of the person's calendars.
   final List<Calendar> calendars;
+
+  /// Who asks this person to share a calendar.
+  final List<ShareRequest> shareRequests;
 
   /// The events that changed, and those of them that are not deleted.
   final Set<String> eventIds;

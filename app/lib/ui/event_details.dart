@@ -170,11 +170,12 @@ class _EventDetailsState extends State<EventDetails> {
                   icon: const Icon(Icons.edit_notifications_outlined),
                   onPressed: event == null ? null : () => _changeReminders(event),
                 ),
-              IconButton(
-                tooltip: 'Duplicate',
-                icon: const Icon(Icons.copy_outlined),
-                onPressed: event == null ? null : () => _edit(event, copy: true),
-              ),
+              if (!entry.instance.detailsHidden)
+                IconButton(
+                  tooltip: 'Duplicate',
+                  icon: const Icon(Icons.copy_outlined),
+                  onPressed: event == null ? null : () => _edit(event, copy: true),
+                ),
               if (entry.canChange)
                 IconButton(
                   tooltip: 'Delete',
