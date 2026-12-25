@@ -138,6 +138,15 @@ class RepeatRule {
     ].join(';');
   }
 
+  /// Whether it is on the same days of the week, month or year as [other]. How
+  /// often and until when can differ.
+  bool hasSameDaysAs(RepeatRule other) =>
+      unit == other.unit &&
+      weekdays.length == other.weekdays.length &&
+      weekdays.containsAll(other.weekdays) &&
+      monthDay == other.monthDay &&
+      weekOfMonth == other.weekOfMonth;
+
   /// The rule for the event when its first day moves, so that "every Monday"
   /// becomes "every Tuesday" for an event that moves to a Tuesday.
   RepeatRule movedWith(DateTime oldDay, DateTime newDay) {

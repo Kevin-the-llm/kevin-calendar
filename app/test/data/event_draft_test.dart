@@ -67,18 +67,32 @@ void main() {
     expect(draft.picksOtherRuleThan(standup), isTrue);
   });
 
-  for (final (rule, movesPart) in [
-    ('FREQ=WEEKLY;BYDAY=SA', false),
-    ('FREQ=WEEKLY;BYDAY=WE,SA', true),
-    ('FREQ=MONTHLY;BYDAY=4SA', true),
-    ('FREQ=MONTHLY;BYMONTHDAY=26', false),
+  for (final (rule, fits) in [
+    ('FREQ=WEEKLY;BYDAY=SA', true),
+    ('FREQ=WEEKLY;BYDAY=WE,SA', false),
+    ('FREQ=MONTHLY;BYDAY=4SA', false),
+    ('FREQ=MONTHLY;BYMONTHDAY=26', true),
   ]) {
-    test('moving one of $rule moves ${movesPart ? 'part of' : 'all of'} the series', () {
-      final draft = _draftOf(Event.fromJson({..._lunch.toJson(), 'rrule': rule}));
-      expect(draft.movesPartOfSeries, isFalse);
+    test('moving all of $rule ${fits ? 'works' : 'gives wrong days'}', () {
+      final event = Event.fromJson({..._lunch.toJson(), 'rrule': rule});
+      final draft = _draftOf(event);
+      expect(draft.fitsWholeSeries(event), isTrue);
 
       draft.moveStart(addDays(draft.start, 1));
-      expect(draft.movesPartOfSeries, movesPart);
+      expect(draft.fitsWholeSeries(event), fits);
+    });
+  }
+
+  for (final (rule, fits) in [
+    ('FREQ=YEARLY', false),
+    ('FREQ=WEEKLY;BYDAY=SA', false),
+    ('FREQ=DAILY;INTERVAL=2;COUNT=5', true),
+    (null, true),
+  ]) {
+    test('a daily series ${fits ? 'can' : 'can not'} become $rule as a whole', () {
+      final event = Event.fromJson({..._lunch.toJson(), 'rrule': 'FREQ=DAILY'});
+      final draft = _draftOf(event)..rrule = rule;
+      expect(draft.fitsWholeSeries(event), fits);
     });
   }
 

@@ -84,14 +84,23 @@ class EventDraft {
   /// moved along with the start doesn't count.
   bool picksOtherRuleThan(Event event) => _pickedRule != event.rrule;
 
-  /// Whether the event is now on another day of a rule like "every Monday and
-  /// Wednesday" or "the second Tuesday". The rest of the series can't move by as
-  /// many days: the Mondays stay, and the second Wednesday can be a week off.
-  bool get movesPartOfSeries {
-    final pickedRule = _pickedRule;
-    if (pickedRule == null || pickedRule == rrule) return false;
-    final rule = RepeatRule.read(pickedRule)!;
-    return rule.weekdays.length > 1 || rule.weekOfMonth != null;
+  /// Whether all of the series of [event] can change like this. The service moves
+  /// its first day by as much as this one moved, and that day has to fit the rule.
+  bool fitsWholeSeries(Event event) {
+    final newRule = rrule;
+    final oldRule = event.rrule;
+    if (newRule == null || oldRule == null) return true;
+    final oldStart = readDayOrClockTime(event.start);
+    final isSameDay = dayOf(start) == dayOf(oldStart);
+    if (isSameDay && newRule == oldRule) return true;
+    final oldDays = RepeatRule.read(oldRule);
+    final newDays = RepeatRule.read(newRule);
+    if (oldDays == null || newDays == null) return false;
+    if (isSameDay) return newDays.hasSameDaysAs(oldDays);
+    // Of "every Monday and Wednesday" only one moves, and the Wednesday after the
+    // second Tuesday can be the third one.
+    if (oldDays.weekdays.length > 1 || oldDays.weekOfMonth != null) return false;
+    return newDays.hasSameDaysAs(oldDays.movedWith(oldStart, start));
   }
 
   /// Moves the start. The end moves along, so the length stays.
