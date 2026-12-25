@@ -26,6 +26,9 @@ CALLS_WITHOUT_KEY = {
     ("/v1/subscriptions", "post"),
     # The answer has a secret in it, which must not be kept.
     ("/v1/calendars/{id}/feed", "post"),
+    # These keep nothing.
+    ("/v1/kevin/quick-add", "post"),
+    ("/v1/kevin/ask", "post"),
 }
 
 

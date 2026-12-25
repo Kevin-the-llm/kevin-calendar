@@ -1,0 +1,24 @@
+{
+  "answer": "Your flight to New York leaves on Monday at 10:30 am.",
+  "sources": [
+    {
+      "event_id": "0b8f3c1e-6a0d-4c57-9a53-1f0f5a5d2a11",
+      "calendar_id": "c_personal",
+      "title": "Flight to New York",
+      "location": "Charles de Gaulle, Terminal 2E",
+      "colour": "red",
+      "all_day": false,
+      "start": "2026-12-28T09:30:00Z",
+      "end": "2026-12-28T18:05:00Z",
+      "status": "confirmed",
+      "busy": true,
+      "series_id": null,
+      "recurrence_id": null,
+      "reminders": [
+        180,
+        1440
+      ],
+      "details_hidden": false
+    }
+  ]
+}
