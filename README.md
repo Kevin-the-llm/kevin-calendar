@@ -58,7 +58,9 @@ F-Droid offers the app only once `fdroid` knows it: add the repo to
 `source_repositories` in its `scripts/fetch-apks.sh`, and add a
 `metadata/<application id>.yml`.
 
-Nothing is released while `VERSION` is 0.0.0.
+A release takes about 12 minutes. What merges in the meantime ships in the next
+one. If it changes a workflow file, GitHub may refuse to create the release
+that is running (HTTP 403), and the next push to `main` makes it instead.
 
 ## License
 

@@ -3,8 +3,15 @@ name: Release PR
 # release-please opens a "release PR" that bumps VERSION and CHANGELOG.md from
 # the Conventional Commits on main (fix: patch, feat: minor, "!": major). The
 # release bot merges it at once, and release.yml then makes the release.
+#
+# release-please opens nothing while a release is still running, so this runs
+# again after each release for what was merged in the meantime.
 on:
   push:
+    branches: [main]
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
     branches: [main]
 
 permissions: {}
