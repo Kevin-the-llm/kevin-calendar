@@ -12,6 +12,8 @@ dependencies:
   flutter:
     sdk: flutter
   material_ui: ^1.1.0
+  # The browser's fetch, for the web build's calls home.
+  web: ^1.1.1
 
 dev_dependencies:
   integration_test:

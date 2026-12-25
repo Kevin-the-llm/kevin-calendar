@@ -16,7 +16,7 @@ android {
 
     defaultConfig {
         applicationId = "io.github.kevin_the_llm.kevincalendar"
-        minSdk = flutter.minSdkVersion
+        minSdk = 26
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
