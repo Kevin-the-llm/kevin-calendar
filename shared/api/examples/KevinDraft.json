@@ -1,0 +1,13 @@
+{
+  "draft": {
+    "title": "Dinner with Sam",
+    "all_day": false,
+    "start": "2026-12-25T19:00",
+    "end": "2026-12-25T20:00",
+    "rrule": null,
+    "location": "Luigi's"
+  },
+  "unsure": [
+    "end"
+  ]
+}

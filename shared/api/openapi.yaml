@@ -735,6 +735,52 @@ paths:
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
+  /v1/kevin/quick-add:
+    post:
+      summary: Turn a sentence into an event that is not saved yet.
+      description: >
+        Kevin reads the sentence, and the service checks every day and time he
+        gives. The person checks the draft and saves it with POST /v1/events. The
+        sentence is not kept. So this call takes no Idempotency-Key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/KevinSentence"}
+      responses:
+        "200":
+          description: The draft.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/KevinDraft"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "403": {$ref: "#/components/responses/KevinOff"}
+        "503": {$ref: "#/components/responses/KevinBusy"}
+
+  /v1/kevin/ask:
+    post:
+      summary: Answer a question about the person's calendar.
+      description: >
+        The service picks the events that can matter, as the person sees them, and
+        Kevin answers from those. Neither the question nor the answer is kept. So
+        this call takes no Idempotency-Key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/KevinQuestion"}
+      responses:
+        "200":
+          description: The answer.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/KevinAnswer"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "403": {$ref: "#/components/responses/KevinOff"}
+        "503": {$ref: "#/components/responses/KevinBusy"}
+
   /v1/zones:
     get:
       summary: Every time zone, with its offset on a day.
@@ -844,6 +890,23 @@ components:
           schema: {$ref: "#/components/schemas/Error"}
           example: {error: "Can't check your login right now. Try again in a minute.",
                     code: login_check_down}
+    KevinOff:
+      description: The person switched Kevin off in their settings. The body's code is kevin_off.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: You switched Kevin off., code: kevin_off}
+    KevinBusy:
+      description: >
+        Kevin can't answer now, and the body's code is kevin_busy. Or the login
+        couldn't be checked, and it is login_check_down. Neither is a sign-out.
+      headers:
+        Retry-After:
+          schema: {type: integer, example: 30}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: Kevin is busy. Try again in a minute., code: kevin_busy}
 
   schemas:
     Error:
@@ -855,8 +918,9 @@ components:
           type: string
           description: >
             For the app to act on, where one status can mean two things.
-            login_check_down: the service couldn't check the login. More may
-            be added; treat an unknown code as absent.
+            login_check_down: the service couldn't check the login. kevin_busy:
+            only Kevin can't answer, and all else works. kevin_off: the person
+            switched him off. More may be added; treat an unknown code as absent.
 
     Person:
       type: object
@@ -985,6 +1049,7 @@ components:
         show_week_numbers: {type: boolean}
         show_declined_events: {type: boolean}
         dim_past_events: {type: boolean}
+        kevin: {type: boolean, description: Whether the app offers Kevin's help. It starts on.}
         declined_family:
           type: boolean
           description: Ends the offer in offers_family of /v1/me. The app only sends it.
@@ -1412,6 +1477,64 @@ components:
         earlier:
           type: array
           description: What is over, the last one first.
+          items: {$ref: "#/components/schemas/Instance"}
+
+    KevinSentence:
+      type: object
+      required: [text, zone]
+      properties:
+        text: {type: string, minLength: 1, maxLength: 500, example: "Dinner with Sam Friday 7pm at Luigi's"}
+        zone:
+          type: string
+          description: The zone of the clock times in the sentence, and of today.
+          example: Europe/Paris
+
+    KevinQuestion:
+      type: object
+      required: [question, zone]
+      properties:
+        question: {type: string, minLength: 1, maxLength: 500, example: "When is my next dentist visit?"}
+        zone:
+          type: string
+          description: The zone that the answer's times are in, and that says what today is.
+          example: Europe/Paris
+
+    KevinDraft:
+      type: object
+      required: [draft, unsure]
+      properties:
+        draft:
+          type: object
+          required: [title, all_day, start, end, rrule, location]
+          description: >
+            Written like the same fields of an Event, in the zone that was sent. So
+            the end of an all-day event is the day after its last day.
+          properties:
+            title: {type: string}
+            all_day: {type: boolean}
+            start: {type: string, example: "2026-12-25T19:00"}
+            end: {type: string, example: "2026-12-25T20:00"}
+            rrule:
+              type: string
+              nullable: true
+              description: Every day, every weekday, or once each week, month or year.
+              example: FREQ=WEEKLY;BYDAY=FR
+            location: {type: string}
+        unsure:
+          type: array
+          description: >
+            What the person should look at again, because Kevin left it out or said
+            something that can't be. The draft has a guess for it.
+          items: {type: string, enum: [title, day, start, end, repeat, location]}
+
+    KevinAnswer:
+      type: object
+      required: [answer, sources]
+      properties:
+        answer: {type: string, description: Plain text. It can have more than one line.}
+        sources:
+          type: array
+          description: The events that Kevin says he used, the first one first.
           items: {$ref: "#/components/schemas/Instance"}
 
     InstanceList:
