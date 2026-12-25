@@ -1,0 +1,22 @@
+{
+  "done": 245,
+  "total": 245,
+  "added": 240,
+  "updated": 2,
+  "unchanged": 1,
+  "skipped": 2,
+  "notes": [
+    {
+      "title": "Old meeting",
+      "day": "2019-05-06",
+      "skipped": true,
+      "text": "It was cancelled."
+    },
+    {
+      "title": "Backup",
+      "day": "2024-01-01",
+      "skipped": false,
+      "text": "Its repeat rule is too unusual, so only the first one is there."
+    }
+  ]
+}
