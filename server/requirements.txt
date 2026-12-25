@@ -1,0 +1,2 @@
+# The server is standard library only. Add a library only with a reason in a
+# comment, and pin its version.

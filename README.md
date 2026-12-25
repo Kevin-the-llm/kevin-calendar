@@ -14,20 +14,25 @@ The shared parts live in
    applies the repo settings and both rulesets, and lists missing secrets.
 3. Add the missing secrets, and install the merge, security and release bots
    on the repo.
-4. Fill in `project_context` in the two Claude review workflows, and replace
-   this README.
+4. Give the app its own name with
+   `scripts/rename-app.sh kevincalendar "Kevin Calendar"`. The id becomes the
+   Android application id, which can't change after the first release.
+5. Fill in `project_context` in the two Claude review workflows, and replace
+   this README and the launcher icons.
 
 ## Where the code goes
 
-Every check passes with a message until its folder has code.
+The app opens on an empty first screen, and the server only answers its health
+check. Everything around them is real: it builds, passes its tests and ships.
 
-| Path | What | Switched on by |
-| --- | --- | --- |
-| `server/` | The Python server, its `requirements.txt`, `requirements-dev.txt` and `tests/` | `server/Dockerfile` |
-| `app/` | The Flutter app. The release APK must be built unsigned (`signingConfig = null`) | `app/pubspec.yaml` |
-| `web/` | The image that serves the app's web build, built from the repo root | `web/Dockerfile` |
+| Path | What |
+| --- | --- |
+| `app/` | The Flutter app, for Android and the web. The release APK is built unsigned, and `scripts/build-apk.sh` signs it |
+| `server/` | The Python server, its `requirements.txt`, `requirements-dev.txt` and `tests/` |
+| `web/` | The image that serves the app's web build, built from the repo root |
 
-kevin-email has a working example of all three.
+A repo that needs no server or website can delete that folder. Its checks then
+pass with a message.
 
 ## What a pull request goes through
 

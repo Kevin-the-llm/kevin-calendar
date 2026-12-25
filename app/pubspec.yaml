@@ -1,0 +1,27 @@
+name: kevintemplate
+description: "Kevin Template, a Kevin app."
+publish_to: 'none'
+# Releases set both the version and the build number from VERSION.
+version: 0.1.0+1
+
+environment:
+  # Dart 3.14 ships with Flutter 3.50, the first with post-quantum TLS.
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  # Bundled, because the web app's CSP blocks Google's font server.
+  fonts:
+    - family: Nunito
+      fonts:
+        - asset: assets/fonts/Nunito.ttf
