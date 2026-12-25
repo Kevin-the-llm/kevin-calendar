@@ -180,6 +180,15 @@ class OddFilesTest(ImportTestCase):
         row = self.service.database.row("SELECT COUNT(*) AS number FROM instances")
         self.assertLessEqual(row["number"], 5000)
 
+    def test_a_rule_by_the_hour_can_be_changed_from_the_middle_of_a_day(self):
+        self.import_file(make_file(NOON + "SUMMARY:Pill\nRRULE:FREQ=HOURLY;INTERVAL=3"))
+        event = self.get_by_title("Pill")
+        path = f"/v1/events/{event['id']}?scope=following&at=2027-01-21T12:00"
+        self.call_ok("PATCH", path, {"base_revision": 1, "title": "Drops"}, schema="Event")
+        day = {"first_day": "2027-01-21", "day_after": "2027-01-22"}
+        self.assertEqual(self.list_starts("Pill", **day)[-1], "2027-01-21T08:00:00Z")
+        self.assertEqual(self.list_starts("Drops", **day)[0], "2027-01-21T11:00:00Z")
+
     def test_a_large_file_takes_several_calls(self):
         seconds = importer.SECONDS_PER_CALL
         self.addCleanup(setattr, importer, "SECONDS_PER_CALL", seconds)

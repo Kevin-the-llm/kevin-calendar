@@ -129,10 +129,17 @@ def has_ended_before(rule, start):
     return until is not None and until < read_time(start).strftime(RULE_DAY_FORMAT)
 
 
-def end_before(rule, recurrence_id):
-    """Returns the rule with its last day before that of an occurrence."""
-    parts = read_rule(rule)
+def end_before(event, recurrence_id):
+    """Returns the event's rule, ending before one of its occurrences."""
+    parts = read_rule(event.rrule)
     parts.pop("COUNT", None)
+    if happens_within_days(event.rrule):
+        # The occurrences before it on the same day stay.
+        count = count_before(event, recurrence_id)
+        if count > 0:
+            parts.pop("UNTIL", None)
+            parts["COUNT"] = str(count)
+            return write_rule(parts)
     parts["UNTIL"] = (read_time(recurrence_id) - ONE_DAY).strftime(RULE_DAY_FORMAT)
     return write_rule(parts)
 

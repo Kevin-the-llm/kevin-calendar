@@ -209,7 +209,7 @@ class SeriesStore:
     def _end_series(self, user_id, series_row, recurrence_id):
         """Ends a series before an occurrence."""
         series = self.events.read(series_row)
-        rule = end_before(series.rrule, recurrence_id)
+        rule = end_before(series, recurrence_id)
         rdates = tuple(rdate for rdate in series.rdates if rdate < recurrence_id)
         ended_series = dataclasses.replace(series, rrule=rule, rdates=rdates)
         self.events.replace(user_id, series_row, ended_series)
