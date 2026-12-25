@@ -73,4 +73,16 @@ void main() {
       [(0, 2, 0), (1, 2, 1), (2, 7, 0)],
     );
   });
+
+  test('in a week the short entries fill the rows that long ones leave', () {
+    final days = [for (var column = 0; column < 7; column++) addDays(_day, column)];
+    final dinner = _timed(19, 20);
+
+    final bars = placeInWeek(days, [dinner, _allDay(3, 2), _allDay(0, 1)]);
+
+    expect(
+      [for (final bar in bars) (bar.firstColumn, bar.columnAfter, bar.row)],
+      [(3, 5, 0), (0, 1, 0), (0, 1, 1)],
+    );
+  });
 }

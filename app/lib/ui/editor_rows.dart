@@ -42,6 +42,7 @@ class EditorRow extends StatelessWidget {
     this.label,
     this.onTap,
     this.trailing,
+    this.hasMarkSpace = true,
     required this.child,
   });
 
@@ -53,6 +54,9 @@ class EditorRow extends StatelessWidget {
   final String? label;
   final VoidCallback? onTap;
   final Widget? trailing;
+
+  /// Keeps the space of the sign when there is none, under a row that has one.
+  final bool hasMarkSpace;
   final Widget child;
 
   @override
@@ -66,8 +70,10 @@ class EditorRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Row(
             children: [
-              SizedBox(width: 20, child: icon == null ? mark : EditorIcon(icon)),
-              const SizedBox(width: 12),
+              if (hasMarkSpace) ...[
+                SizedBox(width: 20, child: icon == null ? mark : EditorIcon(icon)),
+                const SizedBox(width: 12),
+              ],
               Expanded(
                 child: Semantics(
                   label: label,
@@ -120,9 +126,11 @@ class EditorSwitch extends StatelessWidget {
     required this.label,
     required this.value,
     required this.onChanged,
+    this.hasMarkSpace = true,
   });
 
   final String label;
+  final bool hasMarkSpace;
   final bool value;
   final ValueChanged<bool> onChanged;
 
@@ -130,6 +138,7 @@ class EditorSwitch extends StatelessWidget {
   Widget build(BuildContext context) => MergeSemantics(
     child: EditorRow(
       onTap: () => onChanged(!value),
+      hasMarkSpace: hasMarkSpace,
       trailing: Switch(value: value, onChanged: onChanged),
       child: Text(label),
     ),

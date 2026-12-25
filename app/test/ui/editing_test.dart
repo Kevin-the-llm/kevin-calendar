@@ -108,6 +108,7 @@ void main() {
 
   testWidgets('more options keeps the title', (tester) async {
     await openDemo(tester, phoneSize);
+    await pickViewOnPhone(tester, 'Day');
 
     final grid = tester.getRect(find.byType(TimeGrid));
     await tester.longPressAt(Offset(grid.center.dx, grid.bottom - 30));

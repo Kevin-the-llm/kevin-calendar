@@ -63,7 +63,7 @@ List<PlacedEntry> placeInDay(DateTime day, List<CalendarEntry> entries) {
   return (start, end);
 }
 
-/// A bar over one or more days, in the row above the hours.
+/// A bar over one or more days: above the hours, or in a week of the month.
 class PlacedBar {
   const PlacedBar(this.entry, this.firstColumn, this.columnAfter, this.row);
 
@@ -76,23 +76,31 @@ class PlacedBar {
   final int row;
 }
 
-/// Places entries over a row of [days]. [entries] is sorted by start.
+/// Places entries over a row of [days], each in the first row with room.
+/// [entries] is sorted by start. A short one is only on the day it starts.
 List<PlacedBar> placeBars(List<DateTime> days, List<CalendarEntry> entries) {
   final bars = <PlacedBar>[];
-  // The first free column of each row.
-  final rowEnds = <int>[];
+  // The columns that are taken in each row.
+  final takenColumns = <Set<int>>[];
   for (final entry in entries) {
-    final firstColumn = days.indexWhere(entry.isOn);
+    final firstColumn = days.indexWhere(entry.isLong ? entry.isOn : entry.startsOn);
     if (firstColumn == -1) continue;
-    final columnAfter = days.lastIndexWhere(entry.isOn) + 1;
-    var row = rowEnds.indexWhere((rowEnd) => rowEnd <= firstColumn);
+    final columnAfter = entry.isLong ? days.lastIndexWhere(entry.isOn) + 1 : firstColumn + 1;
+    final columns = {for (var column = firstColumn; column < columnAfter; column++) column};
+    var row = takenColumns.indexWhere((taken) => taken.intersection(columns).isEmpty);
     if (row == -1) {
-      row = rowEnds.length;
-      rowEnds.add(columnAfter);
-    } else {
-      rowEnds[row] = columnAfter;
+      row = takenColumns.length;
+      takenColumns.add({});
     }
+    takenColumns[row].addAll(columns);
     bars.add(PlacedBar(entry, firstColumn, columnAfter, row));
   }
   return bars;
+}
+
+/// Places everything in one week of the month, the long entries on top.
+List<PlacedBar> placeInWeek(List<DateTime> days, List<CalendarEntry> entries) {
+  final longEntries = entries.where((entry) => entry.isLong);
+  final shortEntries = entries.where((entry) => !entry.isLong);
+  return placeBars(days, [...longEntries, ...shortEntries]);
 }

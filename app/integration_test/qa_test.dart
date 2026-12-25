@@ -6,8 +6,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:kevincalendar/main.dart' as app;
 import 'package:kevincalendar/ui/app.dart';
+import 'package:kevincalendar/ui/month_grid.dart';
+import 'package:kevincalendar/ui/schedule_list.dart';
 import 'package:kevincalendar/ui/settings_screen.dart';
+import 'package:kevincalendar/ui/time_grid.dart';
 import 'package:kevincalendar/ui/top_bar.dart';
+import 'package:kevincalendar/ui/year_grid.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The words on the screen, so a failed run says where it stopped.
@@ -135,6 +139,45 @@ Future<void> _renameAnEvent(WidgetTester tester) async {
   await _waitFor(tester, find.text('Post cards'));
 }
 
+/// Looks at each view, and goes back to the one that the app starts with.
+Future<void> _seeEveryView(WidgetTester tester) async {
+  await _pickView(tester, 'Month');
+  await _waitFor(tester, find.byType(MonthGrid));
+  await _pickView(tester, 'Day');
+  await _waitFor(tester, find.byType(TimeGrid));
+  if (_hasDrawer()) {
+    await _openTheYearOnPhone(tester);
+    await _pickView(tester, 'Schedule');
+    await _waitFor(tester, find.byType(ScheduleList));
+  } else {
+    await _pickView(tester, 'Year');
+    await _waitFor(tester, find.byType(YearGrid));
+    await _pickView(tester, 'Schedule');
+    await _waitFor(tester, find.byType(ScheduleList));
+    await _pickView(tester, 'Week');
+    await _waitFor(tester, find.byType(TimeGrid));
+  }
+  await _waitFor(tester, find.text('Call Grandma'));
+}
+
+/// A phone has the year under its pull-down month.
+Future<void> _openTheYearOnPhone(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.byIcon(Icons.keyboard_arrow_down));
+  await _tapWhenShown(tester, find.text('Whole year'));
+  await _waitFor(tester, find.byType(YearGrid));
+}
+
+Future<void> _pickView(WidgetTester tester, String view) async {
+  if (_hasDrawer()) {
+    await _tapWhenShown(tester, find.byTooltip('Menu'));
+    await _tapWhenShown(tester, find.widgetWithText(ListTile, view));
+    await _waitUntilGone(tester, find.byType(Drawer));
+  } else {
+    await _tapWhenShown(tester, find.byIcon(Icons.keyboard_arrow_down));
+    await _tapWhenShown(tester, find.widgetWithText(MenuItemButton, view));
+  }
+}
+
 /// Hides a calendar, which takes its events away, and shows it again.
 Future<void> _hideACalendar(WidgetTester tester) async {
   await _openPanel(tester);
@@ -180,6 +223,7 @@ void main() {
     await _readAnEvent(tester);
     await _createAndDeleteAnEvent(tester);
     await _renameAnEvent(tester);
+    await _seeEveryView(tester);
     await _hideACalendar(tester);
     await _chooseDarkTheme(tester);
   }, timeout: const Timeout(Duration(minutes: 10)));

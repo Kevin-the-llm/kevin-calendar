@@ -6,14 +6,20 @@ import '../data/calendar_data.dart';
 import '../data/days.dart';
 import 'calendar_view.dart';
 import 'dates.dart';
+import 'day_popover.dart';
+import 'event_block.dart';
 import 'event_details.dart';
 import 'event_editor.dart';
 import 'look.dart';
+import 'mini_month.dart';
+import 'month_grid.dart';
 import 'quick_create.dart';
+import 'schedule_list.dart';
 import 'settings_screen.dart';
 import 'side_panel.dart';
 import 'time_grid.dart';
 import 'top_bar.dart';
+import 'year_grid.dart';
 
 /// From this width on, the side panel is beside the calendar.
 const wideLayoutWidth = 1000.0;
@@ -40,6 +46,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
   /// The day that the view is on. Null is today.
   DateTime? _pickedDay;
 
+  /// The day at the top of the schedule. Null until the person scrolls.
+  DateTime? _scrolledToDay;
+
+  /// True while the small month is under a phone's top bar.
+  bool _isMonthOpen = false;
+
+  /// The schedule starts again at the picked day each time this changes.
+  int _jumps = 0;
+
   @override
   void initState() {
     super.initState();
@@ -55,11 +70,29 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   DateTime get _day => _pickedDay ?? widget.data.today;
 
-  void _goToday() => setState(() => _pickedDay = null);
+  /// Goes to [day], or to today when it is null.
+  void _goTo(DateTime? day) => setState(() {
+    _pickedDay = day;
+    _scrolledToDay = null;
+    _isMonthOpen = false;
+    _jumps++;
+  });
 
-  void _step(CalendarView view, int steps) => setState(() => _pickedDay = view.step(_day, steps));
+  void _goToday() => _goTo(null);
 
-  void _pickView(CalendarView view) => setState(() => _pickedView = view);
+  void _step(CalendarView view, int steps, int customDays) =>
+      _goTo(view.step(_scrolledToDay ?? _day, steps, customDays));
+
+  void _pickView(CalendarView view) {
+    _goTo(_scrolledToDay ?? _pickedDay);
+    setState(() => _pickedView = view);
+  }
+
+  /// Opens [view] on [day], from a day or a month that was tapped.
+  void _openIn(CalendarView view, DateTime day) {
+    _goTo(day);
+    setState(() => _pickedView = view);
+  }
 
   void _openSettings() {
     Navigator.of(context).push(
@@ -82,21 +115,31 @@ class _CalendarScreenState extends State<CalendarScreen> {
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= wideLayoutWidth;
         final view = _pickedView ?? CalendarView.atStart(widget.data.settings, isWide: isWide);
-        final days = view.daysAround(_day, widget.data.settings);
-        return isWide ? _buildWide(view, days) : _buildNarrow(view, days);
+        return isWide ? _buildWide(view) : _buildNarrow(view);
       },
     ),
   );
 
-  Widget _buildWide(CalendarView view, List<DateTime> days) => Scaffold(
+  /// What the days on the screen are called in the top bar.
+  String _titleOf(CalendarView view, {required bool isWide}) {
+    final day = _scrolledToDay ?? _day;
+    if (view == CalendarView.year) return '${day.year}';
+    if (!isWide) return day.year == widget.data.today.year ? monthName(day) : monthAndYear(day);
+    if (view == CalendarView.month || view == CalendarView.schedule) return monthAndYear(day);
+    final days = view.daysAround(day, widget.data.settings, widget.data.settings.customViewDays);
+    return monthsOf(days.first, addDays(days.last, 1));
+  }
+
+  Widget _buildWide(CalendarView view) => Scaffold(
     body: Column(
       children: [
         WideTopBar(
-          title: monthsOf(days.first, addDays(days.last, 1)),
+          title: _titleOf(view, isWide: true),
           view: view,
+          customDays: widget.data.settings.customViewDays,
           onMenu: () => setState(() => _showsSidePanel = !_showsSidePanel),
           onToday: _goToday,
-          onStep: (steps) => _step(view, steps),
+          onStep: (steps) => _step(view, steps, widget.data.settings.customViewDays),
           onView: _pickView,
           onSettings: _openSettings,
         ),
@@ -113,11 +156,16 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     type: MaterialType.transparency,
                     child: SidePanel(
                       data: widget.data,
-                      top: _CreateButton(onPressed: _create),
+                      top: _WidePanelTop(
+                        data: widget.data,
+                        day: _day,
+                        onDay: _goTo,
+                        onCreate: _create,
+                      ),
                     ),
                   ),
                 ),
-              Expanded(child: _buildView(days, isWide: true)),
+              Expanded(child: _buildView(view, isWide: true)),
             ],
           ),
         ),
@@ -125,7 +173,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     ),
   );
 
-  Widget _buildNarrow(CalendarView view, List<DateTime> days) => Scaffold(
+  Widget _buildNarrow(CalendarView view) => Scaffold(
     key: _scaffoldKey,
     drawer: Drawer(
       child: SafeArea(
@@ -150,15 +198,24 @@ class _CalendarScreenState extends State<CalendarScreen> {
       child: Column(
         children: [
           PhoneTopBar(
-            title: monthName(days.first),
+            title: _titleOf(view, isWide: false),
             today: widget.data.today,
+            isMonthOpen: _isMonthOpen,
+            onTitle: () => setState(() => _isMonthOpen = !_isMonthOpen),
             onMenu: () => _scaffoldKey.currentState!.openDrawer(),
             onToday: _goToday,
           ),
+          if (_isMonthOpen)
+            _PullDownMonth(
+              data: widget.data,
+              day: _day,
+              onDay: _goTo,
+              onYear: () => _openIn(CalendarView.year, _day),
+            ),
           Expanded(
             child: GestureDetector(
               onHorizontalDragEnd: (details) => _swipe(view, details),
-              child: _buildView(days, isWide: false),
+              child: _buildView(view, isWide: false),
             ),
           ),
         ],
@@ -166,38 +223,85 @@ class _CalendarScreenState extends State<CalendarScreen> {
     ),
   );
 
-  /// A swipe to the left goes forward.
+  /// A swipe to the left goes forward. The schedule only scrolls.
   void _swipe(CalendarView view, DragEndDetails details) {
     const slowestSwipe = 200.0;
     final speed = details.primaryVelocity ?? 0;
-    if (speed.abs() < slowestSwipe) return;
-    _step(view, speed < 0 ? 1 : -1);
+    if (speed.abs() < slowestSwipe || view == CalendarView.schedule) return;
+    _step(view, speed < 0 ? 1 : -1, customDaysOnPhone);
   }
 
-  Widget _buildView(List<DateTime> days, {required bool isWide}) {
+  Widget _buildView(CalendarView view, {required bool isWide}) => Column(
+    children: [
+      if (widget.data.cantReachHome) _NotHomeBanner(onRetry: widget.data.start),
+      Expanded(child: _buildDays(view, isWide: isWide)),
+    ],
+  );
+
+  Widget _buildDays(CalendarView view, {required bool isWide}) {
+    final settings = widget.data.settings;
+    final customDays = isWide ? settings.customViewDays : customDaysOnPhone;
+    final days = view.daysAround(_day, settings, customDays);
     _loadDays(days);
-    return Column(
-      children: [
-        if (widget.data.cantReachHome) _NotHomeBanner(onRetry: widget.data.start),
-        Expanded(
-          child: TimeGrid(
-            data: widget.data,
-            settings: widget.data.settings,
-            days: days,
-            onOpen: (entry, place) =>
-                showEventDetails(context, widget.data, entry, place, isWide: isWide),
-            createsOnTap: isWide,
-            onCreate: (start, place, {required allDay}) => openQuickCreate(
-              context,
-              widget.data,
-              newDraft(widget.data, start, allDay: allDay),
-              place,
-              isWide: isWide,
-            ),
-          ),
-        ),
-      ],
+    void open(CalendarEntry entry, Rect place) =>
+        showEventDetails(context, widget.data, entry, place, isWide: isWide);
+
+    if (view == CalendarView.schedule) {
+      return ScheduleList(
+        key: ValueKey(_jumps),
+        data: widget.data,
+        firstDay: _day,
+        onOpen: open,
+        onTopDay: (day) => setState(() => _scrolledToDay = day),
+      );
+    }
+    if (view == CalendarView.year) {
+      return YearGrid(
+        data: widget.data,
+        year: _day.year,
+        onDay: (day) => _openIn(CalendarView.day, day),
+        onMonth: (month) => _openIn(CalendarView.month, month),
+      );
+    }
+    if (view.showsWeekRows(customDays)) {
+      return MonthGrid(
+        data: widget.data,
+        days: days,
+        month: view == CalendarView.month ? _day : null,
+        onOpen: open,
+        onCreate: _quickCreate(isWide: isWide),
+        createsOnTap: isWide,
+        onDay: (day) => _openIn(CalendarView.day, day),
+        onMore: (day, place) => _showWholeDay(day, place, open, isWide: isWide),
+        onStep: (steps) => _step(view, steps, customDays),
+      );
+    }
+    return TimeGrid(
+      data: widget.data,
+      settings: settings,
+      days: days,
+      onOpen: open,
+      createsOnTap: isWide,
+      onCreate: _quickCreate(isWide: isWide),
     );
+  }
+
+  CreateAt _quickCreate({required bool isWide}) =>
+      (start, place, {required allDay}) => openQuickCreate(
+        context,
+        widget.data,
+        newDraft(widget.data, start, allDay: allDay),
+        place,
+        isWide: isWide,
+      );
+
+  /// For a day whose events don't all fit. A phone opens the day itself.
+  void _showWholeDay(DateTime day, Rect place, OpenEntry open, {required bool isWide}) {
+    if (isWide) {
+      showDayPopover(context, widget.data, day, place, onOpen: open);
+    } else {
+      _openIn(CalendarView.day, day);
+    }
   }
 
   /// The first and last day that were asked for.
@@ -210,6 +314,78 @@ class _CalendarScreenState extends State<CalendarScreen> {
     _loadedDays = wantedDays;
     widget.data.show(days.first, addDays(days.last, 1));
   }
+}
+
+/// What the side panel has above the calendars.
+class _WidePanelTop extends StatelessWidget {
+  const _WidePanelTop({
+    required this.data,
+    required this.day,
+    required this.onDay,
+    required this.onCreate,
+  });
+
+  final CalendarData data;
+  final DateTime day;
+  final ValueChanged<DateTime> onDay;
+  final VoidCallback onCreate;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    spacing: 16,
+    children: [
+      _CreateButton(onPressed: onCreate),
+      Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        child: MiniMonth(
+          day: day,
+          today: data.today,
+          weekStart: data.settings.weekStart,
+          onDay: onDay,
+        ),
+      ),
+    ],
+  );
+}
+
+/// The small month under a phone's top bar, to jump to a day.
+class _PullDownMonth extends StatelessWidget {
+  const _PullDownMonth({
+    required this.data,
+    required this.day,
+    required this.onDay,
+    required this.onYear,
+  });
+
+  final CalendarData data;
+  final DateTime day;
+  final ValueChanged<DateTime> onDay;
+  final VoidCallback onYear;
+
+  @override
+  Widget build(BuildContext context) => Flexible(
+    // Scrolls on a phone that lies on its side.
+    child: SingleChildScrollView(
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+        decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: context.palette.edge)),
+        ),
+        child: Column(
+          children: [
+            MiniMonth(
+              day: day,
+              today: data.today,
+              weekStart: data.settings.weekStart,
+              rowHeight: 40,
+              onDay: onDay,
+            ),
+            TextButton(onPressed: onYear, child: const Text('Whole year')),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 /// The create button of the side panel.
@@ -271,9 +447,9 @@ class _DrawerTop extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     children: [
-      for (final choice in CalendarView.values)
+      for (final choice in CalendarView.choices(isWide: false))
         ListTile(
-          title: Text(choice.label),
+          title: Text(choice.label(customDaysOnPhone)),
           selected: choice == view,
           trailing: choice == view ? const Icon(Icons.check) : null,
           onTap: () => onView(choice),

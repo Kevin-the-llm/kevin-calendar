@@ -18,6 +18,7 @@ class EventBlock extends StatelessWidget {
     required this.onOpen,
     required this.child,
     this.isDimmed = false,
+    this.isFilled = true,
     this.radius = 8,
     this.padding = const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
   });
@@ -29,6 +30,9 @@ class EventBlock extends StatelessWidget {
 
   /// Drawn paler, for an event that is over.
   final bool isDimmed;
+
+  /// False leaves the page's own colour behind the words.
+  final bool isFilled;
   final double radius;
   final EdgeInsets padding;
 
@@ -37,8 +41,11 @@ class EventBlock extends StatelessWidget {
     final palette = context.palette;
     final colours = eventColours(context, entry.colour);
     // Paler blocks and tentative ones have the page's text colour.
-    final isPale = isDimmed || entry.instance.status == 'tentative';
+    final isPale = isFilled && (isDimmed || entry.instance.status == 'tentative');
     final paleFill = Color.alphaBlend(colours.fill.withValues(alpha: 0.18), palette.card);
+    var fill = isPale ? paleFill : colours.fill;
+    if (!isFilled) fill = Colors.transparent;
+    final hasPageInk = isPale || !isFilled;
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
     return Semantics(
       button: true,
@@ -46,7 +53,7 @@ class EventBlock extends StatelessWidget {
       excludeSemantics: true,
       onTap: () => _open(context),
       child: Material(
-        color: isPale ? paleFill : colours.fill,
+        color: fill,
         shape: shape,
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -59,7 +66,7 @@ class EventBlock extends StatelessWidget {
                 : null,
             padding: padding,
             child: DefaultTextStyle.merge(
-              style: TextStyle(color: isPale ? palette.ink : colours.text),
+              style: TextStyle(color: hasPageInk ? palette.ink : colours.text),
               child: child,
             ),
           ),
