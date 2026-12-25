@@ -47,5 +47,7 @@ jobs:
         if: steps.release-please.outputs.prs_created == 'true'
         env:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
-          PULL_REQUEST_NUMBER: ${{ fromJSON(steps.release-please.outputs.pr).number }}
-        run: gh pr merge "$PULL_REQUEST_NUMBER" --repo "$GITHUB_REPOSITORY" --squash --admin
+          PULL_REQUEST: ${{ steps.release-please.outputs.pr }}
+        run: |
+          pull_request_number=$(jq '.number' <<< "$PULL_REQUEST")
+          gh pr merge "$pull_request_number" --repo "$GITHUB_REPOSITORY" --squash --admin
