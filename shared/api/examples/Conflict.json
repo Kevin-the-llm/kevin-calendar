@@ -16,6 +16,9 @@
     "colour": null,
     "busy": true,
     "visibility": "default",
-    "status": "confirmed"
+    "status": "confirmed",
+    "rrule": "FREQ=WEEKLY;BYDAY=MO",
+    "series_id": null,
+    "recurrence_id": null
   }
 }

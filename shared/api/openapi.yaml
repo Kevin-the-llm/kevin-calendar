@@ -230,6 +230,11 @@ paths:
       - $ref: "#/components/parameters/Id"
     get:
       summary: One event in full.
+      description: >
+        With at, a repeating event is answered with the start and end of that
+        occurrence, ready to be edited.
+      parameters:
+        - $ref: "#/components/parameters/At"
       responses:
         "200":
           description: The event.
@@ -247,6 +252,18 @@ paths:
         changed one of the same fields, or deleted the event, nothing is saved.
         all_day, start, end, time_zone and end_time_zone count as one field here,
         because half of two changes can be an event that ends before it starts.
+
+
+        For a repeating event, at names the occurrence that the person changed
+        and scope says what else changes with it. The body is always about that
+        occurrence: a new start of 10:00 for one at 9:00 with scope all moves the
+        whole series by an hour. A change to following or all is refused when
+        anything in the series changed since base_revision. An occurrence that
+        was changed by itself is an event of its own, and changing only that one
+        needs no scope.
+      parameters:
+        - $ref: "#/components/parameters/At"
+        - $ref: "#/components/parameters/Scope"
       requestBody:
         required: true
         content:
@@ -254,7 +271,9 @@ paths:
             schema: {$ref: "#/components/schemas/EventChange"}
       responses:
         "200":
-          description: The event as it is now.
+          description: >
+            The event as it is now. For this it is the changed occurrence, which
+            has an id of its own, and for following the new series.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Event"}
@@ -269,6 +288,13 @@ paths:
         "503": {$ref: "#/components/responses/LoginCheckDown"}
     delete:
       summary: Delete an event. It can be restored for 30 days.
+      description: >
+        For a repeating event, scope and at mean the same as for a change. After
+        a delete with following, the series ends before that occurrence. Changing
+        its rrule back is the way to restore the rest.
+      parameters:
+        - $ref: "#/components/parameters/At"
+        - $ref: "#/components/parameters/Scope"
       responses:
         "200":
           description: Deleted.
@@ -284,6 +310,9 @@ paths:
       - $ref: "#/components/parameters/Id"
     post:
       summary: Undo a delete.
+      description: With at, brings back one deleted occurrence of a repeating event.
+      parameters:
+        - $ref: "#/components/parameters/At"
       responses:
         "200":
           description: The event is back.
@@ -336,6 +365,19 @@ components:
     kevinLogin: {type: http, scheme: bearer}
 
   parameters:
+    At:
+      name: at
+      in: query
+      description: An occurrence of a repeating event, by its recurrence_id.
+      schema: {type: string}
+      example: "2026-12-28T09:00"
+    Scope:
+      name: scope
+      in: query
+      description: >
+        What a change to a repeating event covers: this occurrence, this and the
+        following ones, or all. this and following need at.
+      schema: {type: string, enum: [this, following, all], default: all}
     Id:
       name: id
       in: path
@@ -566,6 +608,18 @@ components:
           type: string
           description: A private event shows as Busy to people the calendar is shared with.
           enum: [default, public, private]
+        rrule:
+          type: string
+          nullable: true
+          maxLength: 500
+          description: >
+            How the event repeats, as an RFC 5545 rule, or null. These parts can
+            be sent: FREQ (DAILY, WEEKLY, MONTHLY or YEARLY), INTERVAL, COUNT or
+            UNTIL, WKST, BYDAY and BYMONTHDAY. A weekly rule takes weekdays like
+            MO,WE. A monthly one takes one weekday like 3TU or -1FR, or one day of
+            the month, where -1 is the last. UNTIL is a day like 20270131 and
+            counts itself. An imported event can have any other rule.
+          example: FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270131
 
     NewEvent:
       description: >
@@ -588,6 +642,18 @@ components:
             id: {type: string}
             revision: {type: integer, description: Goes up with every change.}
             status: {type: string, enum: [confirmed, tentative, cancelled]}
+            series_id:
+              type: string
+              nullable: true
+              description: >
+                The repeating event that this one is a changed occurrence of. Null
+                for any other event.
+            recurrence_id:
+              type: string
+              nullable: true
+              description: >
+                The start that this occurrence had in its series, written like
+                start. Null for any other event.
 
     Conflict:
       type: object
@@ -630,6 +696,19 @@ components:
           example: "2026-12-25T14:30:00Z"
         status: {type: string, enum: [confirmed, tentative, cancelled]}
         busy: {type: boolean}
+        series_id:
+          type: string
+          nullable: true
+          description: >
+            The repeating event that this belongs to. It is event_id itself,
+            unless this occurrence was changed. Null when nothing repeats.
+        recurrence_id:
+          type: string
+          nullable: true
+          description: >
+            Which occurrence this is: the start it has by the rule, as a clock time
+            in the event's zone or a date. Null when nothing repeats.
+          example: "2026-12-28T09:00"
 
     ZoneList:
       type: object

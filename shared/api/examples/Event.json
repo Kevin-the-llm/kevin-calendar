@@ -13,5 +13,8 @@
   "colour": "red",
   "busy": true,
   "visibility": "default",
-  "status": "confirmed"
+  "status": "confirmed",
+  "rrule": null,
+  "series_id": null,
+  "recurrence_id": null
 }
