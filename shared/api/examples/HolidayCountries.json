@@ -1,0 +1,34 @@
+{
+  "countries": [
+    {
+      "code": "FR",
+      "name": "France",
+      "languages": [
+        {
+          "code": "fr",
+          "name": "Français"
+        },
+        {
+          "code": "en_US",
+          "name": "English"
+        }
+      ],
+      "regions": [
+        {
+          "code": "6AE",
+          "name": "Alsace"
+        },
+        {
+          "code": "57",
+          "name": "Moselle"
+        }
+      ]
+    },
+    {
+      "code": "JP",
+      "name": "Japan",
+      "languages": [],
+      "regions": []
+    }
+  ]
+}
