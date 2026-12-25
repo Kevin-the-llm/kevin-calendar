@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Android 14 wants it for a job that waits for a network (SyncJob.kt). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
     <!-- Reminders come on time and with the app closed (Reminders.kt). Android
          made USE_EXACT_ALARM for calendar apps. Older ones have the other. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
