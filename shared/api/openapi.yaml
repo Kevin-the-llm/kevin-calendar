@@ -1283,7 +1283,8 @@ components:
         calendar with the role freebusy. Every field is still sent. Its title is
         Busy or Free then, description and location are empty, colour is null and
         visibility is private. The times, rrule and the person's own reminders
-        are as they are. Such an event can't be changed.
+        are as they are. Such an event can't be changed. A search never finds it,
+        and an exported file holds it in this way too.
 
     Conflict:
       type: object
