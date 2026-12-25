@@ -1,5 +1,7 @@
 // Making, changing and deleting events, in the demo.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kevincalendar/data/fake_calendar_api.dart';
+import 'package:kevincalendar/ui/calendar_screen.dart';
 import 'package:kevincalendar/ui/event_editor.dart';
 import 'package:kevincalendar/ui/quick_create.dart';
 import 'package:kevincalendar/ui/time_grid.dart';
@@ -45,6 +47,18 @@ void main() {
 
     await tapOn(tester, find.text('Undo'));
     expect(find.text('Call Grandma'), findsOneWidget);
+  });
+
+  testWidgets('an undo that fails says why', (tester) async {
+    await openDemo(tester, computerSize);
+    await tapOn(tester, find.text('Call Grandma'));
+    await tapOn(tester, find.byTooltip('Delete'));
+
+    final screen = tester.widget<CalendarScreen>(find.byType(CalendarScreen));
+    (screen.data.api as FakeCalendarApi).isAway = true;
+    await tapOn(tester, find.text('Undo'));
+
+    expect(find.textContaining("Can't reach home right now"), findsOneWidget);
   });
 
   testWidgets('a click on the grid asks for a title', (tester) async {

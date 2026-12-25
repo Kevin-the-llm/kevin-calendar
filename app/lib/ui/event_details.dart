@@ -81,16 +81,18 @@ class _EventDetailsState extends State<EventDetails> {
 
   Future<void> _delete(Event event) async {
     final messenger = ScaffoldMessenger.of(context);
+    // Stays when this closes, so a failed undo has somewhere to say so.
+    final navigator = Navigator.of(context);
     final data = widget.data;
     final isDeleted = await callHome(context, () async {
       await data.deleteEvent(event.id);
       return true;
     });
     if (isDeleted == null) return;
-    if (mounted) Navigator.of(context).pop();
+    if (mounted) navigator.pop();
     showUndo(messenger, 'Event deleted', () async {
-      if (!messenger.mounted) return;
-      await callHome(messenger.context, () => data.restoreEvent(event.id));
+      if (!navigator.mounted) return;
+      await callHome(navigator.context, () => data.restoreEvent(event.id));
     });
   }
 
