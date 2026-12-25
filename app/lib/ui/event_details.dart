@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/calendar_api.dart';
 import '../data/calendar_data.dart';
 import '../data/days.dart';
 import '../data/event_draft.dart';
@@ -9,6 +10,8 @@ import 'event_colours.dart';
 import 'event_editor.dart';
 import 'look.dart';
 import 'popover.dart';
+import 'repeat_picker.dart';
+import 'repeat_words.dart';
 import 'widgets.dart';
 
 /// Shows an event: next to [place] on a wide screen, or over the whole screen
@@ -64,9 +67,15 @@ class _EventDetailsState extends State<EventDetails> {
   }
 
   Future<void> _load() async {
+    final instance = widget.entry.instance;
+    // A changed occurrence is an event of its own, with its own times.
+    final isOfSeries = instance.eventId == instance.seriesId;
     final event = await callHome(
       context,
-      () => widget.data.api.event(widget.entry.instance.eventId),
+      () => widget.data.api.event(
+        instance.eventId,
+        recurrenceId: isOfSeries ? instance.recurrenceId : null,
+      ),
     );
     if (event != null && mounted) setState(() => _event = event);
   }
@@ -76,23 +85,32 @@ class _EventDetailsState extends State<EventDetails> {
     final navigator = Navigator.of(context);
     final draft = EventDraft.of(event, ownTimeZone: widget.data.settings.timeZone);
     navigator.pop();
-    openEditor(navigator.context, widget.data, draft, event: copy ? null : event);
+    openEditor(
+      navigator.context,
+      widget.data,
+      draft,
+      event: copy ? null : event,
+      instance: widget.entry.instance,
+    );
   }
 
-  Future<void> _delete(Event event) async {
+  Future<void> _delete() async {
     final messenger = ScaffoldMessenger.of(context);
     // Stays when this closes, so a failed undo has somewhere to say so.
     final navigator = Navigator.of(context);
     final data = widget.data;
-    final isDeleted = await callHome(context, () async {
-      await data.deleteEvent(event.id);
-      return true;
-    });
-    if (isDeleted == null) return;
+    final instance = widget.entry.instance;
+    RepeatScope? covers = RepeatScope.one;
+    if (instance.seriesId != null) {
+      covers = await askRepeatScope(context, title: 'Delete repeating event', action: 'Delete');
+    }
+    if (covers == null || !mounted) return;
+    final chosenScope = covers;
+    final undo = await callHome(context, () => data.deleteEvent(instance, covers: chosenScope));
+    if (undo == null) return;
     if (mounted) navigator.pop();
-    showUndo(messenger, 'Event deleted', () async {
-      if (!navigator.mounted) return;
-      await callHome(navigator.context, () => data.restoreEvent(event.id));
+    showUndo(messenger, covers == RepeatScope.one ? 'Event deleted' : 'Events deleted', () async {
+      if (navigator.mounted) await callHome(navigator.context, undo);
     });
   }
 
@@ -125,7 +143,7 @@ class _EventDetailsState extends State<EventDetails> {
               IconButton(
                 tooltip: 'Delete',
                 icon: const Icon(Icons.delete_outline),
-                onPressed: event == null ? null : () => _delete(event),
+                onPressed: event == null ? null : _delete,
               ),
               IconButton(
                 tooltip: 'Close',
@@ -150,6 +168,11 @@ class _EventDetailsState extends State<EventDetails> {
               ],
             ),
           ),
+          if (event?.rrule != null)
+            _DetailRow(
+              mark: const _DetailIcon(Icons.repeat),
+              child: Text(repeatWords(event!.rrule!, entry.start)),
+            ),
           if (entry.instance.location.isNotEmpty)
             _DetailRow(
               mark: const _DetailIcon(Icons.place_outlined),

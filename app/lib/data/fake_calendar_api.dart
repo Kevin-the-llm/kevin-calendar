@@ -3,6 +3,7 @@
 import 'calendar_api.dart';
 import 'days.dart';
 import 'demo_events.dart';
+import 'demo_series.dart';
 import 'home_http.dart';
 import 'models.dart';
 
@@ -22,6 +23,7 @@ class FakeCalendarApi implements CalendarApi {
   final _calendars = {for (final calendar in demoCalendars) calendar.id: calendar};
   final _events = <String, Event>{};
   final _deletedEvents = <String, Event>{};
+  late final _series = DemoSeries(_events);
 
   /// The tests turn this on to see what the app does away from home.
   bool isAway = false;
@@ -71,8 +73,8 @@ class FakeCalendarApi implements CalendarApi {
   Future<List<Instance>> instances(DateTime firstDay, DateTime dayAfter) async {
     _checkHome();
     final instances = <Instance>[];
-    for (final event in _events.values) {
-      final instance = _instanceOf(event);
+    for (final (event, seriesId) in _listOccurrences(dayAfter)) {
+      final instance = _instanceOf(event, seriesId);
       // A day more on both sides, because the days are in the person's zone.
       final startsTooLate = instance.start.isAfter(addDays(dayAfter, 1));
       final endsTooEarly = instance.end.isBefore(addDays(firstDay, -1));
@@ -81,7 +83,24 @@ class FakeCalendarApi implements CalendarApi {
     return instances;
   }
 
-  Instance _instanceOf(Event event) => Instance(
+  /// Every event until [lastDay], and a repeating one once for each time it
+  /// happens. With the id of its series.
+  List<(Event, String?)> _listOccurrences(DateTime lastDay) {
+    final occurrences = <(Event, String?)>[];
+    for (final event in _events.values) {
+      if (event.rrule == null) {
+        final isShown = event.seriesId == null || _series.isStillPartOfSeries(event);
+        if (isShown) occurrences.add((event, event.seriesId));
+        continue;
+      }
+      for (final occurrence in _series.occurrencesOf(event, lastDay)) {
+        occurrences.add((occurrence, event.id));
+      }
+    }
+    return occurrences;
+  }
+
+  Instance _instanceOf(Event event, String? seriesId) => Instance(
     eventId: event.id,
     calendarId: event.calendarId,
     title: event.title,
@@ -92,6 +111,8 @@ class FakeCalendarApi implements CalendarApi {
     end: _toMoment(event.end, event.endTimeZone ?? event.timeZone),
     status: event.status,
     busy: event.busy,
+    seriesId: seriesId,
+    recurrenceId: event.rrule == null ? event.recurrenceId : event.start,
   );
 
   DateTime _toMoment(String clockTime, String? timeZone) {
@@ -101,9 +122,10 @@ class FakeCalendarApi implements CalendarApi {
   }
 
   @override
-  Future<Event> event(String eventId) async {
+  Future<Event> event(String eventId, {String? recurrenceId}) async {
     _checkHome();
-    return _events[eventId]!;
+    final event = _events[eventId]!;
+    return recurrenceId == null ? event : _series.occurrenceOf(event, recurrenceId);
   }
 
   @override
@@ -113,23 +135,34 @@ class FakeCalendarApi implements CalendarApi {
   }
 
   @override
-  Future<Event> changeEvent(String eventId, int baseRevision, Map<String, Object?> changes) async {
+  Future<Event> changeEvent(
+    String eventId,
+    int baseRevision,
+    Map<String, Object?> changes, {
+    EventScope? scope,
+  }) async {
     _checkHome();
     final event = _events[eventId]!;
+    if (scope != null) return _series.change(event, scope, changes);
     final nextRevision = {'revision': event.revision + 1};
     return _events[eventId] = Event.fromJson({...event.toJson(), ...changes, ...nextRevision});
   }
 
   @override
-  Future<void> deleteEvent(String eventId) async {
+  Future<void> deleteEvent(String eventId, {EventScope? scope}) async {
     _checkHome();
+    if (scope != null && scope.covers != RepeatScope.all) {
+      _series.delete(_events[eventId]!, scope);
+      return;
+    }
     final event = _events.remove(eventId);
     if (event != null) _deletedEvents[eventId] = event;
   }
 
   @override
-  Future<Event> restoreEvent(String eventId) async {
+  Future<Event> restoreEvent(String eventId, {String? recurrenceId}) async {
     _checkHome();
+    if (recurrenceId != null) return _series.restore(_events[eventId]!, recurrenceId);
     return _events[eventId] = _deletedEvents.remove(eventId)!;
   }
 

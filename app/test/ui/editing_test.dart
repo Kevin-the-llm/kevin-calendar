@@ -5,6 +5,7 @@ import 'package:kevincalendar/ui/calendar_screen.dart';
 import 'package:kevincalendar/ui/event_editor.dart';
 import 'package:kevincalendar/ui/quick_create.dart';
 import 'package:kevincalendar/ui/time_grid.dart';
+import 'package:kevincalendar/ui/widgets.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_for_tests.dart';
@@ -150,13 +151,79 @@ void main() {
     expect(find.text('Rose'), findsOneWidget);
   });
 
+  testWidgets('an event can repeat by a rule of its own', (tester) async {
+    await openDemo(tester, computerSize);
+
+    await tapOn(tester, find.text('Create'));
+    await tester.enterText(_field('Title'), 'Water plants');
+    await tapOn(tester, find.text('All day'));
+    await tapOn(tester, find.text("Doesn't repeat"));
+    await tapOn(tester, find.text('Custom…'));
+    await tapOn(tester, find.text('week'));
+    await tapOn(tester, find.text('day').last);
+    await tapOn(tester, find.text('Never ends'));
+    await tapOn(tester, find.text('Ends after some times').last);
+    await tester.enterText(find.byType(TextField).last, '1');
+    await tapOn(tester, find.text('Done'));
+    expect(find.text('Every day, once'), findsOneWidget);
+
+    await tapOn(tester, find.text('Save'));
+    expect(find.text('Water plants'), findsOneWidget);
+  });
+
+  testWidgets('a change to a repeating event asks what it covers', (tester) async {
+    await openDemo(tester, phoneSize);
+    await tapOn(tester, find.byTooltip('Create event'));
+    await tester.enterText(_field('Title'), 'Water plants');
+    await tapOn(tester, find.text("Doesn't repeat"));
+    await tapOn(tester, find.text('Every day'));
+    await tapOn(tester, find.text('Save'));
+
+    await tapOn(tester, find.text('Water plants').first);
+    await tapOn(tester, find.byTooltip('Edit'));
+    await tester.enterText(_field('Title'), 'Water the tree');
+    await tapOn(tester, find.text('Save'));
+    expect(find.text('Change repeating event'), findsOneWidget);
+    await tapOn(tester, find.widgetWithText(AccentButton, 'Save').last);
+
+    expect(find.text('Water the tree'), findsOneWidget);
+    expect(find.text('Water plants'), findsWidgets);
+  });
+
+  testWidgets('one time of a weekly event can move to another day', (tester) async {
+    await openDemo(tester, phoneSize);
+    await tapOn(tester, find.byTooltip('Create event'));
+    await tester.enterText(_field('Title'), 'Choir');
+    await tapOn(tester, find.text("Doesn't repeat"));
+    await tapOn(tester, find.textContaining('Every week on'));
+    await tapOn(tester, find.text('Save'));
+
+    await tapOn(tester, find.text('Choir').first);
+    final rule = tester.widget<Text>(find.textContaining('Every week on')).data!;
+    await tapOn(tester, find.byTooltip('Edit'));
+    await tapOn(tester, find.byIcon(Icons.schedule));
+    final otherDay = DateTime.now().day == 15 ? '16' : '15';
+    await tapOn(tester, find.text(otherDay).last);
+    await tapOn(tester, find.text('OK'));
+    await tapOn(tester, find.text('Save'));
+    await tapOn(tester, find.text('This event'));
+    await tapOn(tester, find.widgetWithText(AccentButton, 'Save').last);
+
+    // The rest of the series is still on its own day.
+    await tapOn(tester, find.text('Choir').last);
+    expect(find.text(rule), findsOneWidget);
+  });
+
   testWidgets('the editor fits large text on a small phone', (tester) async {
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await openDemo(tester, const Size(360, 640));
 
     await tapOn(tester, find.byTooltip('Create event'));
+    expect(tester.takeException(), isNull);
 
+    await tapOn(tester, find.text("Doesn't repeat"));
+    await tapOn(tester, find.text('Custom…'));
     expect(tester.takeException(), isNull);
   });
 }

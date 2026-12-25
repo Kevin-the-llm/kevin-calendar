@@ -105,6 +105,14 @@ def end_before(rule, recurrence_id):
     return write_rule(parts)
 
 
+def has_same_count(rule, other_rule):
+    """Returns whether two rules stop after the same number of times."""
+    if rule is None or other_rule is None:
+        return False
+    count = read_rule(rule).get("COUNT")
+    return count is not None and count == read_rule(other_rule).get("COUNT")
+
+
 def without_first(rule, used_count):
     """Returns the rule for what is left after its first occurrences."""
     parts = read_rule(rule)

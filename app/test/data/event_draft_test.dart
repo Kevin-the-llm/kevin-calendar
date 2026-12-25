@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kevincalendar/data/days.dart';
 import 'package:kevincalendar/data/event_draft.dart';
 import 'package:kevincalendar/data/models.dart';
 
@@ -45,6 +46,83 @@ void main() {
     final draft = _draftOf(standup)..title = 'Morning call';
 
     expect(draft.changesFrom(standup), {'title': 'Morning call'});
+  });
+
+  test('a rule moves along with the start, and back again', () {
+    final standup = Event.fromJson({
+      ..._lunch.toJson(),
+      'start': '2026-12-28T10:00',
+      'end': '2026-12-28T10:15',
+      'rrule': 'FREQ=WEEKLY;BYDAY=MO,TU',
+    });
+    final draft = _draftOf(standup)..moveStart(DateTime.utc(2026, 12, 30, 10));
+    expect(draft.rrule, 'FREQ=WEEKLY;BYDAY=TU,WE');
+    expect(draft.picksOtherRuleThan(standup), isFalse);
+
+    draft.moveStart(DateTime.utc(2026, 12, 29, 10));
+    draft.moveStart(DateTime.utc(2026, 12, 28, 10));
+    expect(draft.changesFrom(standup), isEmpty);
+
+    draft.rrule = 'FREQ=DAILY';
+    expect(draft.picksOtherRuleThan(standup), isTrue);
+  });
+
+  for (final (rule, fits) in [
+    ('FREQ=WEEKLY;BYDAY=SA', true),
+    ('FREQ=WEEKLY;BYDAY=WE,SA', false),
+    ('FREQ=MONTHLY;BYDAY=4SA', false),
+    ('FREQ=MONTHLY;BYMONTHDAY=26', true),
+    ('FREQ=YEARLY', true),
+  ]) {
+    test('moving all of $rule ${fits ? 'works' : 'gives wrong days'}', () {
+      final event = Event.fromJson({..._lunch.toJson(), 'rrule': rule});
+      final draft = _draftOf(event);
+      expect(draft.fitsWholeSeries(event), isTrue);
+
+      draft.moveStart(addDays(draft.start, 1));
+      expect(draft.fitsWholeSeries(event), fits);
+    });
+  }
+
+  test('all of a monthly series moves only where every month has the days', () {
+    final lastDay = Event.fromJson({
+      ..._lunch.toJson(),
+      'start': '2027-04-30T12:30',
+      'end': '2027-04-30T14:30',
+      'rrule': 'FREQ=MONTHLY;BYMONTHDAY=-1',
+    });
+    for (final days in [-1, 1]) {
+      final draft = _draftOf(lastDay)..moveStart(DateTime.utc(2027, 4, 30 + days, 12, 30));
+      expect(draft.fitsWholeSeries(lastDay), isFalse);
+    }
+  });
+
+  for (final (rule, fits) in [
+    ('FREQ=YEARLY', false),
+    ('FREQ=WEEKLY;BYDAY=SA', false),
+    ('FREQ=DAILY;INTERVAL=2;COUNT=5', true),
+    (null, true),
+  ]) {
+    test('a daily series ${fits ? 'can' : 'can not'} become $rule as a whole', () {
+      final event = Event.fromJson({..._lunch.toJson(), 'rrule': 'FREQ=DAILY'});
+      final draft = _draftOf(event)..rrule = rule;
+      expect(draft.fitsWholeSeries(event), fits);
+    });
+  }
+
+  test('one that was changed by itself before moves alone', () {
+    final changed = Event.fromJson({
+      ..._lunch.toJson(),
+      'series_id': 'lunches',
+      'recurrence_id': '2026-12-26T12:30',
+    });
+    final draft = _draftOf(changed)..title = 'Brunch';
+    expect(draft.fitsRestOfSeries(changed), isTrue);
+    expect(draft.fitsWholeSeries(changed), isTrue);
+
+    draft.moveStart(addDays(draft.start, 1));
+    expect(draft.fitsRestOfSeries(changed), isFalse);
+    expect(draft.fitsWholeSeries(changed), isFalse);
   });
 
   test('moving the start keeps the length', () {

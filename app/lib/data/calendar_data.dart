@@ -157,15 +157,65 @@ class CalendarData extends ChangeNotifier {
   /// change says why. The shown days are loaded again after each.
   Future<Event> createEvent(Event event) async => _thenRefresh(await api.createEvent(event));
 
-  Future<Event> changeEvent(Event event, Map<String, Object?> changes) async =>
-      _thenRefresh(await api.changeEvent(event.id, event.revision, changes));
-
-  Future<void> deleteEvent(String eventId) async {
-    await api.deleteEvent(eventId);
-    await refresh();
+  /// Changes [event], which the person opened from [instance]. [covers] says
+  /// what else changes when it repeats.
+  Future<Event> changeEvent(
+    Event event,
+    Map<String, Object?> changes, {
+    Instance? instance,
+    RepeatScope covers = RepeatScope.one,
+  }) async {
+    final seriesId = instance?.seriesId;
+    final isEventOfItsOwn = event.id != seriesId;
+    if (seriesId == null || (isEventOfItsOwn && covers == RepeatScope.one)) {
+      return _thenRefresh(await api.changeEvent(event.id, event.revision, changes));
+    }
+    // An occurrence that was changed by itself has a revision of its own.
+    final series = isEventOfItsOwn ? await api.event(seriesId) : event;
+    final scope = EventScope(covers, instance!.recurrenceId!);
+    return _thenRefresh(await api.changeEvent(seriesId, series.revision, changes, scope: scope));
   }
 
-  Future<Event> restoreEvent(String eventId) async => _thenRefresh(await api.restoreEvent(eventId));
+  /// Deletes what [instance] shows, and what [covers] says when it repeats.
+  /// Returns what brings it back.
+  Future<Future<void> Function()> deleteEvent(
+    Instance instance, {
+    RepeatScope covers = RepeatScope.one,
+  }) async {
+    final undo = await _delete(instance, covers);
+    await refresh();
+    return () async {
+      await undo();
+      await refresh();
+    };
+  }
+
+  Future<Future<void> Function()> _delete(Instance instance, RepeatScope covers) async {
+    final eventId = instance.eventId;
+    final seriesId = instance.seriesId;
+    if (seriesId == null || (eventId != seriesId && covers == RepeatScope.one)) {
+      await api.deleteEvent(eventId);
+      return () => api.restoreEvent(eventId);
+    }
+    final recurrenceId = instance.recurrenceId!;
+    final series = await api.event(seriesId);
+    if (covers == RepeatScope.all ||
+        (covers == RepeatScope.following && recurrenceId == series.start)) {
+      await api.deleteEvent(seriesId);
+      return () => api.restoreEvent(seriesId);
+    }
+    await api.deleteEvent(seriesId, scope: EventScope(covers, recurrenceId));
+    if (covers == RepeatScope.one) {
+      return () => api.restoreEvent(seriesId, recurrenceId: recurrenceId);
+    }
+    // The series ended early, so it gets its old rule back.
+    return () async {
+      final endedSeries = await api.event(seriesId);
+      final scope = EventScope(RepeatScope.all, series.start);
+      final changes = {'rrule': series.rrule};
+      await api.changeEvent(seriesId, endedSeries.revision, changes, scope: scope);
+    };
+  }
 
   Future<Event> _thenRefresh(Event event) async {
     await refresh();

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'days.dart';
 import 'models.dart';
+import 'repeat_rule.dart';
 
 /// An event while the person fills it in. Nothing is saved from here.
 class EventDraft {
@@ -18,8 +19,9 @@ class EventDraft {
     this.colour,
     this.busy = true,
     this.visibility = 'default',
-    this.rrule,
-  });
+    String? rrule,
+  }) : _pickedRule = rrule,
+       _pickedRuleOn = start;
 
   /// [ownTimeZone] is for an all-day event that becomes a timed one.
   factory EventDraft.of(Event event, {required String ownTimeZone}) {
@@ -60,8 +62,62 @@ class EventDraft {
   bool busy;
   String visibility;
 
-  /// How it repeats, as the API writes it, or null.
-  String? rrule;
+  /// The rule that the event had or the person picked, and the start at that time.
+  String? _pickedRule;
+  DateTime _pickedRuleOn;
+
+  /// How it repeats, as the API writes it, or null. "Every Monday" becomes
+  /// "every Tuesday" when the start moves to a Tuesday.
+  String? get rrule {
+    final pickedRule = _pickedRule;
+    if (pickedRule == null || dayOf(start) == dayOf(_pickedRuleOn)) return pickedRule;
+    final rule = RepeatRule.read(pickedRule);
+    return rule?.movedWith(_pickedRuleOn, start).write() ?? pickedRule;
+  }
+
+  set rrule(String? rule) {
+    _pickedRule = rule;
+    _pickedRuleOn = start;
+  }
+
+  /// Whether the person picked another rule than [event] has. A rule that only
+  /// moved along with the start doesn't count.
+  bool picksOtherRuleThan(Event event) => _pickedRule != event.rrule;
+
+  /// Whether the events after [event] can change like this too. One that was changed
+  /// by itself before has its own times, and doesn't know the rule of its series.
+  bool fitsRestOfSeries(Event event) {
+    if (event.seriesId == null) return true;
+    final changes = changesFrom(event);
+    const times = ['all_day', 'start', 'end', 'time_zone'];
+    return !times.any(changes.containsKey);
+  }
+
+  /// Whether all of the series of [event] can change like this. The service moves
+  /// its first day by as much as this one moved, and that day has to fit the rule.
+  bool fitsWholeSeries(Event event) {
+    final newRule = rrule;
+    final oldRule = event.rrule;
+    if (event.seriesId != null) return newRule == null && fitsRestOfSeries(event);
+    if (newRule == null || oldRule == null) return true;
+    final oldStart = readDayOrClockTime(event.start);
+    final isSameDay = dayOf(start) == dayOf(oldStart);
+    if (isSameDay && newRule == oldRule) return true;
+    final oldDays = RepeatRule.read(oldRule);
+    final newDays = RepeatRule.read(newRule);
+    if (oldDays == null || newDays == null) return false;
+    if (isSameDay) return newDays.hasSameDaysAs(oldDays);
+    // Of "every Monday and Wednesday" only one moves, and the Wednesday after the
+    // second Tuesday can be the third one.
+    if (oldDays.weekdays.length > 1 || oldDays.weekOfMonth != null) return false;
+    if (oldDays.monthDay != null && !_staysInEveryMonth(oldStart)) return false;
+    return newDays.hasSameDaysAs(oldDays.movedWith(oldStart, start));
+  }
+
+  /// Whether a move from [oldStart] gives the same day in every month. The months
+  /// differ after the 28th.
+  bool _staysInEveryMonth(DateTime oldStart) =>
+      monthOf(start) == monthOf(oldStart) && start.day <= 28 && oldStart.day <= 28;
 
   /// Moves the start. The end moves along, so the length stays.
   void moveStart(DateTime newStart) {
@@ -96,6 +152,10 @@ class EventDraft {
     if (allDay && dayOf(end).isBefore(dayOf(start))) return 'It ends before it starts.';
     // With two zones only the service can tell.
     if (!allDay && endTimeZone == null && end.isBefore(start)) return 'It ends before it starts.';
+    final until = rrule == null ? null : RepeatRule.read(rrule!)?.until;
+    if (until != null && until.isBefore(dayOf(start))) {
+      return 'It stops repeating before it starts.';
+    }
     return null;
   }
 
