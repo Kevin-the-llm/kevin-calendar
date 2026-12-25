@@ -1,1 +1,5 @@
 # Tests only. Never in the image.
+PyYAML==6.0.3
+openapi-spec-validator==0.7.2
+# Imported directly by test_contracts.py, so pinned too.
+openapi-schema-validator==0.6.3

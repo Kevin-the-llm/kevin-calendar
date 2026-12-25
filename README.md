@@ -19,6 +19,7 @@ rulesets and to list missing secrets.
 | `app/` | The Flutter app, for Android and the web. The release APK is built unsigned, and `scripts/build-apk.sh` signs it |
 | `server/` | The Python server, its `requirements.txt`, `requirements-dev.txt` and `tests/` |
 | `web/` | The image that serves the app's web build, built from the repo root |
+| `shared/api/` | The API between the app and the server (OpenAPI), with example JSON that both sides test against. Change it first, in its own pull request |
 
 ## What a pull request goes through
 

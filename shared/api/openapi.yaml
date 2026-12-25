@@ -1,0 +1,202 @@
+# The app's door to the Kevin Calendar service (home network and VPN only).
+# The app and the service are both built against this file.
+# Change it first, in its own small PR, then the code.
+openapi: 3.0.3
+info:
+  title: Kevin Calendar API
+  version: "0.1.0"
+  description: >
+    What a PERSON can see and do with their calendars. Every call except
+    /v1/health carries the person's Kevin login (Authorization: Bearer
+    <chat token>); the service asks LibreChat (GET /api/user) whose login it
+    is. A missing, expired or unknown login gets 401.
+
+    A thing the person may not see is answered 404, the same as a thing that
+    does not exist.
+servers:
+  - url: https://calendar.example.com
+security:
+  - kevinLogin: []
+
+paths:
+  /v1/health:
+    get:
+      summary: Liveness. No login, no details.
+      security: []
+      responses:
+        "200":
+          description: Up.
+          content:
+            application/json:
+              schema: {type: object, required: [ok], properties: {ok: {type: boolean}}}
+
+  /v1/me:
+    get:
+      summary: Who is signed in, and the other people in the household.
+      responses:
+        "200":
+          description: The person.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Me"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/connection:
+    get:
+      summary: How this request reached home, for the "Secure" row.
+      description: >
+        tls_group is the key exchange the ingress negotiated with this client
+        (passed in by the ingress as a header). post_quantum is true for a
+        hybrid ML-KEM group such as X25519MLKEM768.
+      responses:
+        "200":
+          description: The connection.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Connection"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/settings:
+    get:
+      summary: The person's settings.
+      responses:
+        "200":
+          description: Settings.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Settings"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+    put:
+      summary: Change the person's settings.
+      description: >
+        A field that is left out keeps its saved value, so an older app never
+        resets a setting it does not know. An unknown field is ignored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/SettingsChange"}
+      responses:
+        "200":
+          description: Saved. All of the settings, as they are now.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Settings"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+components:
+  securitySchemes:
+    kevinLogin: {type: http, scheme: bearer}
+
+  responses:
+    SignIn:
+      description: Not signed in, or the login expired.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: sign in again}
+    Bad:
+      description: The request is not valid. The message is safe to show.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+    LoginCheckDown:
+      description: >
+        The service couldn't ask LibreChat whose login this is (LibreChat is
+        down or slow). Not a sign-out: the app keeps the login and tries
+        again after Retry-After seconds. Only a 401 means sign in again.
+        The body's code is login_check_down.
+      headers:
+        Retry-After:
+          schema: {type: integer, example: 30}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: "Can't check your login right now. Try again in a minute.",
+                    code: login_check_down}
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: {type: string, description: "Plain words, safe to show."}
+        code:
+          type: string
+          description: >
+            For the app to act on, where one status can mean two things.
+            login_check_down: the service couldn't check the login. More may
+            be added; treat an unknown code as absent.
+
+    Person:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: string}
+        name: {type: string}
+
+    Me:
+      type: object
+      required: [user, household]
+      properties:
+        user: {$ref: "#/components/schemas/Person"}
+        household:
+          type: array
+          description: >
+            The other people who may use this server and have signed in at
+            least once.
+          items: {$ref: "#/components/schemas/Person"}
+
+    Connection:
+      type: object
+      required: [tls_group, post_quantum, via]
+      properties:
+        tls_group: {type: string, example: X25519MLKEM768}
+        post_quantum: {type: boolean}
+        via: {type: string, enum: [home, vpn]}
+
+    Settings:
+      description: All of a person's settings. The server always sends every field.
+      allOf:
+        - $ref: "#/components/schemas/SettingsChange"
+        - type: object
+          required: [time_zone, secondary_time_zone, week_start, time_format,
+                     default_view, custom_view_days, event_length_minutes,
+                     show_weekends, show_week_numbers, show_declined_events,
+                     dim_past_events, theme]
+
+    SettingsChange:
+      type: object
+      properties:
+        time_zone:
+          type: string
+          description: An IANA zone name. The server's own zone until the person picks one.
+          example: Europe/Paris
+        secondary_time_zone:
+          type: string
+          nullable: true
+          description: A second column of hours beside the grid. Null for none.
+          example: America/New_York
+        week_start: {type: string, enum: [monday, saturday, sunday]}
+        time_format: {type: string, enum: [12h, 24h]}
+        default_view:
+          type: string
+          description: automatic is week on a wide screen and schedule on a phone.
+          enum: [automatic, day, week, month, year, schedule, custom]
+        custom_view_days:
+          type: integer
+          description: >
+            The length of the custom view: 2 to 7 days, or 14, 21 or 28 days,
+            which are drawn as weeks.
+          enum: [2, 3, 4, 5, 6, 7, 14, 21, 28]
+        event_length_minutes: {type: integer, minimum: 5, maximum: 1440}
+        show_weekends: {type: boolean}
+        show_week_numbers: {type: boolean}
+        show_declined_events: {type: boolean}
+        dim_past_events: {type: boolean}
+        theme: {type: string, enum: [system, light, dark]}

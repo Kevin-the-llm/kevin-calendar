@@ -1,0 +1,4 @@
+{
+  "user": {"id": "u_alex@example.com", "name": "Alex"},
+  "household": [{"id": "u_sam@example.com", "name": "Sam"}]
+}
