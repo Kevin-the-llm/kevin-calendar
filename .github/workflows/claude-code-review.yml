@@ -26,6 +26,7 @@ jobs:
       pull-requests: read
     uses: kevin-the-llm/.github/.github/workflows/claude-code-review.yml@main
     with:
+      review_every_push: true
       # A few lines on what this repo is, what it talks to and how it ships.
       project_context: >-
         Kevin Calendar: a replacement for Google Calendar, with a Flutter app
