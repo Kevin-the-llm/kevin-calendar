@@ -28,10 +28,16 @@ rulesets and to list missing secrets.
 | `app` | `scripts/validate-app.sh`: the analyzer and the Dart tests | yes |
 | `android` | `scripts/build-debug-apk.sh` | yes |
 | `images` | `scripts/build-images.sh`, build only | yes |
+| `qa-phone` | `scripts/qa-phone.sh`: uses the real app on a test phone | no |
+| `qa-website` | `scripts/qa-website.sh`: uses the real website in Chrome | no |
 | `review / review` | Claude code review. Clean: the merge bot approves and turns on auto-merge | yes |
 | `security-review / security-review` | Claude security review. Clean: the security bot approves | yes |
 | `pr-title / pr-title` | The title is a Conventional Commit | no |
 | `description / description` | The description has no project-thread line | no |
+
+Both QA checks run the steps in `app/integration_test/qa_test.dart`. A pull
+request that adds a screen adds a step for it there. Nothing starts the server
+for them yet, because the app does not use it.
 
 Keep the job ids as they are, or the check names stop matching the rulesets in
 `.github/rulesets/`.

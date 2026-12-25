@@ -1,0 +1,47 @@
+name: QA
+
+# Uses the real app like a person would: app/integration_test/qa_test.dart, on
+# a test phone and in a browser. A new QA step goes there, not here.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  qa-phone:
+    if: ${{ github.event.pull_request.user.login != 'kevin-llm-release-bot[bot]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Flutter 3.50
+        run: scripts/install-flutter.sh "$HOME/flutter" >> "$GITHUB_PATH"
+
+      # Without KVM the test phone is too slow to use.
+      - name: Let the test phone use KVM
+        run: sudo chmod 666 /dev/kvm
+
+      - name: Use the app on a test phone
+        run: scripts/qa-phone.sh
+
+  qa-website:
+    if: ${{ github.event.pull_request.user.login != 'kevin-llm-release-bot[bot]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Flutter 3.50
+        run: scripts/install-flutter.sh "$HOME/flutter" >> "$GITHUB_PATH"
+
+      - name: Use the website in Chrome
+        run: scripts/qa-website.sh
