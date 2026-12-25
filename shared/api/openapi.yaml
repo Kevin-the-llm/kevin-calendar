@@ -265,9 +265,10 @@ paths:
         calendars itself, before this call.
 
 
-        An event that the target already has, by its UID, is updated. Bringing in
-        the same file again changes nothing, and an event that the person deleted
-        stays deleted. Nobody gets an email.
+        Events are matched by their UID. One that is the same in the file as the
+        last time it was brought in stays as it is, with what the person changed
+        since. One that the file changed since then becomes what the file says. An
+        event that the person deleted stays deleted. Nobody gets an email.
 
 
         A large file takes more than one call. When done is less than total, the
