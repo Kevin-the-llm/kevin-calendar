@@ -220,8 +220,9 @@ paths:
       summary: Let someone in the household see or change a calendar, or stop that.
       description: >
         The calendar comes into their list at once, and leaves it again when the
-        role is null. The owner stays the owner. Anyone can take themselves off a
-        calendar. All else is only for people with the role owner or manage.
+        role is null. Nobody can change the owner's role or take them off, the owner
+        included: that is answered 400. Everyone else can take themselves off. All
+        else is only for people with the role owner or manage.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
