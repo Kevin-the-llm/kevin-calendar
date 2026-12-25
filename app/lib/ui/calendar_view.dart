@@ -5,6 +5,15 @@ import '../data/models.dart';
 /// The length of the custom view on a phone, which has no room for more.
 const customDaysOnPhone = 3;
 
+/// How many days have room beside each other in [width], with the hours. Large
+/// text needs wider days.
+int mostDaysIn(double width, double textScale) {
+  const hoursWidth = 56, narrowestDay = 48;
+  if (textScale <= 1.3) return DateTime.daysPerWeek;
+  final count = (width - hoursWidth) ~/ (narrowestDay * textScale);
+  return count.clamp(1, DateTime.daysPerWeek);
+}
+
 enum CalendarView {
   schedule,
   day,

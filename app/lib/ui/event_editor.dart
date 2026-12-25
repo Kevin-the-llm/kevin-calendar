@@ -641,7 +641,6 @@ class _TimeButton extends StatelessWidget {
     style: OutlinedButton.styleFrom(
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       foregroundColor: palette.ink,
-      side: BorderSide(color: palette.edge),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       minimumSize: const Size(0, 44),
       padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -650,7 +649,7 @@ class _TimeButton extends StatelessWidget {
         fontSize: 15,
         fontWeight: FontWeight.w600,
       ),
-    ),
+    ).copyWith(side: buttonEdge(palette, palette.edge)),
     child: Text(words),
   );
 }

@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_api.dart';
 import '../data/calendar_data.dart';
+import '../data/days.dart';
 import '../data/models.dart';
+import 'pickers.dart';
 import 'repeat_picker.dart';
 import 'widgets.dart';
 
@@ -40,6 +42,45 @@ Future<void> moveEntry(
   );
   if (undo == null || !context.mounted) return;
   _offerUndo(context, covers == RepeatScope.one ? 'Event moved' : 'Events moved', undo);
+}
+
+/// Asks for a new day and time, and moves [entry] there. For who can't drag.
+/// [context] is of a screen that stays.
+Future<void> askAndMove(BuildContext context, CalendarData data, CalendarEntry entry) async {
+  final day = await pickDay(context, dayOf(entry.start), data);
+  if (day == null || !context.mounted) return;
+  var start = day;
+  if (!entry.instance.allDay) {
+    final time = await pickTime(context, entry.start, data);
+    if (time == null || !context.mounted) return;
+    start = day.add(time);
+  }
+  final length = entry.end.difference(entry.start);
+  await moveEntry(context, data, entry, start, start.add(length));
+}
+
+/// Asks when [entry] ends, and changes that. [context] is of a screen that stays.
+Future<void> askAndChangeLength(
+  BuildContext context,
+  CalendarData data,
+  CalendarEntry entry,
+) async {
+  final end = await _askForEnd(context, data, entry);
+  if (end == null || !context.mounted) return;
+  if (!end.isAfter(entry.start)) {
+    showMessage(context, 'It has to end after it starts.');
+    return;
+  }
+  await moveEntry(context, data, entry, entry.start, end);
+}
+
+Future<DateTime?> _askForEnd(BuildContext context, CalendarData data, CalendarEntry entry) async {
+  if (entry.instance.allDay) {
+    final lastDay = await pickDay(context, addDays(entry.end, -1), data);
+    return lastDay == null ? null : addDays(lastDay, 1);
+  }
+  final time = await pickTime(context, entry.end, data);
+  return time == null ? null : endAtTime(entry.start, entry.end, time);
 }
 
 /// Deletes what [instance] shows, after a question when it repeats. Returns

@@ -79,6 +79,7 @@ const _help = [
   ('t', 'Today'),
   ('j or n, k or p', 'Forward, or back'),
   ('g', 'Go to a date'),
+  ('Arrows, Enter', 'Walk over the events, and open one'),
   ('/', 'Search'),
   ('c', 'Create an event'),
   _quickAddHelp,
