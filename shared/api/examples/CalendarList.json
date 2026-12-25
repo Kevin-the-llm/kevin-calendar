@@ -13,7 +13,9 @@
       "reminders": [
         30
       ],
-      "reminders_all_day": []
+      "reminders_all_day": [],
+      "subscription": null,
+      "has_secret_address": false
     },
     {
       "id": "c_family",
@@ -30,7 +32,49 @@
       ],
       "reminders_all_day": [
         420
-      ]
+      ],
+      "subscription": null,
+      "has_secret_address": true
+    },
+    {
+      "id": "c_holidays",
+      "name": "Holidays in France",
+      "description": "",
+      "time_zone": "Europe/Paris",
+      "kind": "subscription",
+      "role": "owner",
+      "colour": "green",
+      "shown": true,
+      "position": 2,
+      "reminders": [],
+      "reminders_all_day": [],
+      "subscription": {
+        "source": "France",
+        "refresh_hours": 6,
+        "refreshed_at": "2026-12-25T06:00:00Z",
+        "problem": null
+      },
+      "has_secret_address": false
+    },
+    {
+      "id": "c_club",
+      "name": "Rowing club",
+      "description": "",
+      "time_zone": "Europe/Paris",
+      "kind": "subscription",
+      "role": "owner",
+      "colour": "rust",
+      "shown": true,
+      "position": 3,
+      "reminders": [],
+      "reminders_all_day": [],
+      "subscription": {
+        "source": "calendar.google.com",
+        "refresh_hours": 12,
+        "refreshed_at": null,
+        "problem": "Nothing is at this address any more."
+      },
+      "has_secret_address": false
     }
   ]
 }

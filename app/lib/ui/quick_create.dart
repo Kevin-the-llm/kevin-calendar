@@ -86,7 +86,7 @@ class _QuickCreateState extends State<QuickCreate> {
 
   @override
   Widget build(BuildContext context) {
-    final calendars = widget.data.calendars;
+    final calendars = widget.data.changeableCalendars;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,

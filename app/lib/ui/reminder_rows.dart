@@ -75,6 +75,40 @@ class ReminderRows extends StatelessWidget {
   }
 }
 
+/// Asks for the reminders of an event. Returns null when the person goes back.
+Future<List<int>?> askReminders(
+  BuildContext context,
+  List<int> reminders, {
+  required bool allDay,
+  required TimeWords timeWords,
+}) {
+  var chosen = reminders;
+  return showDialog<List<int>>(
+    context: context,
+    builder: (context) => AlertDialog(
+      backgroundColor: context.palette.bg,
+      title: const Text('Your reminders'),
+      content: SizedBox(
+        width: 360,
+        child: StatefulBuilder(
+          builder: (context, setState) => SingleChildScrollView(
+            child: ReminderRows(
+              reminders: chosen,
+              allDay: allDay,
+              timeWords: timeWords,
+              onChanged: (changed) => setState(() => chosen = changed),
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+        TextButton(onPressed: () => Navigator.of(context).pop(chosen), child: const Text('Save')),
+      ],
+    ),
+  );
+}
+
 /// Asks for any number of minutes, hours, days or weeks. For an all-day event it
 /// asks for a number of days and a time.
 class _OwnReminder extends StatefulWidget {

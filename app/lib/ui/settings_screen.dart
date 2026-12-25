@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_data.dart';
 import '../platform/notices.dart';
+import 'add_calendar.dart';
 import 'calendar_settings.dart';
 import 'calendar_view.dart';
 import 'dates.dart';

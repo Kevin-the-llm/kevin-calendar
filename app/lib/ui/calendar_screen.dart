@@ -8,7 +8,7 @@ import '../data/days.dart';
 import '../data/pending_change.dart';
 import '../platform/reminder_watch.dart';
 import 'calendar_panels.dart';
-import 'calendar_settings.dart';
+import 'add_calendar.dart';
 import 'calendar_view.dart';
 import 'conflict_question.dart';
 import 'dates.dart';

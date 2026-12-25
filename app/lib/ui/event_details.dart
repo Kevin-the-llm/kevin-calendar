@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/calendar_api.dart';
 import '../data/calendar_data.dart';
 import '../data/days.dart';
 import '../data/event_draft.dart';
@@ -12,6 +13,7 @@ import 'event_colours.dart';
 import 'event_editor.dart';
 import 'look.dart';
 import 'popover.dart';
+import 'reminder_rows.dart';
 import 'reminder_words.dart';
 import 'repeat_words.dart';
 import 'widgets.dart';
@@ -77,6 +79,8 @@ class _EventDetailsState extends State<EventDetails> {
   void _edit(Event event, {bool copy = false}) {
     final navigator = Navigator.of(context);
     final draft = EventDraft.of(event, ownTimeZone: widget.data.settings.timeZone);
+    final ownCalendar = widget.data.defaultCalendar;
+    if (!widget.entry.canChange && ownCalendar != null) draft.calendarId = ownCalendar.id;
     navigator.pop();
     openEditor(
       navigator.context,
@@ -95,13 +99,40 @@ class _EventDetailsState extends State<EventDetails> {
     if (isDeleted && mounted) navigator.pop();
   }
 
+  /// Reminders are the person's own, also for an event that they can't change.
+  Future<void> _changeReminders(Event event) async {
+    final entry = widget.entry;
+    final oldReminders = reminderMinutesOf(entry);
+    final reminders = await askReminders(
+      context,
+      oldReminders,
+      allDay: event.allDay,
+      timeWords: TimeWords.of(widget.data.settings.timeFormat),
+    );
+    if (reminders == null || !mounted) return;
+    final saved = await callHome(
+      context,
+      () => widget.data.changeEvent(
+        event,
+        {'reminders': reminders},
+        instance: entry.instance,
+        covers: RepeatScope.all,
+      ),
+    );
+    if (saved == null || !mounted) return;
+    showSaved(context, saved);
+    Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     return CallbackShortcuts(
       bindings: {
-        const SingleActivator(LogicalKeyboardKey.keyE): () => _whenLoaded(_edit),
-        const SingleActivator(LogicalKeyboardKey.delete): () => _whenLoaded((_) => _delete()),
-        const SingleActivator(LogicalKeyboardKey.backspace): () => _whenLoaded((_) => _delete()),
+        if (widget.entry.canChange) ...{
+          const SingleActivator(LogicalKeyboardKey.keyE): () => _whenLoaded(_edit),
+          const SingleActivator(LogicalKeyboardKey.delete): () => _whenLoaded((_) => _delete()),
+          const SingleActivator(LogicalKeyboardKey.backspace): () => _whenLoaded((_) => _delete()),
+        },
       },
       child: Focus(autofocus: true, child: _buildDetails(context)),
     );
@@ -127,21 +158,29 @@ class _EventDetailsState extends State<EventDetails> {
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
               // They need the whole event, so they wait until it is loaded.
-              IconButton(
-                tooltip: 'Edit',
-                icon: const Icon(Icons.edit_outlined),
-                onPressed: event == null ? null : () => _edit(event),
-              ),
+              if (entry.canChange)
+                IconButton(
+                  tooltip: 'Edit',
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: event == null ? null : () => _edit(event),
+                )
+              else
+                IconButton(
+                  tooltip: 'Change reminders',
+                  icon: const Icon(Icons.edit_notifications_outlined),
+                  onPressed: event == null ? null : () => _changeReminders(event),
+                ),
               IconButton(
                 tooltip: 'Duplicate',
                 icon: const Icon(Icons.copy_outlined),
                 onPressed: event == null ? null : () => _edit(event, copy: true),
               ),
-              IconButton(
-                tooltip: 'Delete',
-                icon: const Icon(Icons.delete_outline),
-                onPressed: event == null ? null : _delete,
-              ),
+              if (entry.canChange)
+                IconButton(
+                  tooltip: 'Delete',
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed: event == null ? null : _delete,
+                ),
               IconButton(
                 tooltip: 'Close',
                 icon: const Icon(Icons.close),

@@ -290,7 +290,8 @@ Future<void> _hideACalendar(WidgetTester tester) async {
 Future<void> _addAndDeleteACalendar(WidgetTester tester) async {
   await _openPanel(tester);
   await _tapWhenShown(tester, find.text('Add calendar'));
-  await _type(tester, find.byType(TextField), 'Garden');
+  if (_hasDrawer()) await _tapWhenShown(tester, find.text('New calendar'));
+  await _type(tester, find.widgetWithText(TextField, 'Name'), 'Garden');
   await _tapWhenShown(tester, find.text('Add'));
   await _tapWhenShown(tester, find.text('Delete calendar'));
   await _tapWhenShown(tester, find.text('Delete'));
@@ -299,9 +300,46 @@ Future<void> _addAndDeleteACalendar(WidgetTester tester) async {
   await _waitFor(tester, find.text('My calendars'));
 }
 
+/// Adds a country's holidays, and removes them again.
+Future<void> _addAndRemoveHolidays(WidgetTester tester) async {
+  await _openPanel(tester);
+  await _tapWhenShown(tester, find.text('Add calendar'));
+  await _tapWhenShown(tester, find.text('Holidays'));
+  await _tapWhenShown(tester, find.text('Country'));
+  await _type(tester, find.widgetWithText(TextField, 'Country'), 'united');
+  await _tapWhenShown(tester, find.text('United Kingdom'));
+  await _waitUntilGone(tester, find.widgetWithText(TextField, 'Country'));
+  await _tapWhenShown(tester, find.text('Add'));
+  await _waitFor(tester, find.text('Other calendars'));
+  await _openCalendarSettings(tester, 'Holidays (United Kingdom)');
+  await _tapWhenShown(tester, find.text('Remove calendar'));
+  await _tapWhenShown(tester, find.text('Remove'));
+  await _waitUntilGone(tester, find.text('Remove calendar'));
+  await _leaveSettings(tester);
+}
+
+/// Lets other apps read a calendar, and stops that again.
+Future<void> _shareWithOtherApps(WidgetTester tester) async {
+  await _openCalendarSettings(tester, 'Family');
+  await _tapWhenShown(tester, find.text('Make a secret address'));
+  await _waitFor(tester, find.textContaining('/feeds/'));
+  await _tapWhenShown(tester, find.text('Remove the address'));
+  await _tapWhenShown(tester, find.text('Remove'));
+  await _waitFor(tester, find.text('Make a secret address'));
+  await _tapWhenShown(tester, find.byTooltip('Back').last);
+  await _waitUntilGone(tester, find.text('Make a secret address'));
+  await _leaveSettings(tester);
+}
+
+Future<void> _openCalendarSettings(WidgetTester tester, String calendar) async {
+  await _openSettings(tester);
+  final settings = find.byType(SettingsScreen);
+  await _tapWhenShown(tester, find.descendant(of: settings, matching: find.text(calendar)));
+}
+
 /// Picks the dark theme in settings and goes back to the calendar.
 Future<void> _chooseDarkTheme(WidgetTester tester) async {
-  await _tapWhenShown(tester, _settingsButton());
+  await _openSettings(tester);
   await _tapWhenShown(tester, find.text('Dark'));
   await _waitFor(tester, _darkSettingsScreen());
   await _leaveSettings(tester);
@@ -337,8 +375,7 @@ class _FilesForQa implements FilePicker {
 Future<void> _importAndExport(WidgetTester tester) async {
   final files = _FilesForQa();
   filePicker = files;
-  if (_hasDrawer()) await _openPanel(tester);
-  await _tapWhenShown(tester, _settingsButton());
+  await _openSettings(tester);
   await _tapWhenShown(tester, find.text('Import a file'));
   await _tapWhenShown(tester, find.text('Choose a file'));
   await _tapWhenShown(tester, find.text('Import 1 event'));
@@ -354,8 +391,16 @@ Future<void> _importAndExport(WidgetTester tester) async {
   await _leaveSettings(tester);
 }
 
+Future<void> _openSettings(WidgetTester tester) async {
+  if (_hasDrawer()) await _openPanel(tester);
+  await _tapWhenShown(tester, _settingsButton());
+}
+
 Future<void> _leaveSettings(WidgetTester tester) async {
-  await _tapWhenShown(tester, find.byTooltip('Back'));
+  final back = find.byTooltip('Back');
+  // A screen that slides away still has its own.
+  await _waitUntil(tester, () => back.evaluate().length == 1, 'Not back in the settings');
+  await _tapWhenShown(tester, back);
   await _waitUntilGone(tester, find.byType(SettingsScreen));
   await _waitFor(tester, find.text('Call Grandma'));
 }
@@ -395,6 +440,8 @@ void main() {
     await _searchForAnEvent(tester);
     await _hideACalendar(tester);
     await _addAndDeleteACalendar(tester);
+    await _addAndRemoveHolidays(tester);
+    await _shareWithOtherApps(tester);
     await _chooseDarkTheme(tester);
     await _importAndExport(tester);
     if (onAndroid) await _ringOnThePhone(tester);

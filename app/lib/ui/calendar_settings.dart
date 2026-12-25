@@ -1,37 +1,19 @@
-// The settings of one calendar, and how to make a new one.
+// The settings of one calendar.
 import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_data.dart';
 import '../data/models.dart';
 import 'dates.dart';
 import 'editor_rows.dart';
-import 'event_colours.dart';
 import 'export.dart';
 import 'look.dart';
 import 'pickers.dart';
 import 'reminder_rows.dart';
+import 'secret_address.dart';
 import 'setting_rows.dart';
+import 'subscription_card.dart';
 import 'widgets.dart';
 import 'zone_picker.dart';
-
-/// Asks for a name, makes the calendar and opens its settings.
-Future<void> addCalendar(BuildContext context, CalendarData data) async {
-  final name = await askText(context, title: 'New calendar', text: '', action: 'Add');
-  if (name == null || name.isEmpty || !context.mounted) return;
-  final colour = pickUnusedColour(data.calendars);
-  final calendar = await callHome(context, () => data.createCalendar(name, colour));
-  if (calendar == null || !context.mounted) return;
-  await openCalendarSettings(context, data, calendar);
-}
-
-/// The first colour that no other calendar has, so that they can be told apart.
-String pickUnusedColour(List<Calendar> calendars) {
-  final usedColours = {for (final calendar in calendars) calendar.colour};
-  for (final colour in lightEventColours.keys) {
-    if (!usedColours.contains(colour)) return colour;
-  }
-  return lightEventColours.keys.first;
-}
 
 Future<void> openCalendarSettings(BuildContext context, CalendarData data, Calendar calendar) =>
     Navigator.of(context).push(
@@ -63,66 +45,80 @@ class CalendarSettingsScreen extends StatelessWidget {
     },
   );
 
-  Widget _buildSettings(BuildContext context, Calendar calendar) => Center(
-    child: ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 640),
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          EditorCard(
-            rows: [
-              SettingRow(
-                name: 'Name',
-                value: calendar.name,
-                onTap: () => _changeName(context, calendar),
-              ),
-              EditorRow(
-                onTap: () => _changeColour(context, calendar),
-                hasMarkSpace: false,
-                trailing: ColourMark(colour: calendar.colour),
-                child: const Text('Colour'),
-              ),
-              SettingRow(
-                name: 'Description',
-                value: calendar.description.isEmpty ? 'None' : calendar.description,
-                onTap: () => _changeDescription(context, calendar),
-              ),
-              SettingRow(
-                name: 'Time zone',
-                value: zoneWords(calendar.timeZone),
-                onTap: () => _changeZone(context, calendar),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          const SettingsHeading('Reminders'),
-          EditorCard(rows: [_buildReminders(context, calendar, allDay: false)]),
-          const SizedBox(height: 24),
-          const SettingsHeading('Reminders for all-day events'),
-          EditorCard(rows: [_buildReminders(context, calendar, allDay: true)]),
-          const SizedBox(height: 24),
-          EditorCard(
-            rows: [
-              EditorRow(
-                icon: Icons.file_download_outlined,
-                onTap: () => exportFile(context, () => data.api.exportCalendar(calendar)),
-                child: const Text('Export as a file'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 24),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: OutlinedButton(
-              style: OutlinedButton.styleFrom(foregroundColor: context.palette.dangerInk),
-              onPressed: () => _delete(context, calendar),
-              child: const Text('Delete calendar'),
+  Widget _buildSettings(BuildContext context, Calendar calendar) {
+    final subscription = calendar.subscription;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 640),
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            EditorCard(
+              rows: [
+                SettingRow(
+                  name: 'Name',
+                  value: calendar.name,
+                  onTap: () => _changeName(context, calendar),
+                ),
+                EditorRow(
+                  onTap: () => _changeColour(context, calendar),
+                  hasMarkSpace: false,
+                  trailing: ColourMark(colour: calendar.colour),
+                  child: const Text('Colour'),
+                ),
+                SettingRow(
+                  name: 'Description',
+                  value: calendar.description.isEmpty ? 'None' : calendar.description,
+                  onTap: () => _changeDescription(context, calendar),
+                ),
+                if (subscription == null)
+                  SettingRow(
+                    name: 'Time zone',
+                    value: zoneWords(calendar.timeZone),
+                    onTap: () => _changeZone(context, calendar),
+                  ),
+              ],
             ),
-          ),
-        ],
+            if (subscription != null) ...[
+              const SizedBox(height: 24),
+              const SettingsHeading('Where it comes from'),
+              SubscriptionCard(data: data, calendar: calendar, subscription: subscription),
+            ],
+            const SizedBox(height: 24),
+            const SettingsHeading('Reminders'),
+            EditorCard(rows: [_buildReminders(context, calendar, allDay: false)]),
+            const SizedBox(height: 24),
+            const SettingsHeading('Reminders for all-day events'),
+            EditorCard(rows: [_buildReminders(context, calendar, allDay: true)]),
+            if (subscription == null) ...[
+              const SizedBox(height: 24),
+              const SettingsHeading('For other calendar apps'),
+              SecretAddressCard(data: data, calendar: calendar),
+            ],
+            const SizedBox(height: 24),
+            EditorCard(
+              rows: [
+                EditorRow(
+                  icon: Icons.file_download_outlined,
+                  onTap: () => exportFile(context, () => data.api.exportCalendar(calendar)),
+                  child: const Text('Export as a file'),
+                ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton(
+                style: OutlinedButton.styleFrom(foregroundColor: context.palette.dangerInk),
+                onPressed: () => _delete(context, calendar),
+                child: Text(subscription == null ? 'Delete calendar' : 'Remove calendar'),
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _buildReminders(BuildContext context, Calendar calendar, {required bool allDay}) {
     final name = allDay ? 'reminders_all_day' : 'reminders';
@@ -169,10 +165,13 @@ class CalendarSettingsScreen extends StatelessWidget {
   }
 
   Future<void> _delete(BuildContext context, Calendar calendar) async {
+    final isOwn = calendar.subscription == null;
     final deletes = await askYesOrNo(
       context,
-      question: 'Delete ${calendar.name} with all its events? This can not be undone.',
-      yes: 'Delete',
+      question: isOwn
+          ? 'Delete ${calendar.name} with all its events? This can not be undone.'
+          : 'Remove ${calendar.name} from your list? You can add it again.',
+      yes: isOwn ? 'Delete' : 'Remove',
       no: 'Keep it',
     );
     if (!deletes || !context.mounted) return;

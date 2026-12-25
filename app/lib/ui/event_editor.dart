@@ -425,7 +425,7 @@ class _EventEditorState extends State<EventEditor> {
     mark: ColourMark(colour: _calendar?.colour ?? 'grey'),
     label: 'Calendar',
     value: _draft.calendarId,
-    choices: {for (final calendar in widget.data.calendars) calendar.id: calendar.name},
+    choices: {for (final calendar in widget.data.changeableCalendars) calendar.id: calendar.name},
     onChanged: (calendarId) => setState(() => _draft.calendarId = calendarId),
   );
 

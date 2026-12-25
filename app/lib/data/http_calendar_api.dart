@@ -11,6 +11,9 @@ import 'models.dart';
 
 const _timeout = Duration(seconds: 30);
 
+/// Home itself waits for another server, and then writes for 20 seconds.
+const _subscriptionTimeout = Duration(seconds: 60);
+
 /// Home answers an import after at most 20 seconds of work, but the file itself
 /// can take a while from far away.
 const _fileTimeout = Duration(minutes: 2);
@@ -69,6 +72,41 @@ class HttpCalendarApi implements CalendarApi {
   @override
   Future<Calendar> changeCalendar(String calendarId, Map<String, Object?> changes) =>
       _call('PATCH', '/v1/calendars/$calendarId', Calendar.fromJson, body: changes);
+
+  @override
+  Future<Calendar> subscribe(Map<String, Object?> fields) => _call(
+    'POST',
+    '/v1/subscriptions',
+    Calendar.fromJson,
+    body: fields,
+    timeout: _subscriptionTimeout,
+  );
+
+  @override
+  Future<Calendar> refreshSubscription(String calendarId) => _call(
+    'POST',
+    '/v1/subscriptions/$calendarId/refresh',
+    Calendar.fromJson,
+    timeout: _subscriptionTimeout,
+  );
+
+  @override
+  Future<List<HolidayCountry>> holidayCountries() => _call(
+    'GET',
+    '/v1/holidays',
+    (answer) => readList(answer['countries'], HolidayCountry.fromJson),
+  );
+
+  @override
+  Future<String> makeSecretAddress(String calendarId) => _call(
+    'POST',
+    '/v1/calendars/$calendarId/feed',
+    (answer) => '$base${answer['path'] as String}',
+  );
+
+  @override
+  Future<void> removeSecretAddress(String calendarId) =>
+      _call('DELETE', '/v1/calendars/$calendarId/feed', (_) {});
 
   @override
   Future<void> deleteCalendar(String calendarId) =>

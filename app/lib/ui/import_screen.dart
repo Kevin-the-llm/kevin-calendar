@@ -6,7 +6,7 @@ import '../data/calendar_data.dart';
 import '../data/calendar_file.dart';
 import '../data/calendar_import.dart';
 import '../platform/file_picker.dart';
-import 'calendar_settings.dart';
+import 'add_calendar.dart';
 import 'calendar_screen.dart' show wideLayoutWidth;
 import 'dates.dart';
 import 'editor_rows.dart';
