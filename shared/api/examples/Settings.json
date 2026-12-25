@@ -1,0 +1,14 @@
+{
+  "time_zone": "Europe/Paris",
+  "secondary_time_zone": "America/New_York",
+  "week_start": "monday",
+  "time_format": "12h",
+  "default_view": "automatic",
+  "custom_view_days": 4,
+  "event_length_minutes": 60,
+  "show_weekends": true,
+  "show_week_numbers": false,
+  "show_declined_events": true,
+  "dim_past_events": true,
+  "theme": "system"
+}
