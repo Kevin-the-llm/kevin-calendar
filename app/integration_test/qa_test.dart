@@ -253,6 +253,8 @@ Future<void> _addAndDeleteACalendar(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('Delete calendar'));
   await _tapWhenShown(tester, find.text('Delete'));
   await _waitUntilGone(tester, find.text('Delete calendar'));
+  // The calendar behind it is only there once that screen has slid away.
+  await _waitFor(tester, find.text('My calendars'));
 }
 
 /// Picks the dark theme in settings and goes back to the calendar.
