@@ -1,0 +1,69 @@
+"""Where imported events came from, so that the same file can come in again."""
+
+
+class OriginStore:
+    """Reads and writes the event_origins table."""
+
+    def __init__(self, database):
+        self.database = database
+
+    def find_event(self, calendar_id, uid):
+        """Returns (events row, content key) for a UID in a calendar, or None.
+
+        One occurrence without its series is found by more than its UID.
+
+        An event that was made here has its own id as its UID in an export."""
+        # The plus keeps SQLite from going through the whole calendar each time.
+        row = self.database.row(
+            "SELECT events.*, content_key FROM event_origins JOIN events ON events.id = event_id "
+            "WHERE uid_key = ? AND +calendar_id = ? AND +series_id IS NULL "
+            "ORDER BY deleted_at IS NOT NULL", (self._blind_uid(uid), calendar_id))
+        if row is not None:
+            return row, row["content_key"]
+        row = self.database.row(
+            "SELECT * FROM events WHERE id = ? AND calendar_id = ? AND series_id IS NULL", (uid, calendar_id))
+        return (row, None) if row else None
+
+    def make_content_key(self, text):
+        """Returns a token that is the same for the same text."""
+        return self.database.keyring.blind("import", text)
+
+    def write(self, event_id, uid, content_key, extra, exported_uid=None):
+        """Keeps where an event came from. extra holds lines for the export.
+
+        uid is what find_event() looks for. exported_uid is for when the file has
+        another one."""
+        self.database.execute(
+            "INSERT INTO event_origins (event_id, uid_key, content_key, data) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT (event_id) DO UPDATE SET uid_key = excluded.uid_key, "
+            "content_key = excluded.content_key, data = excluded.data",
+            (event_id, self._blind_uid(uid), content_key,
+             self.database.seal_json({"uid": exported_uid or uid, "extra": extra}, _data_place(event_id))))
+
+    def list(self, calendar_id):
+        """Returns {event id: (UID, extra lines)} for the imported events in a calendar."""
+        rows = self.database.rows(
+            "SELECT event_id, event_origins.data FROM event_origins "
+            "JOIN events ON events.id = event_id WHERE calendar_id = ?", (calendar_id,))
+        origins = {}
+        for row in rows:
+            data = self.database.open_json(row["data"], _data_place(row["event_id"]))
+            origins[row["event_id"]] = (data["uid"], data["extra"])
+        return origins
+
+    def copy_extra(self, old_event_id, new_event_id):
+        """Gives a new event what the export needs of an old one, but not its UID."""
+        row = self.database.row("SELECT data FROM event_origins WHERE event_id = ?", (old_event_id,))
+        if row is None:
+            return
+        extra = self.database.open_json(row["data"], _data_place(old_event_id))["extra"]
+        self.write(new_event_id, new_event_id, "", extra)
+
+    def _blind_uid(self, uid):
+        """Returns the token of a UID."""
+        return self.database.keyring.blind("uid", uid)
+
+
+def _data_place(event_id):
+    """Returns where the sealed part of an origin lives."""
+    return f"event_origins:{event_id}:data"

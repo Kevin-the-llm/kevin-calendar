@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:convert';
 
 import 'package:kevincalendar/data/home_http.dart';
 
@@ -19,7 +20,7 @@ class ScriptedHttp implements HomeHttp {
   final _answers = Queue<Object>();
 
   void answer(int status, String body, {Map<String, String> cookies = const {}}) {
-    _answers.add(HomeResponse(status, body, cookies: cookies));
+    _answers.add(HomeResponse(status, utf8.encode(body), cookies: cookies));
   }
 
   void answerStream(HomeStream stream) => _answers.add(stream);

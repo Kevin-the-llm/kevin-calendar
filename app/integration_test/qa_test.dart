@@ -3,12 +3,15 @@
 //
 // Add each new screen as a step in main, in the order a person gets there.
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:kevincalendar/data/calendar_file.dart';
 import 'package:kevincalendar/main.dart' as app;
 import 'package:kevincalendar/platform/channel.dart';
+import 'package:kevincalendar/platform/file_picker.dart';
 import 'package:kevincalendar/platform/reminder_watch.dart';
 import 'package:kevincalendar/ui/app.dart';
 import 'package:kevincalendar/ui/day_heads.dart';
@@ -301,7 +304,59 @@ Future<void> _chooseDarkTheme(WidgetTester tester) async {
   await _tapWhenShown(tester, _settingsButton());
   await _tapWhenShown(tester, find.text('Dark'));
   await _waitFor(tester, _darkSettingsScreen());
+  await _leaveSettings(tester);
+}
+
+/// Android's and the browser's own file windows are out of a test's reach.
+class _FilesForQa implements FilePicker {
+  CalendarFile? saved;
+
+  @override
+  Future<CalendarFile?> choose() async {
+    const lines = [
+      'BEGIN:VCALENDAR',
+      'X-WR-CALNAME:Choir',
+      'BEGIN:VEVENT',
+      'SUMMARY:Practice',
+      'DTSTART:20270108T190000',
+      'DTEND:20270108T200000',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ];
+    return CalendarFile('choir.ics', utf8.encode(lines.join('\r\n')));
+  }
+
+  @override
+  Future<SaveOutcome> save(CalendarFile file) async {
+    saved = file;
+    return SaveOutcome.saved;
+  }
+}
+
+/// Brings a calendar in from a file, and takes it out again.
+Future<void> _importAndExport(WidgetTester tester) async {
+  final files = _FilesForQa();
+  filePicker = files;
+  if (_hasDrawer()) await _openPanel(tester);
+  await _tapWhenShown(tester, _settingsButton());
+  await _tapWhenShown(tester, find.text('Import a file'));
+  await _tapWhenShown(tester, find.text('Choose a file'));
+  await _tapWhenShown(tester, find.text('Import 1 event'));
+  await _waitFor(tester, find.text('1 added.'));
+  await _tapWhenShown(tester, find.text('Done'));
+  await _waitUntilGone(tester, find.text('Done'));
+  await _tapWhenShown(tester, find.text('Choir').last);
+  await _tapWhenShown(tester, find.text('Export as a file'));
+  await _waitUntil(tester, () => files.saved != null, 'No file was saved');
+  // The settings below still have theirs until this screen has slid in.
+  await _tapWhenShown(tester, find.byTooltip('Back').last);
+  await _waitUntilGone(tester, find.text('Export as a file'));
+  await _leaveSettings(tester);
+}
+
+Future<void> _leaveSettings(WidgetTester tester) async {
   await _tapWhenShown(tester, find.byTooltip('Back'));
+  await _waitUntilGone(tester, find.byType(SettingsScreen));
   await _waitFor(tester, find.text('Call Grandma'));
 }
 
@@ -341,6 +396,7 @@ void main() {
     await _hideACalendar(tester);
     await _addAndDeleteACalendar(tester);
     await _chooseDarkTheme(tester);
+    await _importAndExport(tester);
     if (onAndroid) await _ringOnThePhone(tester);
   }, timeout: const Timeout(Duration(minutes: 10)));
 }

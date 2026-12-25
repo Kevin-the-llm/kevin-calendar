@@ -103,6 +103,7 @@ def write_event(request, event):
     """Returns an Event of the API, as the person who asks sees it."""
     answer = dataclasses.asdict(event)
     del answer["exdates"]
+    del answer["rdates"]
     answer["reminders"] = request.services.events.reminders.get(request.person.id, event)
     return answer
 

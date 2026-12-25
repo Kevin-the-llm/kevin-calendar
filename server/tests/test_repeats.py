@@ -39,7 +39,11 @@ class RepeatsTest(unittest.TestCase):
 
     def test_a_rule_can_be_split(self):
         rule = "FREQ=DAILY;COUNT=10"
-        self.assertEqual(repeats.end_before(rule, "2027-01-01T09:00"), "FREQ=DAILY;UNTIL=20261231")
+        series = make_series("2026-12-28T09:00", rule)
+        self.assertEqual(repeats.end_before(series, "2027-01-01T09:00"), "FREQ=DAILY;UNTIL=20261231")
+        twice_a_day = make_series("2026-12-28T09:00", "FREQ=DAILY;BYHOUR=9,21")
+        self.assertEqual(
+            repeats.end_before(twice_a_day, "2026-12-29T21:00"), "FREQ=DAILY;BYHOUR=9,21;COUNT=3")
         self.assertEqual(repeats.without_first(rule, 4), "FREQ=DAILY;COUNT=6")
         self.assertEqual(repeats.without_first("FREQ=DAILY", 4), "FREQ=DAILY")
 

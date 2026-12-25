@@ -94,7 +94,7 @@ class SeriesStore:
         if changed == occurrence and not needs_own_event:
             return occurrence
         changed_occurrence = dataclasses.replace(
-            changed, id=str(uuid.uuid4()), revision=1, rrule=None, exdates=(),
+            changed, id=str(uuid.uuid4()), revision=1, rrule=None, exdates=(), rdates=(),
             series_id=series.id, recurrence_id=recurrence_id)
         self.events.write(changed_occurrence, field_revisions={})
         return changed_occurrence
@@ -125,13 +125,16 @@ class SeriesStore:
         if has_same_count(rule, series.rrule):
             rule = without_first(rule, count_before(series, recurrence_id))
         later_exdates = [exdate for exdate in series.exdates if exdate >= recurrence_id]
+        later_rdates = [rdate for rdate in series.rdates if rdate > recurrence_id]
         shift = read_time(changed.start) - read_time(recurrence_id)
         new_series = dataclasses.replace(
             changed, id=str(uuid.uuid4()), revision=1, rrule=rule,
-            exdates=_shift_all(later_exdates, shift, changed.all_day))
+            exdates=_shift_all(later_exdates, shift, changed.all_day),
+            rdates=_shift_all(later_rdates, shift, changed.all_day))
         self._end_series(user_id, series_row, recurrence_id)
         self.events.write(new_series, field_revisions={})
         self.events.reminders.copy(series.id, new_series.id)
+        self.events.origins.copy_extra(series.id, new_series.id)
         self._change_occurrences(series, new_series, shift, first=recurrence_id)
         return new_series
 
@@ -145,7 +148,8 @@ class SeriesStore:
             changed,
             start=write_time(start, changed.all_day),
             end=write_time(start + length, changed.all_day),
-            exdates=_shift_all(series.exdates, shift, changed.all_day))
+            exdates=_shift_all(series.exdates, shift, changed.all_day),
+            rdates=_shift_all(series.rdates, shift, changed.all_day))
         if changed_series == series:
             return series
         if series.revision > base_revision:
@@ -174,7 +178,7 @@ class SeriesStore:
                 for field in ("all_day", "start", "end", "time_zone", "end_time_zone"):
                     own_fields[field] = getattr(event, field)
             own_fields.update(
-                rrule=None, exdates=(), calendar_id=new_series.calendar_id,
+                rrule=None, exdates=(), rdates=(), calendar_id=new_series.calendar_id,
                 series_id=new_series.id, recurrence_id=new_recurrence_id, revision=event.revision + 1)
             self.events.write(dataclasses.replace(new_occurrence, **own_fields), field_revisions={})
 
@@ -205,8 +209,10 @@ class SeriesStore:
     def _end_series(self, user_id, series_row, recurrence_id):
         """Ends a series before an occurrence."""
         series = self.events.read(series_row)
-        rule = end_before(series.rrule, recurrence_id)
-        self.events.replace(user_id, series_row, dataclasses.replace(series, rrule=rule))
+        rule = end_before(series, recurrence_id)
+        rdates = tuple(rdate for rdate in series.rdates if rdate < recurrence_id)
+        ended_series = dataclasses.replace(series, rrule=rule, rdates=rdates)
+        self.events.replace(user_id, series_row, ended_series)
 
 
 def _require_occurrence(series, recurrence_id):

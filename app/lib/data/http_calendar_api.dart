@@ -2,11 +2,18 @@
 import 'dart:convert';
 
 import 'calendar_api.dart';
+import 'calendar_file.dart';
 import 'days.dart';
 import 'home_http.dart';
 import 'kevin_login.dart';
 import 'live_connection.dart';
 import 'models.dart';
+
+const _timeout = Duration(seconds: 30);
+
+/// Home answers an import after at most 20 seconds of work, but the file itself
+/// can take a while from far away.
+const _fileTimeout = Duration(minutes: 2);
 
 class HttpCalendarApi implements CalendarApi {
   HttpCalendarApi({required this.base, required this.http, required this.login});
@@ -152,27 +159,65 @@ class HttpCalendarApi implements CalendarApi {
     );
   }
 
-  /// Makes one call and reads its JSON answer with [read]. A refused token is
-  /// renewed once, and the call is made again.
+  @override
+  Future<List<FoundCalendar>> lookInside(CalendarFile file) => _call(
+    'POST',
+    '/v1/import?dry_run=1',
+    (answer) => readList(answer['calendars'], FoundCalendar.fromJson),
+    body: {'file': base64Encode(file.bytes), 'file_name': _shortName(file)},
+    timeout: _fileTimeout,
+  );
+
+  @override
+  Future<ImportReport> importFile(
+    CalendarFile file,
+    Map<int, String> calendarIds, {
+    required int startAt,
+  }) => _call(
+    'POST',
+    '/v1/import',
+    ImportReport.fromJson,
+    body: {
+      'file': base64Encode(file.bytes),
+      'file_name': _shortName(file),
+      'targets': [
+        for (final MapEntry(key: index, value: calendarId) in calendarIds.entries)
+          {'index': index, 'calendar_id': calendarId},
+      ],
+      'start_at': startAt,
+    },
+    timeout: _fileTimeout,
+  );
+
+  /// The service takes 200 characters. The ending is not needed.
+  String _shortName(CalendarFile file) =>
+      file.name.length <= 200 ? file.name : file.name.substring(0, 200);
+
+  @override
+  Future<CalendarFile> exportCalendar(Calendar calendar) =>
+      _download('/v1/calendars/${calendar.id}/export.ics', '${calendar.name}.ics');
+
+  @override
+  Future<CalendarFile> exportAll() => _download('/v1/export.zip', 'Kevin calendars.zip');
+
+  Future<CalendarFile> _download(String path, String name) async {
+    final response = await _sendWithLogin('GET', path, timeout: _fileTimeout);
+    if (response.status == 200) return CalendarFile(name, response.bytes);
+    // Throws what the service says.
+    _readAnswer(response);
+    throw const NotHome();
+  }
+
+  /// Makes one call and reads its JSON answer with [read].
   Future<T> _call<T>(
     String method,
     String path,
     T Function(Map<String, Object?>) read, {
     Object? body,
     String? key,
+    Duration timeout = _timeout,
   }) async {
-    var token = await login.token();
-    var response = await _send(method, path, token, body, key);
-    if (response.status == 401) {
-      login.dropToken(token);
-      token = await login.renew();
-      response = await _send(method, path, token, body, key);
-    }
-    if (response.status == 401) {
-      // LibreChat renews this login, but the calendar doesn't let it in.
-      await login.forget();
-      throw const SignInAgain();
-    }
+    final response = await _sendWithLogin(method, path, body: body, key: key, timeout: timeout);
     final answer = _readAnswer(response);
     const notReadable = CalendarRefused(
       "This app and the calendar server don't fit together. Update both.",
@@ -195,16 +240,48 @@ class HttpCalendarApi implements CalendarApi {
     isDeleted: answer['code'] == 'deleted_elsewhere',
   );
 
-  Future<HomeResponse> _send(String method, String path, String token, Object? body, String? key) {
+  /// Makes one call. A refused token is renewed once, and the call is made again.
+  Future<HomeResponse> _sendWithLogin(
+    String method,
+    String path, {
+    Object? body,
+    String? key,
+    Duration timeout = _timeout,
+  }) async {
+    final encodedBody = body == null ? null : jsonEncode(body);
+    var token = await login.token();
+    var response = await _send(method, path, token, encodedBody, key, timeout);
+    if (response.status == 401) {
+      login.dropToken(token);
+      token = await login.renew();
+      response = await _send(method, path, token, encodedBody, key, timeout);
+    }
+    if (response.status == 401) {
+      // LibreChat renews this login, but the calendar doesn't let it in.
+      await login.forget();
+      throw const SignInAgain();
+    }
+    return response;
+  }
+
+  Future<HomeResponse> _send(
+    String method,
+    String path,
+    String token,
+    String? body,
+    String? key,
+    Duration timeout,
+  ) {
     return http.send(
       method,
       Uri.parse('$base$path'),
+      timeout: timeout,
       headers: {
         'Authorization': 'Bearer $token',
         'Accept': 'application/json',
         'Idempotency-Key': ?key,
       },
-      body: body == null ? null : jsonEncode(body),
+      body: body,
     );
   }
 

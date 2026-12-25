@@ -5,6 +5,7 @@
 //  * Web: the browser's fetch. The browser does TLS and keeps the cookies.
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'home_http_io.dart' if (dart.library.js_interop) 'home_http_web.dart' as platform_build;
 
@@ -26,9 +27,13 @@ class NoAnswer extends NotHome {
 }
 
 class HomeResponse {
-  const HomeResponse(this.status, this.body, {this.cookies = const {}});
+  HomeResponse(this.status, this.bytes, {this.cookies = const {}});
+
   final int status;
-  final String body;
+  final Uint8List bytes;
+
+  /// [bytes] as text.
+  late final String body = utf8.decode(bytes, allowMalformed: true);
 
   /// Set-Cookie values by name. Empty on the web, where the app never sees them.
   final Map<String, String> cookies;

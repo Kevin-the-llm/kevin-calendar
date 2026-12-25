@@ -2,6 +2,7 @@ package io.github.kevin_the_llm.kevincalendar
 
 import android.app.Activity
 import android.content.Context
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -23,6 +24,8 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
     private val notices = Notices(context)
     private val channel = MethodChannel(messenger, CHANNEL)
 
+    val files = CalendarFiles(context)
+
     /** The screen, or null while there is none. */
     var activity: Activity? = null
 
@@ -33,6 +36,20 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
     /** Opens the event that starts at [start], in milliseconds since 1970. */
     fun openEvent(eventId: String, start: Long) {
         channel.invokeMethod("openEvent", mapOf("event_id" to eventId, "start" to start))
+    }
+
+    /** Opens the import for a file that another app shared. Dart gets null for
+     * one that can't be read. */
+    fun openFile(place: Uri) {
+        diskThread.execute {
+            val file = try {
+                files.read(place)
+            } catch (error: Exception) {
+                Log.w(TAG, "A shared file can't be read: ${error.javaClass.simpleName}")
+                null
+            }
+            mainThread.post { channel.invokeMethod("openFile", file) }
+        }
     }
 
     /** Asks Dart to get what is new at home. Calls [whenDone] whatever comes of it. */
@@ -81,7 +98,32 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
                 ServerCa.setUsesPhoneCas(context, call.argument<Boolean>("on") == true)
                 ServerCa.describe(context)
             }
+            "chooseFile" -> chooseFile(result)
+            "saveFile" -> saveFile(call, result)
             else -> result.notImplemented()
+        }
+    }
+
+    private fun chooseFile(result: MethodChannel.Result) {
+        val screen = activity ?: return result.success(null)
+        files.choose(screen) { place ->
+            if (place == null) result.success(null) else answerFromDisk(result) { files.read(place) }
+        }
+    }
+
+    /** Answers whether the file is saved. */
+    private fun saveFile(call: MethodCall, result: MethodChannel.Result) {
+        val screen = activity ?: return result.success(false)
+        val bytes = call.argument<ByteArray>("bytes")!!
+        files.choosePlace(screen, nameIn(call)) { place ->
+            if (place == null) {
+                result.success(false)
+            } else {
+                answerFromDisk(result) {
+                    files.write(place, bytes)
+                    true
+                }
+            }
         }
     }
 

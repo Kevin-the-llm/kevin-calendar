@@ -2,7 +2,7 @@
 
 import datetime
 
-from ..times import list_offsets, offset_minutes
+from ..times import known_time_zones, list_offsets, offset_minutes
 from . import validate
 
 LONGEST_RANGE_IN_DAYS = 20 * 366
@@ -13,7 +13,7 @@ def get_zones(request):
     day = validate.query_value(request.query, "day", validate.day)
     noon = datetime.datetime.fromisoformat(f"{day}T12:00:00+00:00")
     zones = []
-    for name in sorted(validate.known_time_zones()):
+    for name in sorted(known_time_zones()):
         zones.append({"name": name, "offset_minutes": offset_minutes(noon, name)})
     return 200, {"zones": zones}
 

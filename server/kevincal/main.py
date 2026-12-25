@@ -7,7 +7,6 @@ import threading
 from .api.auth import LibreChatAuth, open_without_redirects, parse_owners
 from .api.connection import DEFAULT_VPN_NETWORKS, parse_networks
 from .api.server import Services, make_api_server, make_metrics_server
-from .api.validate import known_time_zones
 from .housekeeping import Housekeeping
 from .logjson import log
 from .metrics import Registry
@@ -17,8 +16,11 @@ from .store.changes import ChangeStore
 from .store.crypto import Keyring
 from .store.database import Database
 from .store.events import EventStore
+from .store.exporter import Exporter
+from .store.importer import Importer
 from .store.people import PeopleStore
 from .store.series import SeriesStore
+from .times import known_time_zones
 
 DEFAULT_DATABASE = "/data/kevincal.db"
 
@@ -57,6 +59,8 @@ def make_services(environment):
         calendars=calendars,
         events=events,
         series=SeriesStore(database, events),
+        importer=Importer(database, calendars, events),
+        exporter=Exporter(database, calendars, events),
         changes=changes,
         answers=AnswerStore(database),
         metrics=Registry(),

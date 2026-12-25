@@ -144,4 +144,19 @@ MIGRATIONS = [
         DELETE FROM event_words WHERE rowid = OLD.number;
     END;
     """,
+    """
+    -- JSON: the occurrences that an imported series has beside its rule.
+    ALTER TABLE events ADD COLUMN rdates TEXT NOT NULL DEFAULT '[]';
+
+    -- Where an imported event came from. uid_key is a blind token of its UID, and
+    -- content_key one of all that the file said about it. data is sealed: the UID
+    -- and the properties that the app doesn't know, for the export.
+    CREATE TABLE event_origins (
+        event_id TEXT PRIMARY KEY REFERENCES events (id) ON DELETE CASCADE,
+        uid_key TEXT NOT NULL,
+        content_key TEXT NOT NULL,
+        data BLOB NOT NULL
+    );
+    CREATE INDEX event_origins_by_uid ON event_origins (uid_key);
+    """,
 ]

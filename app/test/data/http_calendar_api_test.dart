@@ -1,8 +1,12 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevincalendar/data/calendar_api.dart';
+import 'package:kevincalendar/data/calendar_file.dart';
 import 'package:kevincalendar/data/home_http.dart';
 import 'package:kevincalendar/data/http_calendar_api.dart';
 import 'package:kevincalendar/data/kevin_login.dart';
+import 'package:kevincalendar/data/models.dart';
 import 'package:kevincalendar/data/secret_store.dart';
 
 import 'scripted_http.dart';
@@ -100,5 +104,41 @@ void main() {
     http.answer(200, '{"tls_group": "X25519MLKEM768"}');
 
     await expectLater(api.connection(), throwsA(isA<CalendarRefused>()));
+  });
+
+  test('a file goes home in base64, with where its calendars go', () async {
+    http.answer(
+      200,
+      '{"done": 5, "total": 9, "added": 5, "updated": 0, "unchanged": 0, "skipped": 0, "notes": []}',
+    );
+
+    final file = CalendarFile('work.ics', utf8.encode('BEGIN'));
+    final report = await api.importFile(file, {1: 'c_work'}, startAt: 2);
+
+    expect(report.isFinished, isFalse);
+    expect(jsonDecode(http.sent.last.body!), {
+      'file': 'QkVHSU4=',
+      'file_name': 'work.ics',
+      'targets': [
+        {'index': 1, 'calendar_id': 'c_work'},
+      ],
+      'start_at': 2,
+    });
+  });
+
+  test('an exported file is not read as JSON', () async {
+    http.answer(200, 'BEGIN:VCALENDAR');
+
+    const calendar = Calendar(id: 'c_work', name: 'Work', colour: 'teal');
+    final file = await api.exportCalendar(calendar);
+
+    expect(http.sent.last.url.path, '/v1/calendars/c_work/export.ics');
+    expect((file.name, utf8.decode(file.bytes)), ('Work.ics', 'BEGIN:VCALENDAR'));
+  });
+
+  test('an export that home refuses says why', () async {
+    http.answer(404, '{"error": "not found"}');
+
+    await expectLater(api.exportAll(), throwsA(isA<CalendarRefused>()));
   });
 }
