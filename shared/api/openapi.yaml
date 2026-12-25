@@ -23,6 +23,10 @@ info:
     A key belongs to one person and one write. The same key with another method,
     path, query or body is a new write. Only the answer to a write that worked is
     kept, for 7 days. After an error the write is tried again.
+
+
+    When the same write comes again while the first one still runs, it waits for
+    that one and gets its answer. The two never run at the same time.
 servers:
   - url: https://calendar.example.com
 security:
