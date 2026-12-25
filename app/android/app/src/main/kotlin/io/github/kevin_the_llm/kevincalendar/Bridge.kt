@@ -3,6 +3,7 @@ package io.github.kevin_the_llm.kevincalendar
 import android.app.Activity
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -98,6 +99,8 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
                 ServerCa.setUsesPhoneCas(context, call.argument<Boolean>("on") == true)
                 ServerCa.describe(context)
             }
+            "takeCrashNotes" -> answerFromDisk(result) { CrashNotes(context).take() }
+            "deviceFacts" -> answerFromDisk(result) { describeDevice() }
             "chooseFile" -> chooseFile(result)
             "saveFile" -> saveFile(call, result)
             else -> result.notImplemented()
@@ -125,6 +128,14 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
                 }
             }
         }
+    }
+
+    private fun describeDevice(): Map<String, String> {
+        val app = context.packageManager.getPackageInfo(context.packageName, 0)
+        return mapOf(
+            "app_version" to (app.versionName ?: "unknown"),
+            "platform" to "android ${Build.VERSION.RELEASE} ${Build.MODEL}",
+        )
     }
 
     private fun nameIn(call: MethodCall): String = call.argument<String>("name")!!

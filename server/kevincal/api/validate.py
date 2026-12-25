@@ -96,6 +96,8 @@ COLOURS = ("indigo", "teal", "plum", "olive", "brown", "red",
 LONGEST_KEY = 100
 LONGEST_SEARCH = 200
 LONGEST_FOR_KEVIN = 500
+MOST_LOG_LINES = 1000
+LONGEST_LOG_LINE = 500
 
 FIRST_YEAR = 1900
 LAST_YEAR = 2200
@@ -376,6 +378,26 @@ def words_for_kevin(body, name):
     checks = {name: filled_text_up_to(LONGEST_FOR_KEVIN), "zone": time_zone}
     fields = checked_fields(body, checks, required=checks)
     return fields[name], fields["zone"]
+
+
+def new_debug_report(body):
+    """Returns a log that the app sends, with what it says about it."""
+    checks = {
+        "reason": one_of(("manual", "crash")),
+        "app_version": text_up_to(40),
+        "platform": text_up_to(200),
+        "note": text_up_to(1000),
+        "lines": log_lines,
+    }
+    return checked_fields(body, checks, required=checks)
+
+
+def log_lines(name, value):
+    """The field must be the lines of a log."""
+    if not isinstance(value, list) or not 1 <= len(value) <= MOST_LOG_LINES:
+        raise bad_request(f"{name} must be a list of 1 to {MOST_LOG_LINES} lines")
+    check_line = text_up_to(LONGEST_LOG_LINE)
+    return [check_line("a line", line) for line in value]
 
 
 def occurrence_query(query):

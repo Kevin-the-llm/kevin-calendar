@@ -3,6 +3,7 @@
 import os
 import signal
 import threading
+from pathlib import Path
 
 from .api.auth import LibreChatAuth, open_without_redirects, parse_owners
 from .api.connection import DEFAULT_VPN_NETWORKS, parse_networks
@@ -20,6 +21,7 @@ from .store.calendars import CalendarStore
 from .store.changes import ChangeStore
 from .store.crypto import Keyring
 from .store.database import Database
+from .store.debug_reports import DebugReportStore
 from .store.events import EventStore
 from .store.exporter import Exporter
 from .store.feed_tokens import FeedTokenStore
@@ -69,6 +71,12 @@ def make_asker(environment):
         environment["KEVINCAL_CHAT_URL"], email, password, open_without_redirects(ca_file))
 
 
+def find_debug_folder(environment):
+    """Returns where debug reports go: next to the store, if nothing else is set."""
+    store_folder = Path(environment.get("KEVINCAL_DB", DEFAULT_DATABASE)).parent
+    return environment.get("KEVINCAL_DEBUG_DIR") or store_folder / "debug-reports"
+
+
 def make_services(environment):
     """Makes everything the calls use, from the environment's settings."""
     auth = make_auth(environment)
@@ -97,6 +105,7 @@ def make_services(environment):
         changes=changes,
         answers=AnswerStore(database),
         kevin=CalendarKevin(make_asker(environment), EventChooser(calendars, events), metrics),
+        debug_reports=DebugReportStore(find_debug_folder(environment)),
         metrics=metrics,
         vpn_networks=parse_networks(environment.get("KEVINCAL_VPN_NETS", DEFAULT_VPN_NETWORKS)))
 

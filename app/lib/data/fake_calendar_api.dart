@@ -12,6 +12,7 @@ import 'demo_subscriptions.dart';
 import 'event_draft.dart';
 import 'home_http.dart';
 import 'live_connection.dart';
+import 'debug_report.dart';
 import 'kevin.dart';
 import 'models.dart';
 import 'word_search.dart';
@@ -356,6 +357,12 @@ class FakeCalendarApi implements CalendarApi {
     if (recurrenceId != null) return _series.restore(_events[eventId]!, recurrenceId);
     return _events[eventId] = _deletedEvents.remove(eventId)!;
   }
+
+  @override
+  Future<DebugReport> sendDebugReport(NewDebugReport report) async => const DebugReport(
+    id: 'dr_demo',
+    analysis: 'This is the demo, so nothing was sent. The log shows no error.',
+  );
 
   @override
   Future<KevinDraft> quickAdd(String sentence, String timeZone) async {

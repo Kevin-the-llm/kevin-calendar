@@ -103,6 +103,14 @@ def read_answer(answer, question, event_count):
     return _cut(text, LONGEST_ANSWER), used
 
 
+def read_explanation(answer, log_text):
+    """Returns what Kevin says about a log, or None without an answer.
+
+    A file name looks like a web address, so what is in the log may stay."""
+    text = remove_links(clean(answer).replace("**", "").strip(), log_text)
+    return _cut(text, LONGEST_ANSWER) or None
+
+
 def _read_numbers(text, largest):
     """Returns the numbers in a text from 1 to largest, each once."""
     numbers = []

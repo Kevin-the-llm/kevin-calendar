@@ -15,6 +15,7 @@ import '../platform/home.dart';
 import '../platform/notices.dart';
 import '../platform/reminder_watch.dart';
 import 'calendar_screen.dart';
+import 'debug_log.dart';
 import 'event_details.dart';
 import 'import_screen.dart';
 import 'look.dart';
@@ -159,6 +160,17 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
     _reminderWatch = ReminderWatch(data, ringer);
     unawaited(_askForNoticesOnce());
     _importWaitingFile();
+    _offerCrashReport();
+  }
+
+  void _offerCrashReport() {
+    // The demo has no home to send it to.
+    if (_isDemo) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final data = _data;
+      final navigator = _navigatorKey.currentState;
+      if (data != null && navigator != null) offerCrashReport(navigator.context, data);
+    });
   }
 
   /// Android asks once whether reminders may show. A browser only asks after a

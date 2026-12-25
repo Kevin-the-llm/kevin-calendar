@@ -9,6 +9,7 @@ turned into `‹` and `›`. So they can't close a block or look like one of our
 | `fence.txt` | Goes before each block of events | |
 | `quick-add.txt` | An event from a sentence | `TITLE:`, `DATE:` and so on, one line each |
 | `ask.txt` | A question about the calendar | A few plain lines, then `USED:` with event numbers |
+| `crash.txt` | A log that the app sent | A few plain lines |
 | `calendar-helper-system.txt` | The `calendar-helper` entry's own prompt in LibreChat. The kevin-deploy chart puts it in `librechat.yaml` | |
 
 After a change, run `python -m kevincal.kevin.evaluate` against the real model. A

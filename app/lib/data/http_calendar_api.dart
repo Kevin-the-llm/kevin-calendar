@@ -1,9 +1,11 @@
 // The real CalendarApi: HTTPS to the calendar service with Kevin's login.
 import 'dart:convert';
 
+import 'app_log.dart';
 import 'calendar_api.dart';
 import 'calendar_file.dart';
 import 'days.dart';
+import 'debug_report.dart';
 import 'home_http.dart';
 import 'kevin.dart';
 import 'kevin_login.dart';
@@ -222,6 +224,15 @@ class HttpCalendarApi implements CalendarApi {
   );
 
   @override
+  Future<DebugReport> sendDebugReport(NewDebugReport report) => _call(
+    'POST',
+    '/v1/debug-reports',
+    DebugReport.fromJson,
+    body: report.toJson(),
+    timeout: _kevinTimeout,
+  );
+
+  @override
   Future<List<Zone>> zones(DateTime day) => _call(
     'GET',
     '/v1/zones?day=${writeDay(day)}',
@@ -351,18 +362,28 @@ class HttpCalendarApi implements CalendarApi {
     String? body,
     String? key,
     Duration timeout,
-  ) {
-    return http.send(
-      method,
-      Uri.parse('$base$path'),
-      timeout: timeout,
-      headers: {
-        'Authorization': 'Bearer $token',
-        'Accept': 'application/json',
-        'Idempotency-Key': ?key,
-      },
-      body: body,
-    );
+  ) async {
+    final url = Uri.parse('$base$path');
+    // Without what follows: that can be an id, or the words of a search.
+    final facts = {'method': method, 'path': '/${url.pathSegments.take(2).join('/')}'};
+    try {
+      final response = await http.send(
+        method,
+        url,
+        timeout: timeout,
+        headers: {
+          'Authorization': 'Bearer $token',
+          'Accept': 'application/json',
+          'Idempotency-Key': ?key,
+        },
+        body: body,
+      );
+      logEvent('call', {...facts, 'status': response.status});
+      return response;
+    } on NotHome catch (error) {
+      logEvent('call', {...facts, 'failed': error.runtimeType});
+      rethrow;
+    }
   }
 
   Map<String, Object?> _readAnswer(HomeResponse response) {

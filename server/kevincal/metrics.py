@@ -24,6 +24,8 @@ METRICS = {
         "counter", ("feature", "result"), "Questions to Kevin: ok, or busy for any failure."),
     "kevincal_kevin_request_seconds": (
         "histogram", ("feature",), "How long people wait for Kevin."),
+    "kevincal_debug_reports_total": (
+        "counter", ("reason",), "Logs that the app sent: manual, or after a crash."),
     "kevincal_store_bytes": (
         "gauge", (), "Size of the store on disk."),
 }

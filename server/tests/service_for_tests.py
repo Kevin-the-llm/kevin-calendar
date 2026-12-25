@@ -2,6 +2,7 @@
 
 import http.client
 import json
+import tempfile
 import threading
 
 from kevincal.api.auth import LoginCheckDown, user_id_for
@@ -18,6 +19,7 @@ from kevincal.store.calendars import CalendarStore
 from kevincal.store.changes import ChangeStore
 from kevincal.store.crypto import Keyring
 from kevincal.store.database import Database
+from kevincal.store.debug_reports import DebugReportStore
 from kevincal.store.events import EventStore
 from kevincal.store.exporter import Exporter
 from kevincal.store.feed_tokens import FeedTokenStore
@@ -71,6 +73,8 @@ class ServiceForTests:
         importer = Importer(self.database, calendars, events)
         subscriptions = SubscriptionStore(self.database, changes)
         metrics = Registry()
+        debug_folder = tempfile.TemporaryDirectory()
+        test_case.addCleanup(debug_folder.cleanup)
         self.services = Services(
             auth=self.auth,
             database=self.database,
@@ -87,6 +91,7 @@ class ServiceForTests:
             changes=changes,
             answers=AnswerStore(self.database),
             kevin=CalendarKevin(None, EventChooser(calendars, events), metrics),
+            debug_reports=DebugReportStore(debug_folder.name),
             metrics=metrics,
             vpn_networks=parse_networks(DEFAULT_VPN_NETWORKS))
         self.server = make_api_server(self.services, "127.0.0.1", 0)
