@@ -283,7 +283,6 @@ class _AskKevinState extends State<AskKevin> {
               alignment: Alignment.centerLeft,
               backgroundColor: context.palette.card,
               foregroundColor: context.palette.ink,
-              side: BorderSide(color: context.palette.edge),
               minimumSize: const Size(0, 48),
               padding: const EdgeInsets.symmetric(horizontal: 14),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -292,7 +291,7 @@ class _AskKevinState extends State<AskKevin> {
                 fontSize: 14,
                 fontWeight: FontWeight.w600,
               ),
-            ),
+            ).copyWith(side: buttonEdge(context.palette, context.palette.edge)),
             child: Text(question),
           ),
     ],
@@ -375,7 +374,6 @@ class _Chip extends StatelessWidget {
     onPressed: () => onTap(placeOf(context)),
     style: OutlinedButton.styleFrom(
       foregroundColor: context.palette.ink,
-      side: BorderSide(color: context.palette.edge),
       minimumSize: Size(0, isLow ? 32 : 44),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -384,7 +382,7 @@ class _Chip extends StatelessWidget {
         fontSize: 13,
         fontWeight: FontWeight.w600,
       ),
-    ),
+    ).copyWith(side: buttonEdge(context.palette, context.palette.edge)),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       spacing: 6,

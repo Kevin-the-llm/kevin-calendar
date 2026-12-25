@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/calendar_data.dart';
 import 'dates.dart';
 import 'event_colours.dart';
+import 'focus_ring.dart';
 import 'look.dart';
 
 /// Called with the entry and where it is on the screen.
@@ -55,34 +56,43 @@ class EventBlock extends StatelessWidget {
     final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
     return Semantics(
       button: true,
-      label: '${entry.title}, ${timeWords.entryDayAndTime(entry)}, ${entry.calendar.name}',
+      label: _spokenWords(),
       excludeSemantics: true,
       onTap: () => _open(context),
-      child: Opacity(
-        // Paler until home has it.
-        opacity: entry.instance.isWaiting ? 0.6 : 1,
-        child: Material(
-          color: fill,
-          shape: shape,
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: () => _open(context),
-            child: Container(
-              decoration: isPale
-                  ? BoxDecoration(
-                      border: Border(left: BorderSide(color: colours.fill, width: 3)),
-                    )
-                  : null,
-              padding: padding,
-              child: DefaultTextStyle.merge(
-                style: TextStyle(color: hasPageInk ? palette.ink : colours.text),
-                child: child,
+      child: FocusRing(
+        radius: radius,
+        child: Opacity(
+          // Paler until home has it.
+          opacity: entry.instance.isWaiting ? 0.6 : 1,
+          child: Material(
+            color: fill,
+            shape: shape,
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => _open(context),
+              child: Container(
+                decoration: isPale
+                    ? BoxDecoration(
+                        border: Border(left: BorderSide(color: colours.fill, width: 3)),
+                      )
+                    : null,
+                padding: padding,
+                child: DefaultTextStyle.merge(
+                  style: TextStyle(color: hasPageInk ? palette.ink : colours.text),
+                  child: child,
+                ),
               ),
             ),
           ),
         ),
       ),
     );
+  }
+
+  String _spokenWords() {
+    final when = timeWords.entryDayAndTime(entry);
+    final words = '${entry.title}, $when, ${entry.calendar.name}';
+    return entry.instance.seriesId == null ? words : '$words, repeats';
   }
 
   void _open(BuildContext context) => onOpen(entry, placeOf(context));

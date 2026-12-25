@@ -37,8 +37,14 @@ String _wordsOnScreen() {
 /// Fails with [reason]. A release build of the website drops the words of an
 /// error, so test_driver/integration_test.dart gets them separately.
 Never _failWith(String reason) {
-  IntegrationTestWidgetsFlutterBinding.instance.reportData = {'reason': reason};
+  _report(reason);
   fail(reason);
+}
+
+/// Gives test_driver/integration_test.dart the [reason] to print if the run fails.
+/// Null clears it, so a run that passes prints nothing.
+void _report(String? reason) {
+  IntegrationTestWidgetsFlutterBinding.instance.reportData = {'reason': reason};
 }
 
 /// Waits until [isDone]. Fails with [reason] if that never happens. Not
@@ -46,6 +52,8 @@ Never _failWith(String reason) {
 Future<void> _waitUntil(WidgetTester tester, bool Function() isDone, String reason) async {
   const timeout = Duration(seconds: 60);
   final deadline = DateTime.now().add(timeout);
+  // Another error can come before the wait or right after it.
+  _report('An error around this wait: $reason');
   while (!isDone()) {
     if (DateTime.now().isAfter(deadline)) {
       _failWith('$reason after ${timeout.inSeconds} seconds. It shows: ${_wordsOnScreen()}');
@@ -62,13 +70,16 @@ Future<void> _waitUntilGone(WidgetTester tester, Finder finder) =>
 
 /// Taps [finder] once it is on the screen.
 Future<void> _tapWhenShown(WidgetTester tester, Finder finder) async {
-  await _waitFor(tester, finder);
+  // While one screen slides over another, both can have it.
+  await _waitUntil(tester, () => finder.evaluate().length == 1, 'Not there once: $finder');
   await tester.ensureVisible(finder);
   await tester.pump();
   // Something else can be over it while a screen or a message slides in.
   final reachable = finder.hitTestable();
   await _waitUntil(tester, () => reachable.evaluate().isNotEmpty, 'Can not be tapped: $finder');
   await tester.tap(finder);
+  // Starts what the tap does, or the next step still sees the old screen.
+  await tester.pump();
 }
 
 /// Types [text] in a field, in place of what it holds. Not enterText: in a
@@ -486,5 +497,8 @@ void main() {
     await _chooseDarkTheme(tester);
     await _importAndExport(tester);
     if (onAndroid) await _ringOnThePhone(tester);
+    _report(null);
+    // The test fails if the page still holds this at the end.
+    app.webSemantics?.dispose();
   }, timeout: const Timeout(Duration(minutes: 10)));
 }

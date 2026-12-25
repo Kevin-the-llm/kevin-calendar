@@ -88,8 +88,16 @@ extension CalendarLook on BuildContext {
   CalPalette get palette => Theme.of(this).extension<CalPalette>()!;
 }
 
+/// The edge of a button, which is thick and dark while it has the focus.
+WidgetStateProperty<BorderSide?> buttonEdge(CalPalette palette, [Color? usualColour]) =>
+    WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.focused)) return BorderSide(color: palette.ink, width: 2);
+      return usualColour == null ? null : BorderSide(color: usualColour);
+    });
+
 ThemeData calendarTheme(Brightness brightness) {
   final palette = brightness == Brightness.dark ? CalPalette.dark : CalPalette.light;
+  final buttonStyle = ButtonStyle(side: buttonEdge(palette));
   return ThemeData(
     brightness: brightness,
     colorScheme: ColorScheme.fromSeed(
@@ -118,6 +126,14 @@ ThemeData calendarTheme(Brightness brightness) {
         color: palette.ink,
       ),
     ),
+    focusColor: palette.accent.withValues(alpha: 0.35),
+    iconButtonTheme: IconButtonThemeData(style: buttonStyle),
+    textButtonTheme: TextButtonThemeData(style: buttonStyle),
+    filledButtonTheme: FilledButtonThemeData(style: buttonStyle),
+    switchTheme: SwitchThemeData(
+      thumbColor: _whenOff(palette.soft),
+      trackOutlineColor: _whenOff(palette.soft),
+    ),
     drawerTheme: DrawerThemeData(backgroundColor: palette.bg),
     menuTheme: MenuThemeData(
       style: MenuStyle(
@@ -145,3 +161,8 @@ ThemeData calendarTheme(Brightness brightness) {
     ),
   );
 }
+
+/// A colour for a switch that is off. The usual one hardly shows on the card.
+WidgetStateProperty<Color?> _whenOff(Color colour) => WidgetStateProperty.resolveWith(
+  (states) => states.contains(WidgetState.selected) ? null : colour,
+);

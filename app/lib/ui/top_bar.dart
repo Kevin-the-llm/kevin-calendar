@@ -12,6 +12,7 @@ class WideTopBar extends StatelessWidget {
     required this.title,
     required this.view,
     required this.customDays,
+    required this.period,
     required this.onMenu,
     required this.onToday,
     required this.onStep,
@@ -27,6 +28,9 @@ class WideTopBar extends StatelessWidget {
 
   /// The length of the custom view.
   final int customDays;
+
+  /// How far one step goes, like "week".
+  final String period;
   final VoidCallback onMenu;
   final VoidCallback onToday;
 
@@ -41,7 +45,6 @@ class WideTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final period = view.period(customDays);
     return _Bar(
       padding: 20,
       children: [
@@ -222,7 +225,6 @@ class OutlinePill extends StatelessWidget {
       style: OutlinedButton.styleFrom(
         backgroundColor: palette.card,
         foregroundColor: palette.ink,
-        side: BorderSide(color: palette.edge),
         minimumSize: const Size(0, 40),
         padding: const EdgeInsets.symmetric(horizontal: 18),
         textStyle: const TextStyle(
@@ -230,7 +232,7 @@ class OutlinePill extends StatelessWidget {
           fontSize: 14,
           fontWeight: FontWeight.w700,
         ),
-      ),
+      ).copyWith(side: buttonEdge(palette, palette.edge)),
       child: child,
     );
   }
@@ -249,7 +251,6 @@ class _KevinPill extends StatelessWidget {
       style: OutlinedButton.styleFrom(
         backgroundColor: palette.card,
         foregroundColor: palette.accent,
-        side: BorderSide(color: palette.accent),
         minimumSize: const Size(0, 40),
         padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
         textStyle: const TextStyle(
@@ -257,7 +258,7 @@ class _KevinPill extends StatelessWidget {
           fontSize: 14,
           fontWeight: FontWeight.w700,
         ),
-      ),
+      ).copyWith(side: buttonEdge(palette, palette.accent)),
       child: const Row(spacing: 8, children: [KevinMark(size: 28), Text('Ask Kevin')]),
     );
   }

@@ -8,6 +8,7 @@ import '../data/days.dart';
 import '../data/pending_change.dart';
 import '../platform/reminder_watch.dart';
 import 'add_calendar.dart';
+import 'arrow_keys.dart';
 import 'ask_kevin.dart';
 import 'calendar_panels.dart';
 import 'calendar_view.dart';
@@ -37,6 +38,13 @@ import 'year_grid.dart';
 
 /// From this width on, the side panel is beside the calendar.
 const wideLayoutWidth = 1000.0;
+
+/// The width of what can be beside the days.
+const _sidePanelWidth = 248.0;
+const _kevinWidth = 328.0;
+
+/// A view, and how many days it has when that is not fixed.
+typedef _DrawnView = ({CalendarView view, int customDays});
 
 /// The main screen: the top bar, the side panel or drawer, and a view.
 class CalendarScreen extends StatefulWidget {
@@ -81,6 +89,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
   /// True while the question about a conflict is on the screen.
   bool _isAsking = false;
 
+  /// How many days fit beside each other. Fewer with large text.
+  int _mostDays = DateTime.daysPerWeek;
+
+  final _daysFocus = FocusNode(debugLabel: 'days');
+
   @override
   void initState() {
     super.initState();
@@ -92,6 +105,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   @override
   void dispose() {
     _everyMinute.cancel();
+    _daysFocus.dispose();
     widget.data.removeListener(_tellAboutChanges);
     super.dispose();
   }
@@ -131,8 +145,28 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   void _goToday() => _goTo(null);
 
-  void _step(CalendarView view, int steps, int customDays) =>
-      _goTo(view.step(_scrolledToDay ?? _day, steps, customDays));
+  void _step(_DrawnView drawn, int steps) =>
+      _goTo(drawn.view.step(_scrolledToDay ?? _day, steps, drawn.customDays));
+
+  /// The view as it is drawn: a week that doesn't fit is a few days.
+  _DrawnView _drawnView(CalendarView view, {required bool isWide}) {
+    final settings = widget.data.settings;
+    final customDays = isWide ? settings.customViewDays : customDaysOnPhone;
+    final isGrid = view == CalendarView.week || view == CalendarView.custom;
+    final hasRoom = view.daysAround(_day, settings, customDays).length <= _mostDays;
+    if (!isGrid || view.showsWeekRows(customDays) || hasRoom) {
+      return (view: view, customDays: customDays);
+    }
+    return (view: CalendarView.custom, customDays: _mostDays);
+  }
+
+  /// The width that the days have on a wide screen of [width].
+  double _daysWidth(double width) {
+    var daysWidth = width;
+    if (_showsSidePanel) daysWidth -= _sidePanelWidth;
+    if (_showsKevin) daysWidth -= _kevinWidth;
+    return daysWidth;
+  }
 
   void _pickView(CalendarView view) {
     _goTo(_scrolledToDay ?? _pickedDay);
@@ -202,11 +236,15 @@ class _CalendarScreenState extends State<CalendarScreen> {
     if (day != null) _goTo(day);
   }
 
-  Map<LogicalKeyboardKey, VoidCallback> _keyActions(CalendarView view, {required bool isWide}) {
-    final customDays = isWide ? widget.data.settings.customViewDays : customDaysOnPhone;
-    void forward() => _step(view, 1, customDays);
-    void back() => _step(view, -1, customDays);
+  Map<LogicalKeyboardKey, VoidCallback> _keyActions(_DrawnView drawn, {required bool isWide}) {
+    void forward() => _step(drawn, 1);
+    void back() => _step(drawn, -1);
+    void walk() => walkInto(_daysFocus, MediaQuery.sizeOf(context));
     return {
+      LogicalKeyboardKey.arrowUp: walk,
+      LogicalKeyboardKey.arrowDown: walk,
+      LogicalKeyboardKey.arrowLeft: walk,
+      LogicalKeyboardKey.arrowRight: walk,
       LogicalKeyboardKey.keyD: () => _pickView(CalendarView.day),
       LogicalKeyboardKey.digit1: () => _pickView(CalendarView.day),
       LogicalKeyboardKey.keyW: () => _pickView(CalendarView.week),
@@ -256,8 +294,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= wideLayoutWidth;
         final view = _pickedView ?? CalendarView.atStart(widget.data.settings, isWide: isWide);
+        final daysWidth = isWide ? _daysWidth(constraints.maxWidth) : constraints.maxWidth;
+        _mostDays = mostDaysIn(daysWidth, MediaQuery.textScalerOf(context).scale(14) / 14);
         return KeyboardShortcuts(
-          actions: _keyActions(view, isWide: isWide),
+          actions: _keyActions(_drawnView(view, isWide: isWide), isWide: isWide),
           onUndo: pressUndo,
           child: isWide ? _buildWide(view) : _buildNarrow(view),
         );
@@ -271,58 +311,63 @@ class _CalendarScreenState extends State<CalendarScreen> {
     if (view == CalendarView.year) return '${day.year}';
     if (!isWide) return day.year == widget.data.today.year ? monthName(day) : monthAndYear(day);
     if (view == CalendarView.month || view == CalendarView.schedule) return monthAndYear(day);
-    final days = view.daysAround(day, widget.data.settings, widget.data.settings.customViewDays);
+    final drawn = _drawnView(view, isWide: true);
+    final days = drawn.view.daysAround(day, widget.data.settings, drawn.customDays);
     return monthsOf(days.first, addDays(days.last, 1));
   }
 
-  Widget _buildWide(CalendarView view) => Scaffold(
-    body: Column(
-      children: [
-        WideTopBar(
-          title: _titleOf(view, isWide: true),
-          view: view,
-          customDays: widget.data.settings.customViewDays,
-          onMenu: () => setState(() => _showsSidePanel = !_showsSidePanel),
-          onToday: _goToday,
-          onStep: (steps) => _step(view, steps, widget.data.settings.customViewDays),
-          onView: _pickView,
-          onSearch: () => _openSearch(isWide: true),
-          onKevin: _kevinAction(isWide: true),
-          onSettings: _openSettings,
-        ),
-        Expanded(
-          child: Row(
-            children: [
-              if (_showsSidePanel)
-                Container(
-                  width: 248,
-                  decoration: BoxDecoration(
-                    border: Border(right: BorderSide(color: context.palette.edge)),
-                  ),
-                  child: Material(
-                    type: MaterialType.transparency,
-                    child: SidePanel(
-                      data: widget.data,
-                      top: WidePanelTop(
+  Widget _buildWide(CalendarView view) {
+    final drawn = _drawnView(view, isWide: true);
+    return Scaffold(
+      body: Column(
+        children: [
+          WideTopBar(
+            title: _titleOf(view, isWide: true),
+            view: view,
+            customDays: widget.data.settings.customViewDays,
+            onMenu: () => setState(() => _showsSidePanel = !_showsSidePanel),
+            onToday: _goToday,
+            period: drawn.view.period(drawn.customDays),
+            onStep: (steps) => _step(drawn, steps),
+            onView: _pickView,
+            onSearch: () => _openSearch(isWide: true),
+            onKevin: _kevinAction(isWide: true),
+            onSettings: _openSettings,
+          ),
+          Expanded(
+            child: Row(
+              children: [
+                if (_showsSidePanel)
+                  Container(
+                    width: _sidePanelWidth,
+                    decoration: BoxDecoration(
+                      border: Border(right: BorderSide(color: context.palette.edge)),
+                    ),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: SidePanel(
                         data: widget.data,
-                        day: _day,
-                        onDay: _goTo,
-                        onCreate: _create,
+                        top: WidePanelTop(
+                          data: widget.data,
+                          day: _day,
+                          onDay: _goTo,
+                          onCreate: _create,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              Expanded(child: _isSearching ? _buildSearch() : _buildView(view, isWide: true)),
-              if (_showsKevin && widget.data.settings.kevin) _buildKevin(),
-            ],
+                Expanded(child: _isSearching ? _buildSearch() : _buildView(view, isWide: true)),
+                if (_showsKevin && widget.data.settings.kevin) _buildKevin(),
+              ],
+            ),
           ),
-        ),
-      ],
-    ),
-  );
+        ],
+      ),
+    );
+  }
 
   Widget _buildKevin() => Container(
-    width: 328,
+    width: _kevinWidth,
     decoration: BoxDecoration(
       border: Border(left: BorderSide(color: context.palette.edge)),
     ),
@@ -397,7 +442,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     const slowestSwipe = 200.0;
     final speed = details.primaryVelocity ?? 0;
     if (speed.abs() < slowestSwipe || view == CalendarView.schedule) return;
-    _step(view, speed < 0 ? 1 : -1, customDaysOnPhone);
+    _step(_drawnView(view, isWide: false), speed < 0 ? 1 : -1);
   }
 
   Widget _buildView(CalendarView view, {required bool isWide}) => Column(
@@ -407,13 +452,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
         NotHomeBanner(waitingCount: widget.data.waitingCount, onRetry: widget.data.refresh)
       else
         HouseholdBanner(data: widget.data),
-      Expanded(child: _buildDays(view, isWide: isWide)),
+      Expanded(
+        child: ArrowKeys(
+          focusNode: _daysFocus,
+          child: _buildDays(_drawnView(view, isWide: isWide), isWide: isWide),
+        ),
+      ),
     ],
   );
 
-  Widget _buildDays(CalendarView view, {required bool isWide}) {
+  Widget _buildDays(_DrawnView drawn, {required bool isWide}) {
+    final (:view, :customDays) = drawn;
     final settings = widget.data.settings;
-    final customDays = isWide ? settings.customViewDays : customDaysOnPhone;
     final days = view.daysAround(_day, settings, customDays);
     _loadDays(days);
     void open(CalendarEntry entry, Rect place) =>
@@ -447,7 +497,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         createsOnTap: isWide,
         onDay: (day) => _openIn(CalendarView.day, day),
         onMore: (day, place) => _showWholeDay(day, place, open, isWide: isWide),
-        onStep: (steps) => _step(view, steps, customDays),
+        onStep: (steps) => _step(drawn, steps),
       );
     }
     return TimeGrid(

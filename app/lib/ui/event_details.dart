@@ -91,6 +91,30 @@ class _EventDetailsState extends State<EventDetails> {
     );
   }
 
+  /// Closes this and asks for new times, over the screen behind it.
+  void _changeTimes(
+    Future<void> Function(BuildContext context, CalendarData data, CalendarEntry entry) ask,
+  ) {
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    ask(navigator.context, widget.data, widget.entry);
+  }
+
+  Widget _buildMore() => MenuAnchor(
+    menuChildren: [
+      MenuItemButton(onPressed: () => _changeTimes(askAndMove), child: const Text('Move…')),
+      MenuItemButton(
+        onPressed: () => _changeTimes(askAndChangeLength),
+        child: const Text('Change length…'),
+      ),
+    ],
+    builder: (context, menu, _) => IconButton(
+      tooltip: 'More',
+      icon: const Icon(Icons.more_vert),
+      onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+    ),
+  );
+
   Future<void> _delete() async {
     final navigator = Navigator.of(context);
     // The navigator's context stays when this closes, so the question goes on
@@ -182,6 +206,7 @@ class _EventDetailsState extends State<EventDetails> {
                   icon: const Icon(Icons.delete_outline),
                   onPressed: event == null ? null : _delete,
                 ),
+              if (entry.canChange) _buildMore(),
               IconButton(
                 tooltip: 'Close',
                 icon: const Icon(Icons.close),
