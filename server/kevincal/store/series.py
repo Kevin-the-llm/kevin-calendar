@@ -10,9 +10,9 @@ import dataclasses
 import uuid
 
 from ..repeats import (
+    count_before,
     end_before,
     is_by_rule,
-    list_by_rule,
     occurrence_of,
     read_time,
     without_first,
@@ -106,8 +106,7 @@ class SeriesStore:
         self.events.require_calendar(user_id, changed.calendar_id)
         rule = changed.rrule
         if rule == series.rrule:
-            earlier_occurrences = list_by_rule(series, read_time(recurrence_id).date())[:-1]
-            rule = without_first(rule, len(earlier_occurrences))
+            rule = without_first(rule, count_before(series, recurrence_id))
         later_exdates = [exdate for exdate in series.exdates if exdate >= recurrence_id]
         shift = read_time(changed.start) - read_time(recurrence_id)
         new_series = dataclasses.replace(

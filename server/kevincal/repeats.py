@@ -64,6 +64,17 @@ def list_occurrences(event, last_day):
     return [occurrence for occurrence in list_by_rule(event, last_day) if occurrence not in deleted]
 
 
+def count_before(event, recurrence_id):
+    """Returns how many occurrences the rule itself gives before one of them."""
+    end = read_time(recurrence_id)
+    count = 0
+    for occurrence in rrulestr(_rule_for_dateutil(event.rrule), dtstart=read_time(event.start)):
+        if occurrence >= end:
+            break
+        count += 1
+    return count
+
+
 def is_by_rule(event, recurrence_id):
     """Returns whether the event has this occurrence, or had it before it was deleted."""
     try:

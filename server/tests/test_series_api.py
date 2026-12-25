@@ -190,6 +190,17 @@ class ScopeTest(SeriesTestCase):
                     self.assert_refused(404, method, path, body, token="sam")
 
 
+class StartBesideTheRuleTest(SeriesTestCase):
+    def test_a_start_that_the_rule_skips_is_not_counted(self):
+        # A Tuesday, and then three Mondays.
+        self.change("all", "2027-01-04T09:00", start="2027-01-05T09:00", end="2027-01-05T10:00",
+                    rrule="FREQ=WEEKLY;BYDAY=MO;COUNT=3")
+        self.change("following", "2027-01-18T09:00", base_revision=2, title="Moved")
+        self.assertEqual(self.list_occurrences(), [
+            ("Sync", "01-05T08:00"), ("Sync", "01-11T08:00"),
+            ("Moved", "01-18T08:00"), ("Moved", "01-25T08:00")])
+
+
 class HousekeepingTest(SeriesTestCase):
     def test_long_series_are_written_out_further_as_time_passes(self):
         self.change("all", "2027-01-04T09:00", rrule="FREQ=WEEKLY;BYDAY=MO")
