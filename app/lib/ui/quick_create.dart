@@ -73,6 +73,7 @@ class _QuickCreateState extends State<QuickCreate> {
       setState(() => _isSaving = false);
       return;
     }
+    if (saved == Saved.onPhone) showSaved(context, saved);
     Navigator.of(context).pop();
   }
 

@@ -8,6 +8,7 @@ import '../data/fake_calendar_api.dart';
 import '../platform/home.dart';
 import 'calendar_screen.dart';
 import 'look.dart';
+import 'pickers.dart';
 import 'sign_in.dart';
 import 'widgets.dart';
 
@@ -65,8 +66,22 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
 
   Future<void> _signOut() async {
     final isDemo = _data?.api is FakeCalendarApi;
+    if (!await _agreesToLoseChanges()) return;
     if (!isDemo) await widget.home.signOut();
     _showSignIn();
+  }
+
+  /// Asks before a sign-out wipes changes that home doesn't have.
+  Future<bool> _agreesToLoseChanges() async {
+    final waitingCount = _data?.waitingCount ?? 0;
+    if (waitingCount == 0) return true;
+    final changes = waitingCount == 1 ? 'A change was' : '$waitingCount changes were';
+    return askYesOrNo(
+      _navigatorKey.currentContext!,
+      question: '$changes not sent home yet. Signing out deletes what is only on this phone.',
+      yes: 'Sign out',
+      no: 'Stay signed in',
+    );
   }
 
   /// Closes every screen and goes back to sign-in.

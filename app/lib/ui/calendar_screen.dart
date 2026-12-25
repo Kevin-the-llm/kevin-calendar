@@ -4,7 +4,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_data.dart';
 import '../data/days.dart';
+import '../data/pending_change.dart';
 import 'calendar_view.dart';
+import 'conflict_question.dart';
 import 'dates.dart';
 import 'day_popover.dart';
 import 'event_block.dart';
@@ -19,6 +21,7 @@ import 'settings_screen.dart';
 import 'side_panel.dart';
 import 'time_grid.dart';
 import 'top_bar.dart';
+import 'widgets.dart';
 import 'year_grid.dart';
 
 /// From this width on, the side panel is beside the calendar.
@@ -55,17 +58,41 @@ class _CalendarScreenState extends State<CalendarScreen> {
   /// The schedule starts again at the picked day each time this changes.
   int _jumps = 0;
 
+  /// True while the question about a conflict is on the screen.
+  bool _isAsking = false;
+
   @override
   void initState() {
     super.initState();
     // Moves the line that shows the time, and goes to the new day at midnight.
     _everyMinute = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
+    widget.data.addListener(_tellAboutChanges);
   }
 
   @override
   void dispose() {
     _everyMinute.cancel();
+    widget.data.removeListener(_tellAboutChanges);
     super.dispose();
+  }
+
+  /// Tells the person what became of changes that were sent later.
+  void _tellAboutChanges() {
+    final refusals = widget.data.takeRefusals();
+    if (refusals.isNotEmpty) {
+      showMessage(context, 'A change could not be saved. ${refusals.join(' ')}');
+    }
+    final conflict = widget.data.conflict;
+    if (conflict != null && !_isAsking) unawaited(_askAbout(conflict));
+  }
+
+  Future<void> _askAbout(PendingChange conflict) async {
+    _isAsking = true;
+    // The screen that made the change closes first.
+    await WidgetsBinding.instance.endOfFrame;
+    final isAnswered = mounted && await askAboutConflict(context, widget.data, conflict);
+    _isAsking = false;
+    if (mounted && isAnswered) _tellAboutChanges();
   }
 
   DateTime get _day => _pickedDay ?? widget.data.today;
@@ -233,7 +260,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   Widget _buildView(CalendarView view, {required bool isWide}) => Column(
     children: [
-      if (widget.data.cantReachHome) _NotHomeBanner(onRetry: widget.data.start),
+      if (widget.data.cantReachHome)
+        _NotHomeBanner(waitingCount: widget.data.waitingCount, onRetry: widget.data.refresh),
       Expanded(child: _buildDays(view, isWide: isWide)),
     ],
   );
@@ -464,9 +492,18 @@ class _DrawerTop extends StatelessWidget {
 }
 
 class _NotHomeBanner extends StatelessWidget {
-  const _NotHomeBanner({required this.onRetry});
+  const _NotHomeBanner({required this.waitingCount, required this.onRetry});
+
+  /// How many changes still have to be sent.
+  final int waitingCount;
 
   final VoidCallback onRetry;
+
+  String get _whatItMeans => switch (waitingCount) {
+    0 => 'You may not see everything.',
+    1 => 'A change waits to be sent.',
+    _ => '$waitingCount changes wait to be sent.',
+  };
 
   @override
   Widget build(BuildContext context) => Container(
@@ -476,7 +513,7 @@ class _NotHomeBanner extends StatelessWidget {
       children: [
         Expanded(
           child: Text(
-            "Can't reach home. You may not see everything.",
+            "Can't reach home. $_whatItMeans",
             style: TextStyle(color: context.palette.tintInk, fontWeight: FontWeight.w600),
           ),
         ),

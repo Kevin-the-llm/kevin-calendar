@@ -89,4 +89,18 @@ void main() {
     expect(paris.clockTimeAt(DateTime.utc(2026, 3, 29, 0, 59)), DateTime.utc(2026, 3, 29, 1, 59));
     expect(paris.clockTimeAt(DateTime.utc(2026, 3, 29, 1)), DateTime.utc(2026, 3, 29, 3));
   });
+
+  test('a clock time is a moment, also when the clocks change', () {
+    final paris = ZoneClock([
+      ZoneOffset(from: DateTime.utc(2026), minutes: 60),
+      ZoneOffset(from: DateTime.utc(2026, 3, 29, 1), minutes: 120),
+      ZoneOffset(from: DateTime.utc(2026, 10, 25, 1), minutes: 60),
+    ]);
+
+    expect(paris.momentAt(DateTime.utc(2026, 1, 5, 9)), DateTime.utc(2026, 1, 5, 8));
+    expect(paris.momentAt(DateTime.utc(2026, 7, 5, 9)), DateTime.utc(2026, 7, 5, 7));
+    // Skipped in spring, and there twice in autumn.
+    expect(paris.momentAt(DateTime.utc(2026, 3, 29, 2, 30)), DateTime.utc(2026, 3, 29, 1, 30));
+    expect(paris.momentAt(DateTime.utc(2026, 10, 25, 2, 30)), DateTime.utc(2026, 10, 25, 0, 30));
+  });
 }

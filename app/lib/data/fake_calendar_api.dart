@@ -126,14 +126,13 @@ class FakeCalendarApi implements CalendarApi {
   }
 
   @override
-  Future<Event> event(String eventId, {String? recurrenceId}) async {
+  Future<Event> event(String eventId) async {
     _checkHome();
-    final event = _events[eventId]!;
-    return recurrenceId == null ? event : _series.occurrenceOf(event, recurrenceId);
+    return _events[eventId]!;
   }
 
   @override
-  Future<Event> createEvent(Event event) async {
+  Future<Event> createEvent(Event event, {required String key}) async {
     _checkHome();
     return _events[event.id] = event;
   }
@@ -144,6 +143,7 @@ class FakeCalendarApi implements CalendarApi {
     int baseRevision,
     Map<String, Object?> changes, {
     EventScope? scope,
+    required String key,
   }) async {
     _checkHome();
     final event = _events[eventId]!;
@@ -153,7 +153,7 @@ class FakeCalendarApi implements CalendarApi {
   }
 
   @override
-  Future<void> deleteEvent(String eventId, {EventScope? scope}) async {
+  Future<void> deleteEvent(String eventId, {EventScope? scope, required String key}) async {
     _checkHome();
     if (scope != null && scope.covers != RepeatScope.all) {
       _series.delete(_events[eventId]!, scope);
@@ -164,7 +164,7 @@ class FakeCalendarApi implements CalendarApi {
   }
 
   @override
-  Future<Event> restoreEvent(String eventId, {String? recurrenceId}) async {
+  Future<Event> restoreEvent(String eventId, {String? recurrenceId, required String key}) async {
     _checkHome();
     if (recurrenceId != null) return _series.restore(_events[eventId]!, recurrenceId);
     return _events[eventId] = _deletedEvents.remove(eventId)!;

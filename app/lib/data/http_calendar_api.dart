@@ -67,12 +67,11 @@ class HttpCalendarApi implements CalendarApi {
   );
 
   @override
-  Future<Event> event(String eventId, {String? recurrenceId}) =>
-      _call('GET', '/v1/events/$eventId${_occurrence(recurrenceId)}', Event.fromJson);
+  Future<Event> event(String eventId) => _call('GET', '/v1/events/$eventId', Event.fromJson);
 
   @override
-  Future<Event> createEvent(Event event) =>
-      _call('POST', '/v1/events', Event.fromJson, body: event.toJson());
+  Future<Event> createEvent(Event event, {required String key}) =>
+      _call('POST', '/v1/events', Event.fromJson, body: event.toJson(), key: key);
 
   @override
   Future<Event> changeEvent(
@@ -80,20 +79,24 @@ class HttpCalendarApi implements CalendarApi {
     int baseRevision,
     Map<String, Object?> changes, {
     EventScope? scope,
+    required String key,
   }) => _call(
     'PATCH',
     '/v1/events/$eventId${_scope(scope)}',
     Event.fromJson,
     body: {...changes, 'base_revision': baseRevision},
+    key: key,
   );
 
   @override
-  Future<void> deleteEvent(String eventId, {EventScope? scope}) =>
-      _call('DELETE', '/v1/events/$eventId${_scope(scope)}', (_) {});
+  Future<void> deleteEvent(String eventId, {EventScope? scope, required String key}) =>
+      _call('DELETE', '/v1/events/$eventId${_scope(scope)}', (_) {}, key: key);
 
   @override
-  Future<Event> restoreEvent(String eventId, {String? recurrenceId}) =>
-      _call('POST', '/v1/events/$eventId/restore${_occurrence(recurrenceId)}', Event.fromJson);
+  Future<Event> restoreEvent(String eventId, {String? recurrenceId, required String key}) {
+    final path = '/v1/events/$eventId/restore${_occurrence(recurrenceId)}';
+    return _call('POST', path, Event.fromJson, key: key);
+  }
 
   /// The query that names an occurrence, or nothing.
   String _occurrence(String? recurrenceId) => recurrenceId == null ? '' : '?at=$recurrenceId';
@@ -126,13 +129,14 @@ class HttpCalendarApi implements CalendarApi {
     String path,
     T Function(Map<String, Object?>) read, {
     Object? body,
+    String? key,
   }) async {
     var token = await login.token();
-    var response = await _send(method, path, token, body);
+    var response = await _send(method, path, token, body, key);
     if (response.status == 401) {
       login.dropToken(token);
       token = await login.renew();
-      response = await _send(method, path, token, body);
+      response = await _send(method, path, token, body, key);
     }
     if (response.status == 401) {
       // LibreChat renews this login, but the calendar doesn't let it in.
@@ -161,11 +165,15 @@ class HttpCalendarApi implements CalendarApi {
     isDeleted: answer['code'] == 'deleted_elsewhere',
   );
 
-  Future<HomeResponse> _send(String method, String path, String token, Object? body) {
+  Future<HomeResponse> _send(String method, String path, String token, Object? body, String? key) {
     return http.send(
       method,
       Uri.parse('$base$path'),
-      headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'},
+      headers: {
+        'Authorization': 'Bearer $token',
+        'Accept': 'application/json',
+        'Idempotency-Key': ?key,
+      },
       body: body == null ? null : jsonEncode(body),
     );
   }
@@ -181,7 +189,10 @@ class HttpCalendarApi implements CalendarApi {
     if (answer is! Map<String, Object?>) throw const NotHome();
     final isRefused = response.status >= 400 && response.status != 409;
     if (isRefused) {
-      throw CalendarRefused(answer['error'] as String? ?? "That didn't work. Try again.");
+      throw CalendarRefused(
+        answer['error'] as String? ?? "That didn't work. Try again.",
+        isTemporary: response.status >= 500,
+      );
     }
     return answer;
   }

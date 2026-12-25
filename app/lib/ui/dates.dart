@@ -95,18 +95,20 @@ class TimeWords {
   }
 
   /// When an entry happens, with its day.
-  String entryDayAndTime(CalendarEntry entry) {
-    if (entry.instance.allDay) {
-      final lastDay = addDays(entry.end, -1);
-      if (lastDay == entry.start) return fullDay(entry.start);
-      return '${fullDay(entry.start)} to ${fullDay(lastDay)}';
+  String entryDayAndTime(CalendarEntry entry) =>
+      dayAndTime(entry.start, entry.end, allDay: entry.instance.allDay);
+
+  /// Like "Friday 25 December 2026, 2:00 to 3:30 pm". When [allDay], [end] is the
+  /// day after the last one.
+  String dayAndTime(DateTime start, DateTime end, {required bool allDay}) {
+    if (allDay) {
+      final lastDay = addDays(end, -1);
+      if (lastDay == start) return fullDay(start);
+      return '${fullDay(start)} to ${fullDay(lastDay)}';
     }
-    if (entry.start == entry.end) return '${fullDay(entry.start)}, ${time(entry.start)}';
-    if (dayOf(entry.start) == dayOf(entry.end)) {
-      return '${fullDay(entry.start)}, ${range(entry.start, entry.end)}';
-    }
-    final start = '${fullDay(entry.start)}, ${time(entry.start)}';
-    return '$start to ${fullDay(entry.end)}, ${time(entry.end)}';
+    if (start == end) return '${fullDay(start)}, ${time(start)}';
+    if (dayOf(start) == dayOf(end)) return '${fullDay(start)}, ${range(start, end)}';
+    return '${fullDay(start)}, ${time(start)} to ${fullDay(end)}, ${time(end)}';
   }
 
   /// Like "28 Dec 2:00 pm".

@@ -70,6 +70,26 @@ void main() {
     );
   });
 
+  test('a change carries its key, also after a renewed login', () async {
+    http.answer(401, '{}');
+    http.answer(200, '{"token": "second-token"}');
+    http.answer(200, '{}');
+
+    await api.deleteEvent('walk', key: 'key-1');
+
+    expect(http.sent.first.headers, isNot(contains('Idempotency-Key')));
+    expect(http.sent.last.headers['Idempotency-Key'], 'key-1');
+  });
+
+  test('a server that is ill may take the change later', () async {
+    http.answer(500, '{"error": "Something went wrong.", "code": "internal"}');
+
+    await expectLater(
+      api.deleteEvent('walk', key: 'key-1'),
+      throwsA(isA<CalendarRefused>().having((it) => it.isTemporary, 'isTemporary', isTrue)),
+    );
+  });
+
   test("a proxy's error page counts as not home", () async {
     http.answer(502, '<html>');
 

@@ -23,7 +23,7 @@ class DemoSeries {
     final occurrences = <Event>[];
     for (final start in listDemoOccurrences(rule, readDayOrClockTime(series.start), lastDay)) {
       final recurrenceId = _write(start, series);
-      if (!missing.contains(recurrenceId)) occurrences.add(occurrenceOf(series, recurrenceId));
+      if (!missing.contains(recurrenceId)) occurrences.add(series.occurrence(recurrenceId));
     }
     return occurrences;
   }
@@ -41,17 +41,8 @@ class DemoSeries {
     return starts.contains(time);
   }
 
-  /// The series with the start and end of one occurrence.
-  Event occurrenceOf(Event series, String recurrenceId) {
-    final length = readDayOrClockTime(series.end).difference(readDayOrClockTime(series.start));
-    return _with(series, {
-      'start': recurrenceId,
-      'end': _write(readDayOrClockTime(recurrenceId).add(length), series),
-    });
-  }
-
   Event change(Event series, EventScope scope, Map<String, Object?> changes) {
-    final changed = _with(occurrenceOf(series, scope.recurrenceId), changes);
+    final changed = _with(series.occurrence(scope.recurrenceId), changes);
     switch (scope.covers) {
       case RepeatScope.one:
         _missingOccurrences.putIfAbsent(series.id, () => {}).add(scope.recurrenceId);

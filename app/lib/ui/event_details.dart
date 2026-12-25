@@ -159,6 +159,15 @@ class _EventDetailsState extends State<EventDetails> {
               ],
             ),
           ),
+          if (entry.instance.isWaiting)
+            _DetailRow(
+              mark: const _DetailIcon(Icons.schedule_send_outlined),
+              child: Text(
+                event?.rrule != null && entry.instance.seriesId == null
+                    ? "Not sent yet. It repeats once home can be reached."
+                    : "Not sent yet. It's sent when home can be reached.",
+              ),
+            ),
           if (event?.rrule != null)
             _DetailRow(
               mark: const _DetailIcon(Icons.repeat),

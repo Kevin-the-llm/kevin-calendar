@@ -230,6 +230,17 @@ class Event {
   /// its series, and the start it had there.
   final String? seriesId, recurrenceId;
 
+  /// A repeating event with the start and end of one of its times.
+  Event occurrence(String recurrenceId) {
+    final length = readDayOrClockTime(end).difference(readDayOrClockTime(start));
+    final occurrenceEnd = readDayOrClockTime(recurrenceId).add(length);
+    return Event.fromJson({
+      ...toJson(),
+      'start': recurrenceId,
+      'end': allDay ? writeDay(occurrenceEnd) : writeClockTime(occurrenceEnd),
+    });
+  }
+
   Map<String, Object?> toJson() => {
     'id': id,
     'calendar_id': calendarId,
@@ -267,6 +278,7 @@ class Instance {
     this.busy = true,
     this.seriesId,
     this.recurrenceId,
+    this.isWaiting = false,
   });
 
   factory Instance.fromJson(Map<String, Object?> json) => Instance(
@@ -302,6 +314,26 @@ class Instance {
   /// The repeating event it belongs to, and which occurrence it is. Both are
   /// null when nothing repeats.
   final String? seriesId, recurrenceId;
+
+  /// True while home doesn't have it like this yet.
+  final bool isWaiting;
+
+  /// This, still waiting to be sent, at another time when one is given.
+  Instance waiting({DateTime? start, DateTime? end}) => Instance(
+    eventId: eventId,
+    calendarId: calendarId,
+    title: title,
+    location: location,
+    colour: colour,
+    allDay: allDay,
+    start: start ?? this.start,
+    end: end ?? this.end,
+    status: status,
+    busy: busy,
+    seriesId: seriesId,
+    recurrenceId: recurrenceId,
+    isWaiting: true,
+  );
 
   Map<String, Object?> toJson() => {
     'event_id': eventId,
