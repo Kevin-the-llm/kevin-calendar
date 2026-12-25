@@ -1,3 +1,6 @@
+# A template: the image fills in ${KEVIN_CHAT_URL} and ${KEVIN_INGRESS_NETWORK}
+# when it starts.
+#
 # Serves the web build on 8080. TLS ends at the cluster's ingress, which also
 # sends the API's paths on this host to the server.
 
@@ -16,6 +19,11 @@ server {
     server_tokens off;
     etag on;
 
+    # Every request comes from the ingress, which puts the person's own address
+    # in X-Real-IP. Only the ingress is believed, so nobody can fake it.
+    set_real_ip_from ${KEVIN_INGRESS_NETWORK};
+    real_ip_header X-Real-IP;
+
     # A location with its own add_header would drop all of these, so keep
     # every header here. Flutter needs 'wasm-unsafe-eval' and inline styles.
     add_header Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self' blob:; base-uri 'self'; form-action 'none'; frame-ancestors 'none'" always;
@@ -28,5 +36,25 @@ server {
 
     location / {
         try_files $uri $uri/ /index.html;
+    }
+
+    # Sign-in goes to the chat server through here, so its renewal cookie
+    # belongs to this host. Only the login calls pass, nothing else.
+    # X-Forwarded-For is the person's address, so the chat server limits each
+    # person's tries and not the whole household's.
+    location = /kevin/api/auth/login {
+        proxy_pass ${KEVIN_CHAT_URL}/api/auth/login;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+    location = /kevin/api/auth/refresh {
+        proxy_pass ${KEVIN_CHAT_URL}/api/auth/refresh;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+    location = /kevin/api/auth/logout {
+        proxy_pass ${KEVIN_CHAT_URL}/api/auth/logout;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
     }
 }

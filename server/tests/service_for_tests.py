@@ -1,0 +1,76 @@
+"""A running service with made-up people, for the API tests."""
+
+import http.client
+import json
+import threading
+
+from kevincal.api.auth import LoginCheckDown, user_id_for
+from kevincal.api.connection import DEFAULT_VPN_NETWORKS, parse_networks
+from kevincal.api.server import Services, make_api_server
+from kevincal.metrics import Registry
+from kevincal.models import Person
+from kevincal.store.crypto import Keyring
+from kevincal.store.database import Database
+from kevincal.store.people import PeopleStore
+
+STORE_KEY = bytes(range(32))
+ALEX = Person(user_id_for("alex@example.com"), "Alex")
+SAM = Person(user_id_for("sam@example.com"), "Sam")
+
+
+class FakeAuth:
+    """Knows Alex and Sam by the tokens "alex" and "sam"."""
+
+    def __init__(self):
+        self.people_by_token = {"alex": ALEX, "sam": SAM}
+        self.is_down = False
+
+    def person_for(self, token):
+        if self.is_down:
+            raise LoginCheckDown()
+        return self.people_by_token.get(token)
+
+    def is_owner(self, user_id):
+        return user_id in [person.id for person in self.people_by_token.values()]
+
+
+def make_database():
+    """Makes an empty store in memory."""
+    return Database(":memory:", Keyring(STORE_KEY))
+
+
+class ServiceForTests:
+    """The real API over an empty store, on a free port."""
+
+    def __init__(self, test_case):
+        self.auth = FakeAuth()
+        self.database = make_database()
+        self.services = Services(
+            auth=self.auth,
+            database=self.database,
+            people=PeopleStore(self.database, "Europe/Paris"),
+            metrics=Registry(),
+            vpn_networks=parse_networks(DEFAULT_VPN_NETWORKS))
+        self.server = make_api_server(self.services, "127.0.0.1", 0)
+        # A short poll, so each test stops its server at once.
+        threading.Thread(target=self.server.serve_forever, args=(0.01,), daemon=True).start()
+        test_case.addCleanup(self.database.close)
+        test_case.addCleanup(self.server.server_close)
+        test_case.addCleanup(self.server.shutdown)
+
+    def call(self, method, path, body=None, token="alex", headers=None):
+        """Makes one call. Returns the status and the JSON answer."""
+        all_headers = dict(headers or {})
+        if token:
+            all_headers["Authorization"] = "Bearer " + token
+        encoded_body = None
+        if body is not None:
+            encoded_body = json.dumps(body)
+            all_headers.setdefault("Content-Type", "application/json")
+        connection = http.client.HTTPConnection("127.0.0.1", self.server.server_port, timeout=10)
+        try:
+            connection.request(method, path, encoded_body, all_headers)
+            response = connection.getresponse()
+            return response.status, json.loads(response.read())
+        finally:
+            connection.close()

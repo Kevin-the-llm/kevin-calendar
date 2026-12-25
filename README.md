@@ -4,8 +4,8 @@ Kevin Calendar is a replacement for Google Calendar, with a website and a
 mobile app. It is a Flutter app for Android and the web, with a small Python
 server.
 
-**Status:** just started. The app opens on an empty first screen, and the
-server only answers its health check.
+**Status:** just started. The server checks logins and keeps settings. The app
+opens on an empty first screen and doesn't use the server yet.
 
 The repo comes from
 [repo-template](https://github.com/kevin-the-llm/repo-template). An admin runs
@@ -17,9 +17,36 @@ rulesets and to list missing secrets.
 | Path | What |
 | --- | --- |
 | `app/` | The Flutter app, for Android and the web. The release APK is built unsigned, and `scripts/build-apk.sh` signs it |
-| `server/` | The Python server, its `requirements.txt`, `requirements-dev.txt` and `tests/` |
+| `server/` | The Python service (`kevincal`), its `requirements.txt`, `requirements-dev.txt` and `tests/` |
 | `web/` | The image that serves the app's web build, built from the repo root |
 | `shared/api/` | The API between the app and the server (OpenAPI), with example JSON that both sides test against. Change it first, in its own pull request |
+
+## Service settings
+
+Every setting is an environment variable.
+
+| Variable | Meaning |
+| --- | --- |
+| `KEVINCAL_CHAT_URL` | LibreChat, to check logins. `https://`, or `http://` to a Service inside the cluster |
+| `KEVINCAL_OWNERS` | Whole email addresses allowed to use the calendar, comma-separated. Empty lets nobody in |
+| `KEVINCAL_STORE_KEY` | The store's encryption key. Make one with `python -m kevincal.store.crypto` |
+| `KEVINCAL_CA_FILE` | Optional: a CA file for LibreChat, if its certificate is not public |
+| `KEVINCAL_DB` | The store's file, default `/data/kevincal.db` |
+| `KEVINCAL_TZ` | The time zone of people who never picked one, default `TZ`, then UTC |
+| `KEVINCAL_VPN_NETS` | Your VPN's client networks, so the app can say how it connected |
+| `KEVINCAL_LOG_KEY` | Optional: the key that hides ids in the logs, so they match across restarts |
+| `KEVINCAL_PORT`, `KEVINCAL_METRICS_PORT` | The API (8080) and Prometheus `/metrics` (9100). `/metrics` has no login: never publish 9100 |
+
+The web app and the API share one host. The ingress sends `/v1/` to the service
+and everything else to the web image. The web image passes sign-in calls at
+`/kevin/api/auth/` to LibreChat at `KEVIN_CHAT_URL` (default
+`http://librechat:3080`), so the login cookie belongs to the calendar's host. It
+writes its nginx config at start, so `/etc/nginx/conf.d` must be writable.
+
+LibreChat limits sign-in tries by address. The web image takes the person's
+address from the ingress's `X-Real-IP` header, and believes it only from
+`KEVIN_INGRESS_NETWORK` (default `10.0.0.0/8`). Set that to your cluster's pod
+network. If it is wrong, the whole household shares one limit.
 
 ## What a pull request goes through
 
