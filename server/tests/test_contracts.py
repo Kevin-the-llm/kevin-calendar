@@ -18,8 +18,15 @@ WRITING_METHODS = HTTP_METHODS - {"get"}
 IDEMPOTENCY_KEY = {"$ref": "#/components/parameters/IdempotencyKey"}
 PATHS_WITHOUT_LOGIN = {"/v1/health", "/feeds/{token}.ics"}
 
-# Bringing in a file again changes nothing.
-PATHS_WITHOUT_KEY = {"/v1/import"}
+CALLS_WITHOUT_KEY = {
+    # Doing these again changes nothing.
+    ("/v1/import", "post"),
+    ("/v1/subscriptions/{id}/refresh", "post"),
+    # This reads another server, and nobody else could write until it answers.
+    ("/v1/subscriptions", "post"),
+    # The answer has a secret in it, which must not be kept.
+    ("/v1/calendars/{id}/feed", "post"),
+}
 
 
 @functools.cache
@@ -69,7 +76,7 @@ class ApiFileTest(unittest.TestCase):
 
     def test_every_write_can_be_sent_again(self):
         for path, method, operation in list_operations(self.spec):
-            if method in WRITING_METHODS and path not in PATHS_WITHOUT_KEY:
+            if method in WRITING_METHODS and (path, method) not in CALLS_WITHOUT_KEY:
                 with self.subTest(path=path, method=method):
                     self.assertIn(IDEMPOTENCY_KEY, operation.get("parameters", []))
 

@@ -304,6 +304,7 @@ paths:
                   - $ref: "#/components/schemas/ImportPreview"
                   - $ref: "#/components/schemas/ImportReport"
         "400": {$ref: "#/components/responses/Bad"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/Missing"}
         "413":
           description: The file is larger than 10 MB. The message is safe to show.
@@ -349,10 +350,8 @@ paths:
       description: >
         Another calendar app can show the calendar with it. The old address stops
         working. The service keeps only a hash, so this answer is the only one
-        with the address in it. Send no Idempotency-Key, because the service
-        keeps the answers of those calls.
-      parameters:
-        - $ref: "#/components/parameters/IdempotencyKey"
+        with the address in it. It takes no Idempotency-Key, because the service
+        keeps the answers of the calls that do.
       responses:
         "200":
           description: The address.
@@ -405,9 +404,7 @@ paths:
 
 
         Nobody can change the events in such a calendar: that gets 403. To stop,
-        delete the calendar. Send no Idempotency-Key.
-      parameters:
-        - $ref: "#/components/parameters/IdempotencyKey"
+        delete the calendar.
       requestBody:
         required: true
         content:
@@ -428,9 +425,6 @@ paths:
       - $ref: "#/components/parameters/Id"
     post:
       summary: Read a subscription's address now. The id is that of the calendar.
-      description: Send no Idempotency-Key.
-      parameters:
-        - $ref: "#/components/parameters/IdempotencyKey"
       responses:
         "200":
           description: The calendar. Its subscription has a problem if that didn't work.
@@ -541,6 +535,7 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/Event"}
         "400": {$ref: "#/components/responses/Bad"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/Missing"}
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
@@ -599,6 +594,7 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/Event"}
         "400": {$ref: "#/components/responses/Bad"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/Missing"}
         "409":
           description: Changed or deleted elsewhere. The body has the event as it is now.
@@ -623,6 +619,7 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Done"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/Missing"}
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
@@ -642,6 +639,7 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Event"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/Missing"}
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
@@ -733,6 +731,14 @@ components:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
           example: {error: not found}
+    NotAllowed:
+      description: >
+        The calendar is a subscription, so nobody can change its events. The body's
+        code is read_only.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: Nobody can change this calendar here. It comes from somewhere else., code: read_only}
     LoginCheckDown:
       description: >
         The service couldn't ask LibreChat whose login this is (LibreChat is
