@@ -13,6 +13,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from ..feeds.subscriber import Subscriber
+from ..kevin.service import CalendarKevin
 from ..logjson import hide_id, log
 from ..metrics import Registry
 from ..store.answers import AnswerStore
@@ -27,7 +28,7 @@ from ..store.series import SeriesStore
 from ..store.people import PeopleStore
 from ..store.shares import ShareStore
 from ..store.subscriptions import SubscriptionStore
-from . import feed_calls, file_calls, validate
+from . import feed_calls, file_calls, kevin_calls, validate
 from .auth import LibreChatAuth, LoginCheckDown
 from .calls import PATHS_WITHOUT_LOGIN, ROUTES
 from .connection import is_post_quantum
@@ -55,6 +56,8 @@ CALLS_WITHOUT_KEY = (
     # Nobody else could write while these wait for another server.
     feed_calls.post_subscription,
     feed_calls.refresh_subscription,
+    kevin_calls.post_quick_add,
+    kevin_calls.post_ask,
 )
 
 MAX_CONNECTIONS = 200
@@ -83,6 +86,7 @@ class Services:
     feed_tokens: FeedTokenStore
     changes: ChangeStore
     answers: AnswerStore
+    kevin: CalendarKevin
     metrics: Registry
     vpn_networks: list
     live_connections: LiveConnections = dataclasses.field(default_factory=LiveConnections)

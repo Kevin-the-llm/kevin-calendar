@@ -10,6 +10,9 @@ from .api.server import Services, make_api_server, make_metrics_server
 from .feeds.fetcher import FeedFetcher, make_tls_context, parse_allowed_hosts
 from .feeds.subscriber import Subscriber
 from .housekeeping import Housekeeping
+from .kevin.choose import EventChooser
+from .kevin.client import LibreChatKevin
+from .kevin.service import CalendarKevin
 from .logjson import log
 from .metrics import Registry
 from .store.answers import AnswerStore
@@ -55,6 +58,17 @@ def make_fetcher(environment):
         parse_allowed_hosts(environment.get("KEVINCAL_HOST_ALLOWLIST", "")))
 
 
+def make_asker(environment):
+    """Makes what talks to Kevin, or returns None without a login for him."""
+    email = environment.get("KEVINCAL_LIBRECHAT_EMAIL")
+    password = environment.get("KEVINCAL_LIBRECHAT_PASSWORD")
+    if not email or not password:
+        return None
+    ca_file = environment.get("KEVINCAL_CA_FILE") or None
+    return LibreChatKevin(
+        environment["KEVINCAL_CHAT_URL"], email, password, open_without_redirects(ca_file))
+
+
 def make_services(environment):
     """Makes everything the calls use, from the environment's settings."""
     auth = make_auth(environment)
@@ -82,6 +96,7 @@ def make_services(environment):
         feed_tokens=FeedTokenStore(database, changes, calendars),
         changes=changes,
         answers=AnswerStore(database),
+        kevin=CalendarKevin(make_asker(environment), EventChooser(calendars, events), metrics),
         metrics=metrics,
         vpn_networks=parse_networks(environment.get("KEVINCAL_VPN_NETS", DEFAULT_VPN_NETWORKS)))
 

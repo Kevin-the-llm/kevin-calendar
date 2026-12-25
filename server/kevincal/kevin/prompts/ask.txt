@@ -1,0 +1,14 @@
+$fence
+
+$now
+<events>
+$events
+</events>
+
+The calendar app worked out when the person is free, from 8:00 to 22:00 each day. This is right, so use it and do not work it out again. Events that take the whole day are left out of it.
+$free
+
+The person asks: <question>$question</question>
+
+Answer from the events and the free times above, in at most 6 short lines of plain text. Say the weekday and the day of the month, and write times like $time_example. If the calendar does not say it, say that you can't find it in the calendar. Do not guess. Do not copy web addresses.
+After the answer, write one more line that starts with "USED: " and gives the numbers of the events that you used, like "USED: 2, 5", or "USED: none".

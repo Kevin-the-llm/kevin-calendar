@@ -35,6 +35,17 @@ def not_allowed():
     return ApiError(403, "You can see this calendar but not change it.", code="not_allowed")
 
 
+def kevin_off():
+    """The person doesn't want Kevin's help."""
+    return ApiError(403, "You switched Kevin off.", code="kevin_off")
+
+
+def kevin_busy():
+    """Kevin can't answer, and everything else still works."""
+    return ApiError(
+        503, "Kevin is busy. Try again in a minute.", code="kevin_busy", headers={"Retry-After": "30"})
+
+
 def sign_in_again():
     """The login is missing, expired or not one of the owners'."""
     return ApiError(401, "sign in again")
