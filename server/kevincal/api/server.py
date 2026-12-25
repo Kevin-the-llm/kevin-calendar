@@ -14,12 +14,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from ..logjson import hide_id, log
 from ..metrics import Registry
+from ..store.calendars import CalendarStore, NotFound
 from ..store.database import Database
+from ..store.events import EventStore
 from ..store.people import PeopleStore
 from .auth import LibreChatAuth, LoginCheckDown
 from .calls import HEALTH_PATH, ROUTES
 from .connection import is_post_quantum
-from .errors import ApiError, bad_request, login_check_down, sign_in_again
+from .errors import ApiError, bad_request, login_check_down, not_found, sign_in_again
 from .routing import compile_routes, find_route
 
 MAX_JSON_BYTES = 2 * 1024 * 1024
@@ -35,6 +37,8 @@ class Services:
     auth: LibreChatAuth
     database: Database
     people: PeopleStore
+    calendars: CalendarStore
+    events: EventStore
     metrics: Registry
     vpn_networks: list
 
@@ -122,6 +126,8 @@ class ApiRequest(BaseHTTPRequestHandler):
             status, body = route.answer(self)
         except ApiError as error:
             self.send_error_json(error)
+        except NotFound:
+            self.send_error_json(not_found())
         except (BrokenPipeError, ConnectionResetError):
             raise
         except Exception as error:  # Any bug must still get an answer.
@@ -201,7 +207,7 @@ class ApiRequest(BaseHTTPRequestHandler):
 
     def send_error_json(self, error):
         """Sends an ApiError as the Error of the API."""
-        body = {"error": error.message}
+        body = {"error": error.message, **error.more_fields}
         if error.code:
             body["code"] = error.code
         self.send_json(error.status, body, error.headers)
@@ -211,7 +217,7 @@ def _no_such_call(allowed_methods):
     """Returns the error for a path or method the API does not have."""
     if allowed_methods:
         return ApiError(405, "method not allowed", headers={"Allow": ", ".join(allowed_methods)})
-    return ApiError(404, "not found")
+    return not_found()
 
 
 def _log_crash(route, error):

@@ -23,4 +23,55 @@ MIGRATIONS = [
         data TEXT NOT NULL
     );
     """,
+    """
+    CREATE TABLE calendars (
+        id TEXT PRIMARY KEY,
+        owner_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        time_zone TEXT NOT NULL,
+        data BLOB NOT NULL
+    );
+
+    -- Who has each calendar in their list, and how it looks there.
+    CREATE TABLE calendar_users (
+        calendar_id TEXT NOT NULL REFERENCES calendars (id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL,
+        role TEXT NOT NULL,
+        colour TEXT NOT NULL,
+        shown INTEGER NOT NULL,
+        position INTEGER NOT NULL,
+        PRIMARY KEY (calendar_id, user_id)
+    );
+    CREATE INDEX calendar_users_by_user ON calendar_users (user_id);
+
+    -- field_revisions is JSON: the revision at which each field last changed.
+    CREATE TABLE events (
+        id TEXT PRIMARY KEY,
+        calendar_id TEXT NOT NULL REFERENCES calendars (id) ON DELETE CASCADE,
+        all_day INTEGER NOT NULL,
+        start_local TEXT NOT NULL,
+        end_local TEXT NOT NULL,
+        time_zone TEXT,
+        end_time_zone TEXT,
+        status TEXT NOT NULL,
+        busy INTEGER NOT NULL,
+        visibility TEXT NOT NULL,
+        revision INTEGER NOT NULL,
+        field_revisions TEXT NOT NULL,
+        deleted_at INTEGER,
+        data BLOB NOT NULL
+    );
+    CREATE INDEX events_by_calendar ON events (calendar_id);
+
+    -- Each time an event happens. The times are UTC, or days for all_day.
+    CREATE TABLE instances (
+        event_id TEXT NOT NULL REFERENCES events (id) ON DELETE CASCADE,
+        calendar_id TEXT NOT NULL REFERENCES calendars (id) ON DELETE CASCADE,
+        all_day INTEGER NOT NULL,
+        starts TEXT NOT NULL,
+        ends TEXT NOT NULL
+    );
+    CREATE INDEX instances_by_event ON instances (event_id);
+    CREATE INDEX instances_by_start ON instances (calendar_id, all_day, starts);
+    """,
 ]

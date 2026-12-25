@@ -2,19 +2,27 @@
 
 
 class ApiError(Exception):
-    """Ends the call with this status. The message is shown to the person."""
+    """Ends the call with this status. The message is shown to the person.
 
-    def __init__(self, status, message, code=None, headers=None):
+    more_fields are sent next to the message."""
+
+    def __init__(self, status, message, code=None, headers=None, more_fields=None):
         super().__init__(message)
         self.status = status
         self.message = message
         self.code = code
         self.headers = headers or {}
+        self.more_fields = more_fields or {}
 
 
 def bad_request(message):
     """The request is not valid."""
     return ApiError(400, message)
+
+
+def not_found():
+    """There is no such thing, or the person may not see it."""
+    return ApiError(404, "not found")
 
 
 def sign_in_again():
