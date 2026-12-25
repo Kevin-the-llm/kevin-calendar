@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.15.0...v0.16.0) (2026-12-25)
+
+
+### Features
+
+* share calendars with people at home ([#45](https://github.com/Kevin-the-llm/kevin-calendar/issues/45)) ([c50106b](https://github.com/Kevin-the-llm/kevin-calendar/commit/c50106bf29b1b4b740c900a4bc3e2cfc50b890b8))
+
 ## [0.15.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.14.0...v0.15.0) (2026-12-25)
 
 
