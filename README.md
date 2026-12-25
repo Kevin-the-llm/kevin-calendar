@@ -4,14 +4,28 @@ Kevin Calendar is a replacement for Google Calendar, with a website and a
 mobile app. It is a Flutter app for Android and the web, with a small Python
 server.
 
-**Status:** just started. You can sign in with your Kevin login, or try the demo
-without a server. It shows your days, weeks, months or year, and you can add,
-change and delete events. Events can repeat. Away from home the Android app shows
-its own copy, and sends your changes when it is back.
-It reminds you of events with the app closed, without any push service.
-Events can be dragged, found by their words, and worked with from the keyboard.
-Calendars come in from Google and other apps as files, and go out the same way.
-People at home can share calendars, and each can choose who sees what.
+You sign in with your Kevin login, or try the demo without a server.
+
+- **Your days.** Schedule, day, 3 days, week, month and year. Events can repeat, be
+  dragged, and be found by their words. Every screen works with a keyboard and a
+  screen reader.
+- **Away from home.** The Android app shows its own sealed copy, takes changes, and
+  sends them when it is back. It reminds you with the app closed, without any push
+  service.
+- **Your calendars.** Bring them in from Google and other apps as files, and take
+  them out the same way. Subscribe to a calendar from a link, or to a country's
+  holidays.
+- **Sharing.** People at home can share calendars, and each chooses who sees what.
+- **Kevin.** He fills in an event from a sentence, and answers questions about your
+  days, on your own model. He only writes words. You save.
+
+Not there yet: inviting guests, finding a time that suits everyone, tasks, and
+calendar apps that connect with CalDAV.
+
+To run it at home, use the [kevin-deploy](https://github.com/kevin-the-llm/kevin-deploy)
+chart (`calendar.enabled`). The app comes from the
+[Kevin F-Droid repo](https://github.com/kevin-the-llm/fdroid). What it protects, and
+what it can't, is in [docs/threat-model.md](docs/threat-model.md).
 
 The repo comes from
 [repo-template](https://github.com/kevin-the-llm/repo-template). An admin runs
@@ -25,6 +39,7 @@ rulesets and to list missing secrets.
 | `app/` | The Flutter app, for Android and the web. The release APK is built unsigned, and `scripts/build-apk.sh` signs it |
 | `server/` | The Python service (`kevincal`), its `requirements.txt`, `requirements-dev.txt` and `tests/` |
 | `web/` | The image that serves the app's web build, built from the repo root |
+| `docs/` | The threat model |
 | `shared/api/` | The API between the app and the server (OpenAPI), with example JSON that both sides test against. Change it first, in its own pull request |
 
 ## Service settings
@@ -115,6 +130,10 @@ merges it at once. The first release is 0.1.0. Then `release.yml`:
 F-Droid offers the app only once `fdroid` knows it: add the repo to
 `source_repositories` in its `scripts/fetch-apks.sh`, and add a
 `metadata/<application id>.yml`.
+
+Google Play lets an app use `USE_EXACT_ALARM`, which the reminders need, only when
+its listing declares a calendar as the app's core function. Declare that when you
+put it there.
 
 A release takes about 12 minutes. What merges in the meantime ships in the next
 one. If it changes a workflow file, GitHub may refuse to create the release
