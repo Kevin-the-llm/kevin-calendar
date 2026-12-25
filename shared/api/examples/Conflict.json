@@ -19,6 +19,10 @@
     "status": "confirmed",
     "rrule": "FREQ=WEEKLY;BYDAY=MO",
     "series_id": null,
-    "recurrence_id": null
+    "recurrence_id": null,
+    "reminders": [
+      180,
+      1440
+    ]
   }
 }

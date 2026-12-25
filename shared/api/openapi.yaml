@@ -636,6 +636,35 @@ components:
         colour: {$ref: "#/components/schemas/Colour"}
         shown: {type: boolean}
         position: {type: integer, description: Its place in the person's list.}
+        reminders:
+          description: The person's own, for the timed events in it without reminders of their own.
+          allOf: [{$ref: "#/components/schemas/Reminders"}]
+        reminders_all_day:
+          description: The same for its all-day events.
+          allOf: [{$ref: "#/components/schemas/Reminders"}]
+
+    Reminders:
+      type: array
+      description: >
+        When to remind the person, in minutes before the start. An all-day event
+        starts at midnight in the person's zone, so 420 is the day before at 17:00
+        and -540 is the day itself at 9:00.
+      maxItems: 5
+      uniqueItems: true
+      items: {type: integer, minimum: -1439, maximum: 40320}
+      example: [30]
+
+    OwnReminders:
+      type: array
+      nullable: true
+      description: >
+        The person's own reminders for this event, as in Reminders. Null for those
+        of the calendar. Nobody else sees them, and a change of them alone is no
+        new revision.
+      maxItems: 5
+      uniqueItems: true
+      items: {type: integer, minimum: -1439, maximum: 40320}
+      example: [10, 1440]
 
     CalendarChange:
       type: object
@@ -659,6 +688,8 @@ components:
         colour: {$ref: "#/components/schemas/Colour"}
         shown: {type: boolean}
         position: {type: integer, minimum: 0, maximum: 1000}
+        reminders: {$ref: "#/components/schemas/Reminders"}
+        reminders_all_day: {$ref: "#/components/schemas/Reminders"}
 
     EventChange:
       description: base_revision is the revision the person was looking at.
@@ -720,6 +751,7 @@ components:
             the month, where -1 is the last. UNTIL is a day like 20270131 and
             counts itself. An imported event can have any other rule.
           example: FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270131
+        reminders: {$ref: "#/components/schemas/OwnReminders"}
 
     NewEvent:
       description: >
@@ -841,6 +873,7 @@ components:
             Which occurrence this is: the start it has by the rule, as a clock time
             in the event's zone or a date. Null when nothing repeats.
           example: "2026-12-28T09:00"
+        reminders: {$ref: "#/components/schemas/OwnReminders"}
 
     ZoneList:
       type: object

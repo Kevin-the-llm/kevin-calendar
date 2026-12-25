@@ -25,7 +25,11 @@
       "role": "owner",
       "colour": "indigo",
       "shown": true,
-      "position": 0
+      "position": 0,
+      "reminders": [
+        30
+      ],
+      "reminders_all_day": []
     },
     {
       "id": "c_family",
@@ -36,7 +40,13 @@
       "role": "owner",
       "colour": "teal",
       "shown": false,
-      "position": 1
+      "position": 1,
+      "reminders": [
+        30
+      ],
+      "reminders_all_day": [
+        420
+      ]
     }
   ],
   "event_ids": [
@@ -62,7 +72,11 @@
       "status": "confirmed",
       "rrule": null,
       "series_id": null,
-      "recurrence_id": null
+      "recurrence_id": null,
+      "reminders": [
+        180,
+        1440
+      ]
     }
   ],
   "instances": [
@@ -78,7 +92,11 @@
       "status": "confirmed",
       "busy": true,
       "series_id": null,
-      "recurrence_id": null
+      "recurrence_id": null,
+      "reminders": [
+        180,
+        1440
+      ]
     }
   ]
 }
