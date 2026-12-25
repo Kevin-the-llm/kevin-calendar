@@ -54,6 +54,15 @@ def _each_by_rule(event):
     return iter(occurrences)
 
 
+def is_cut_off(event):
+    """Returns whether a rule gives more than the store works out."""
+    if not happens_within_days(event.rrule):
+        return False
+    occurrences = rrulestr(_rule_for_dateutil(event.rrule), dtstart=read_time(event.start))
+    beyond = itertools.islice(occurrences, MOST_WITHIN_DAYS, None)
+    return next(beyond, None) is not None
+
+
 def list_by_rule(event, last_day):
     """Returns the occurrences until last_day, a date, deleted ones too.
 

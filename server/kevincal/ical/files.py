@@ -116,7 +116,32 @@ def _group_by_uid(event_blocks):
     for block in event_blocks:
         uid = find_uid(block) or f"without a UID {len(groups)}"
         groups.setdefault(uid, []).append(block)
-    return list(groups.values())
+    whole_groups = []
+    for blocks in groups.values():
+        whole_groups += _split_without_series(blocks)
+    return whole_groups
+
+
+def _split_without_series(blocks):
+    """Returns the lists that the events with one UID make.
+
+    Someone who was invited to some occurrences only has these without their
+    series. Each is an event by itself then."""
+    occurrences = {}
+    for block in blocks:
+        line = _find_occurrence_line(block)
+        if line is None:
+            return [blocks]
+        occurrences.setdefault(line, []).append(block)
+    return list(occurrences.values())
+
+
+def _find_occurrence_line(block):
+    """Returns the line that says which occurrence of a series this is, or None."""
+    for line in block:
+        if line.upper().startswith("RECURRENCE-ID"):
+            return line
+    return None
 
 
 def find_uid(block):

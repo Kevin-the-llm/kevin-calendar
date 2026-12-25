@@ -159,8 +159,8 @@ def _find_main(blocks):
         else:
             main_block = block
     if main_block is None:
-        # Someone was invited to one occurrence only.
-        return occurrence_blocks[0], []
+        # An occurrence without its series is an event by itself.
+        return occurrence_blocks[-1], []
     return main_block, occurrence_blocks
 
 

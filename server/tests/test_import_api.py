@@ -172,7 +172,10 @@ class OddFilesTest(ImportTestCase):
                 self.assertEqual(len(self.list_starts(f"Rule {number}")), 1)
 
     def test_a_rule_by_the_hour_stops_after_5000(self):
-        self.import_file(make_file(NOON + "SUMMARY:Pill\nRRULE:FREQ=HOURLY;INTERVAL=8"))
+        report = self.import_file(make_file(NOON + "SUMMARY:Pill\nRRULE:FREQ=HOURLY;INTERVAL=8"))
+        self.assertEqual(
+            [note["text"] for note in report["notes"]],
+            ["It happens very often, so only the first 5000 times are there."])
         self.assertEqual(len(self.list_starts("Pill", first_day="2027-02-01", day_after="2027-02-02")), 3)
         row = self.service.database.row("SELECT COUNT(*) AS number FROM instances")
         self.assertLessEqual(row["number"], 5000)
@@ -196,6 +199,18 @@ class OddFilesTest(ImportTestCase):
         self.import_file(make_file(series, moved))
         self.assertEqual(len(self.list_starts("Class")), 2)
         self.assertEqual(self.list_starts("Extra class"), ["2027-01-22T14:00:00Z"])
+
+    def test_changed_days_without_their_series_are_events(self):
+        days = []
+        for day in ("20270122", "20270129"):
+            days.append(
+                f"UID:noon\nRECURRENCE-ID;TZID=Europe/Paris:{day}T120000\n"
+                f"DTSTART;TZID=Europe/Paris:{day}T150000\nSUMMARY:Extra class")
+        content = make_file(*days)
+        self.assertEqual(self.look_inside(content)[0]["event_count"], 2)
+        self.assertEqual(self.import_file(content)["added"], 2)
+        self.assertEqual(self.list_starts("Extra class"), ["2027-01-22T14:00:00Z", "2027-01-29T14:00:00Z"])
+        self.assertEqual(self.import_file(content)["unchanged"], 2)
 
     def test_an_unusual_rule_can_still_be_edited(self):
         rule = "FREQ=MONTHLY;BYDAY=MO,TU;BYSETPOS=1"

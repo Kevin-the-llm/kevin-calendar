@@ -6,7 +6,7 @@ import re
 import zoneinfo
 
 from ..models import Event
-from ..repeats import read_time, write_time
+from ..repeats import MOST_WITHIN_DAYS, is_cut_off, read_time, write_time
 from ..times import ONE_DAY, utc_to_clock
 from .alarms import read_duration, read_reminders
 from .colours import read_colour
@@ -214,6 +214,8 @@ class EventReader:
             extra += [line.text for line in lines if line.name in ("RRULE", "RDATE", "EXDATE")]
             notes.append("Its repeat rule is too unusual, so only the first one is there.")
             return event
+        if is_cut_off(repeating_event):
+            notes.append(f"It happens very often, so only the first {MOST_WITHIN_DAYS} times are there.")
         return repeating_event
 
     def read_moment(self, value, event):
