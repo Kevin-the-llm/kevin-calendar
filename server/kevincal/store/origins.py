@@ -10,6 +10,8 @@ class OriginStore:
     def find_event(self, calendar_id, uid):
         """Returns (events row, content key) for a UID in a calendar, or None.
 
+        One occurrence without its series is found by more than its UID.
+
         An event that was made here has its own id as its UID in an export."""
         # The plus keeps SQLite from going through the whole calendar each time.
         row = self.database.row(
@@ -26,14 +28,17 @@ class OriginStore:
         """Returns a token that is the same for the same text."""
         return self.database.keyring.blind("import", text)
 
-    def write(self, event_id, uid, content_key, extra):
-        """Keeps where an event came from. extra holds lines for the export."""
+    def write(self, event_id, uid, content_key, extra, exported_uid=None):
+        """Keeps where an event came from. extra holds lines for the export.
+
+        uid is what find_event() looks for. exported_uid is for when the file has
+        another one."""
         self.database.execute(
             "INSERT INTO event_origins (event_id, uid_key, content_key, data) VALUES (?, ?, ?, ?) "
             "ON CONFLICT (event_id) DO UPDATE SET uid_key = excluded.uid_key, "
             "content_key = excluded.content_key, data = excluded.data",
             (event_id, self._blind_uid(uid), content_key,
-             self.database.seal_json({"uid": uid, "extra": extra}, _data_place(event_id))))
+             self.database.seal_json({"uid": exported_uid or uid, "extra": extra}, _data_place(event_id))))
 
     def list(self, calendar_id):
         """Returns {event id: (UID, extra lines)} for the imported events in a calendar."""

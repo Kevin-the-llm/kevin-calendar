@@ -79,7 +79,8 @@ class Importer:
                     return
                 group = _read_group(reader, main_block, occurrence_blocks)
                 is_changed = self._write_group(user_id, calendar_id, old_row, group)
-                self.events.origins.write(group.event_id, uid, content_key, group.main.extra)
+                self.events.origins.write(
+                    group.event_id, uid, content_key, group.main.extra, exported_uid=find_uid(main_block))
         except CannotRead as problem:
             report.skipped += 1
             title, day = _describe(reader, main_block)
@@ -170,7 +171,8 @@ def _starts_a_line(block, name):
 
 
 def _make_uid(main_block):
-    """Returns the UID of an event. One that has none gets one from its words."""
+    """Returns what an event is found by when it comes in again: its UID, or its
+    words when it has none."""
     uid = find_uid(main_block)
     if uid is None:
         return "\n".join(_lasting_lines(main_block))

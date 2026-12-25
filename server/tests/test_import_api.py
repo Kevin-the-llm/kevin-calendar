@@ -211,6 +211,9 @@ class OddFilesTest(ImportTestCase):
         self.assertEqual(self.import_file(content)["added"], 2)
         self.assertEqual(self.list_starts("Extra class"), ["2027-01-22T14:00:00Z", "2027-01-29T14:00:00Z"])
         self.assertEqual(self.import_file(content)["unchanged"], 2)
+        exported = self.export()
+        self.assertEqual(exported.count(b"UID:noon\r\n"), 2)
+        self.assertEqual(self.import_file(exported)["unchanged"], 2)
 
     def test_an_unusual_rule_can_still_be_edited(self):
         rule = "FREQ=MONTHLY;BYDAY=MO,TU;BYSETPOS=1"
