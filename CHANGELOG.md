@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.17.0...v0.18.0) (2026-12-25)
+
+
+### Features
+
+* walk the calendar with arrow keys, and read it with large text ([#50](https://github.com/Kevin-the-llm/kevin-calendar/issues/50)) ([9b0f305](https://github.com/Kevin-the-llm/kevin-calendar/commit/9b0f30594e6e9a5e1b95001eb4b511ea1bcbb7d2))
+
 ## [0.17.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.16.0...v0.17.0) (2026-12-25)
 
 
