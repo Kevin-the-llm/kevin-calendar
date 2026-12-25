@@ -359,6 +359,7 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/SecretAddress"}
         "400": {$ref: "#/components/responses/Bad"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/Missing"}
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
@@ -733,8 +734,8 @@ components:
           example: {error: not found}
     NotAllowed:
       description: >
-        The calendar is a subscription, so nobody can change its events. The body's
-        code is read_only.
+        The calendar is a subscription, so nobody can change its events or give out
+        an address for it. The body's code is read_only.
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
