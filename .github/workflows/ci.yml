@@ -2,6 +2,9 @@ name: CI
 
 # The job names are the checks that the ci-checks ruleset requires. Each script
 # passes with a message until its folder (server/, app/, web/) has code.
+#
+# The release bot's PRs skip every check: they only change the version and the
+# changelog, and release.yml tests the code again before it ships.
 
 on:
   pull_request:
@@ -13,6 +16,7 @@ permissions:
 
 jobs:
   server:
+    if: ${{ github.event.pull_request.user.login != 'kevin-llm-release-bot[bot]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -24,6 +28,7 @@ jobs:
         run: scripts/test-server.sh
 
   app:
+    if: ${{ github.event.pull_request.user.login != 'kevin-llm-release-bot[bot]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # Brings the Android SDK and JDK. Flutter itself comes from
@@ -43,6 +48,7 @@ jobs:
 
   # Release builds the APK; this catches a broken Gradle setup on the PR.
   android:
+    if: ${{ github.event.pull_request.user.login != 'kevin-llm-release-bot[bot]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     container:
@@ -68,6 +74,7 @@ jobs:
         run: scripts/build-debug-apk.sh
 
   images:
+    if: ${{ github.event.pull_request.user.login != 'kevin-llm-release-bot[bot]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

@@ -63,6 +63,7 @@ main() {
   apply_repo_settings
   apply_ruleset protect-main
   apply_ruleset ci-checks
+  apply_ruleset protect-release-branches
   list_missing_secrets
   echo "== By hand: install the merge, security and release bots on $repo."
 }

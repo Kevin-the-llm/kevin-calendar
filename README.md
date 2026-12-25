@@ -36,11 +36,15 @@ rulesets and to list missing secrets.
 Keep the job ids as they are, or the check names stop matching the rulesets in
 `.github/rulesets/`.
 
+The release bot's own pull requests skip every check. The rulesets let that bot
+(app id 6191379), and no one else, merge without them. Only that bot can push to
+its `release-please--` branches, so no one can slip code into such a merge.
+
 ## Releases
 
-release-please keeps a release PR open that bumps `VERSION` and writes
-`CHANGELOG.md` from `fix:` and `feat:` titles. The first release is 0.1.0.
-When that PR merges, `release.yml`:
+A `fix:` or `feat:` title that lands on main ships a release. release-please
+opens a PR that bumps `VERSION` and writes `CHANGELOG.md`, and the release bot
+merges it at once. The first release is 0.1.0. Then `release.yml`:
 
 1. pushes `ghcr.io/kevin-the-llm/kevin-calendar:<version>` and `kevin-calendar-web:<version>`;
 2. builds and signs `kevin-calendar-<version>.apk` and `.aab`. Without the

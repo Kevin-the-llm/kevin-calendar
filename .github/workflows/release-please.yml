@@ -1,9 +1,8 @@
 name: Release PR
 
-# release-please keeps one open "release PR" that bumps VERSION and
-# CHANGELOG.md from the Conventional Commits on main (fix: patch, feat: minor,
-# "!": major). Once that PR merges, release.yml sees the new version and makes
-# the release.
+# release-please opens a "release PR" that bumps VERSION and CHANGELOG.md from
+# the Conventional Commits on main (fix: patch, feat: minor, "!": major). The
+# release bot merges it at once, and release.yml then makes the release.
 on:
   push:
     branches: [main]
@@ -34,8 +33,19 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      - uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+      - name: Open or update the release PR
+        id: release-please
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
         with:
           token: ${{ steps.bot.outputs.token }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+      # No checks run on this PR. The rulesets let the release bot, and only
+      # it, merge without them (setup.sh applies that).
+      - name: Merge the release PR
+        if: steps.release-please.outputs.prs_created == 'true'
+        env:
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
+          PULL_REQUEST_NUMBER: ${{ fromJSON(steps.release-please.outputs.pr).number }}
+        run: gh pr merge "$PULL_REQUEST_NUMBER" --repo "$GITHUB_REPOSITORY" --squash --admin
