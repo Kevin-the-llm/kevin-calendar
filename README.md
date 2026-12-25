@@ -4,8 +4,8 @@ Kevin Calendar is a replacement for Google Calendar, with a website and a
 mobile app. It is a Flutter app for Android and the web, with a small Python
 server.
 
-**Status:** just started. The server checks logins and keeps settings. The app
-opens on an empty first screen and doesn't use the server yet.
+**Status:** just started. You can sign in with your Kevin login, or try the demo
+without a server. The calendar itself is still empty.
 
 The repo comes from
 [repo-template](https://github.com/kevin-the-llm/repo-template). An admin runs
@@ -64,8 +64,8 @@ network. If it is wrong, the whole household shares one limit.
 | `description / description` | The description has no project-thread line | no |
 
 Both QA checks run the steps in `app/integration_test/qa_test.dart`. A pull
-request that adds a screen adds a step for it there. Nothing starts the server
-for them yet, because the app does not use it.
+request that adds a screen adds a step for it there. They use the app's demo, so
+no server is started for them.
 
 Keep the job ids as they are, or the check names stop matching the rulesets in
 `.github/rulesets/`.

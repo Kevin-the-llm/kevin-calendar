@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- All of it stays inside the 66dp circle that every launcher shows. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- The page, its top band and its two rings. -->
+    <path
+        android:fillColor="#FFF6EC"
+        android:pathData="M38,31h32a8,8 0,0 1,8 8v31a8,8 0,0 1,-8 8h-32a8,8 0,0 1,-8 -8v-31a8,8 0,0 1,8 -8z" />
+    <path
+        android:fillColor="#AAB4F0"
+        android:pathData="M38,31h32a8,8 0,0 1,8 8v3h-48v-3a8,8 0,0 1,8 -8z" />
+    <path
+        android:strokeColor="#FFF6EC"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:pathData="M43,28v7M65,28v7" />
+    <!-- Kevin's octopus, with the shape in lib/ui/kevin_mark.dart. -->
+    <group
+        android:translateX="36.6"
+        android:translateY="42.2"
+        android:scaleX="1.45"
+        android:scaleY="1.45">
+        <path
+            android:fillColor="#3D4C9E"
+            android:pathData="M12,9m-6.6,0a6.6,6.6 0,1 1,13.2 0a6.6,6.6 0,1 1,-13.2 0" />
+        <path
+            android:fillColor="#3D4C9E"
+            android:pathData="M12,14.6m-6.2,0a6.2,3.1 0,1 1,12.4 0a6.2,3.1 0,1 1,-12.4 0" />
+        <path
+            android:strokeColor="#3D4C9E"
+            android:strokeWidth="2.2"
+            android:strokeLineCap="round"
+            android:pathData="M7.6,15.6Q5.6,19.4 2.9,18.7M10.3,16.6Q9.6,20.6 7.4,21.4M13.7,16.6Q14.4,20.6 16.6,21.4M16.4,15.6Q18.4,19.4 21.1,18.7" />
+        <path
+            android:fillColor="#FFF6EC"
+            android:pathData="M10.25,9.7m-1.15,0a1.15,1.45 0,1 1,2.3 0a1.15,1.45 0,1 1,-2.3 0M13.75,9.7m-1.15,0a1.15,1.45 0,1 1,2.3 0a1.15,1.45 0,1 1,-2.3 0" />
+    </group>
+</vector>
