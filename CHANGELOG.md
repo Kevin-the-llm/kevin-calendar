@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.7.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.6.0...v0.7.0) (2026-12-25)
+
+
+### Features
+
+* see your month, year and schedule ([#19](https://github.com/Kevin-the-llm/kevin-calendar/issues/19)) ([d7f6ce8](https://github.com/Kevin-the-llm/kevin-calendar/commit/d7f6ce850075b17237b4213f89580cbb92317d9e))
+
 ## [0.6.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.5.0...v0.6.0) (2026-12-25)
 
 
