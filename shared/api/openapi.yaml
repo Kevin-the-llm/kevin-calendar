@@ -619,7 +619,8 @@ components:
 
     Calendar:
       type: object
-      required: [id, name, description, time_zone, kind, role, colour, shown, position]
+      required: [id, name, description, time_zone, kind, role, colour, shown, position,
+                 reminders, reminders_all_day]
       properties:
         id: {type: string}
         name: {type: string}
@@ -770,7 +771,7 @@ components:
         - type: object
           required: [id, revision, status, calendar_id, title, description, location, all_day,
                      start, end, time_zone, end_time_zone, colour, busy, visibility,
-                     rrule, series_id, recurrence_id]
+                     rrule, series_id, recurrence_id, reminders]
           properties:
             id: {type: string}
             revision: {type: integer, description: Goes up with every change.}
@@ -838,7 +839,7 @@ components:
       description: One time that an event happens.
       type: object
       required: [event_id, calendar_id, title, location, colour, all_day, start, end, status, busy,
-                 series_id, recurrence_id]
+                 series_id, recurrence_id, reminders]
       properties:
         event_id: {type: string}
         calendar_id: {type: string}

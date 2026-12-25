@@ -20,9 +20,15 @@ def get_instances(request):
 
 def post_event(request):
     """POST /v1/events"""
-    new_event = validate.new_event(request.read_json())
-    event, is_new = request.services.events.create(request.person.id, new_event)
-    return 201 if is_new else 200, write_event(event)
+    body = request.read_json()
+    new_event = validate.new_event(body)
+    own_reminders = validate.my_event_change(body).get("reminders")
+    events = request.services.events
+    with request.services.database.transaction():
+        event, is_new = events.create(request.person.id, new_event)
+        if is_new and own_reminders is not None:
+            events.reminders.set(request.person.id, event.id, own_reminders)
+    return 201 if is_new else 200, write_event(request, event)
 
 
 def get_event(request):
@@ -33,29 +39,31 @@ def get_event(request):
         event = request.services.events.get(request.person.id, event_id)
     else:
         event = request.services.series.get_occurrence(request.person.id, event_id, recurrence_id)
-    return 200, write_event(event)
+    return 200, write_event(request, event)
 
 
 def patch_event(request):
     """PATCH /v1/events/{id}"""
-    base_revision, make_changed = validate.event_change(request.read_json())
+    body = request.read_json()
+    base_revision, make_changed = validate.event_change(body)
     scope, recurrence_id = validate.occurrence_query(request.query)
     try:
         event = request.services.series.change(
-            request.person.id, request.path_values["id"], base_revision, make_changed, scope, recurrence_id)
+            request.person.id, request.path_values["id"], base_revision, make_changed,
+            scope, recurrence_id, validate.my_event_change(body))
     except WholeSeriesOnly:
         message = "One occurrence can't repeat by itself or move to another calendar."
         raise ApiError(400, message) from None
     except DeletedElsewhere as conflict:
-        raise _conflict("This event was deleted elsewhere.", "deleted_elsewhere", conflict) from None
+        raise _conflict(request, "This event was deleted elsewhere.", "deleted_elsewhere", conflict) from None
     except ChangedElsewhere as conflict:
-        raise _conflict("This event was changed elsewhere.", "changed_elsewhere", conflict) from None
-    return 200, write_event(event)
+        raise _conflict(request, "This event was changed elsewhere.", "changed_elsewhere", conflict) from None
+    return 200, write_event(request, event)
 
 
-def _conflict(message, code, conflict):
+def _conflict(request, message, code, conflict):
     """Returns the Conflict of the API, with the event as it is now."""
-    return ApiError(409, message, code=code, more_fields={"event": write_event(conflict.event)})
+    return ApiError(409, message, code=code, more_fields={"event": write_event(request, conflict.event)})
 
 
 def delete_event(request):
@@ -74,13 +82,14 @@ def restore_event(request):
         event = request.services.events.restore(request.person.id, event_id)
     else:
         event = request.services.series.restore_occurrence(request.person.id, event_id, recurrence_id)
-    return 200, write_event(event)
+    return 200, write_event(request, event)
 
 
-def write_event(event):
-    """Returns an Event of the API."""
+def write_event(request, event):
+    """Returns an Event of the API, as the person who asks sees it."""
     answer = dataclasses.asdict(event)
     del answer["exdates"]
+    answer["reminders"] = request.services.events.reminders.get(request.person.id, event)
     return answer
 
 

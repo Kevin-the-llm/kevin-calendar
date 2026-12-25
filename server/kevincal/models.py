@@ -42,6 +42,8 @@ class Calendar:
     colour: str
     shown: bool
     position: int
+    reminders: list
+    reminders_all_day: list
 
 
 @dataclasses.dataclass(frozen=True)

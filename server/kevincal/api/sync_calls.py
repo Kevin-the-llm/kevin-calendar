@@ -41,7 +41,9 @@ def get_sync(request):
                 dataclasses.asdict(calendar)
                 for calendar in services.calendars.list(user_id, settings.time_zone)],
             "event_ids": changed_ids,
-            "events": [write_event(event) for event in services.events.list_by_id(user_id, changed_ids)],
+            "events": [
+                write_event(request, event)
+                for event in services.events.list_by_id(user_id, changed_ids)],
             "instances": instances,
         }
 

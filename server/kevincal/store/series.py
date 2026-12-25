@@ -46,10 +46,23 @@ class SeriesStore:
         _require_occurrence(series, recurrence_id)
         return occurrence_of(series, recurrence_id)
 
-    def change(self, user_id, series_id, base_revision, make_changed, scope, recurrence_id):
+    def change(self, user_id, series_id, base_revision, make_changed, scope, recurrence_id, own_changes):
         """Changes what scope says. Returns the event that the change is in.
 
-        recurrence_id can be None for all, and for an event that doesn't repeat."""
+        recurrence_id can be None for all, and for an event that doesn't repeat.
+        own_changes holds "reminders" when the person changed theirs."""
+        has_own_changes = bool(own_changes)
+        with self.database.transaction():
+            event = self._change_event(
+                user_id, series_id, base_revision, make_changed, scope, recurrence_id, has_own_changes)
+            if has_own_changes:
+                self.events.reminders.set(user_id, event.id, own_changes["reminders"])
+        return event
+
+    def _change_event(
+            self, user_id, series_id, base_revision, make_changed, scope, recurrence_id, needs_own_event):
+        """Changes what everyone sees. With needs_own_event, scope gets an event
+        of its own even when nothing about it changes."""
         with self.database.transaction():
             row = self.events.find_row(user_id, series_id)
             series = self.events.read(row)
@@ -62,12 +75,13 @@ class SeriesStore:
             _require_occurrence(series, recurrence_id)
             changed = make_changed(occurrence_of(series, recurrence_id))
             if scope == "this":
-                return self._change_this(user_id, row, recurrence_id, changed, base_revision)
+                return self._change_this(user_id, row, recurrence_id, changed, base_revision, needs_own_event)
             if scope == "following" and recurrence_id != series.start:
-                return self._change_following(user_id, row, recurrence_id, changed, base_revision)
+                return self._change_following(
+                    user_id, row, recurrence_id, changed, base_revision, needs_own_event)
             return self._change_all(user_id, row, recurrence_id, changed, base_revision)
 
-    def _change_this(self, user_id, series_row, recurrence_id, changed, base_revision):
+    def _change_this(self, user_id, series_row, recurrence_id, changed, base_revision, needs_own_event):
         """Makes an event for one occurrence."""
         series = self.events.read(series_row)
         occurrence = occurrence_of(series, recurrence_id)
@@ -77,7 +91,7 @@ class SeriesStore:
             raise DeletedElsewhere(occurrence)
         self._require_not_changed_by_itself(user_id, series.id, recurrence_id)
         require_unchanged(series_row, occurrence, changed, base_revision)
-        if changed == occurrence:
+        if changed == occurrence and not needs_own_event:
             return occurrence
         changed_occurrence = dataclasses.replace(
             changed, id=str(uuid.uuid4()), revision=1, rrule=None, exdates=(),
@@ -97,10 +111,11 @@ class SeriesStore:
             raise DeletedElsewhere(event)
         raise ChangedElsewhere(event)
 
-    def _change_following(self, user_id, series_row, recurrence_id, changed, base_revision):
+    def _change_following(
+            self, user_id, series_row, recurrence_id, changed, base_revision, needs_own_event):
         """Ends the series before an occurrence and starts a new one there."""
         series = self.events.read(series_row)
-        if changed == occurrence_of(series, recurrence_id):
+        if changed == occurrence_of(series, recurrence_id) and not needs_own_event:
             return series
         if series.revision > base_revision:
             raise ChangedElsewhere(series)
@@ -116,6 +131,7 @@ class SeriesStore:
             exdates=_shift_all(later_exdates, shift, changed.all_day))
         self._end_series(user_id, series_row, recurrence_id)
         self.events.write(new_series, field_revisions={})
+        self.events.reminders.copy(series.id, new_series.id)
         self._change_occurrences(series, new_series, shift, first=recurrence_id)
         return new_series
 
