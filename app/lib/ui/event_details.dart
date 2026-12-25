@@ -67,16 +67,7 @@ class _EventDetailsState extends State<EventDetails> {
   }
 
   Future<void> _load() async {
-    final instance = widget.entry.instance;
-    // A changed occurrence is an event of its own, with its own times.
-    final isOfSeries = instance.eventId == instance.seriesId;
-    final event = await callHome(
-      context,
-      () => widget.data.api.event(
-        instance.eventId,
-        recurrenceId: isOfSeries ? instance.recurrenceId : null,
-      ),
-    );
+    final event = await callHome(context, () => widget.data.event(widget.entry.instance));
     if (event != null && mounted) setState(() => _event = event);
   }
 

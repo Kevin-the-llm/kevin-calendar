@@ -22,12 +22,22 @@ class ScriptedHttp implements HomeHttp {
     _answers.add(HomeResponse(status, body, cookies: cookies));
   }
 
+  void answerStream(HomeStream stream) => _answers.add(stream);
+
   void fail(Exception error) => _answers.add(error);
 
   List<String> get sentPaths => [for (final request in sent) request.url.path];
 
   @override
   bool get platformCookies => false;
+
+  @override
+  Future<HomeStream> stream(Uri url, {Map<String, String> headers = const {}}) async {
+    sent.add(SentRequest('GET', url, headers, null));
+    final answer = _answers.removeFirst();
+    if (answer is Exception) throw answer;
+    return answer as HomeStream;
+  }
 
   @override
   Future<HomeResponse> send(

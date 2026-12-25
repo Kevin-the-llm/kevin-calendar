@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/addresses.dart';
 import '../data/calendar_api.dart';
+import '../data/calendar_cache.dart';
 import '../data/home_http.dart';
 import '../data/http_calendar_api.dart';
 import '../data/kevin_login.dart';
@@ -17,11 +18,14 @@ import 'server_ca.dart';
 import 'vault.dart';
 
 class Home {
-  Home({required this.http, required this.store, this.cas = const ServerCas()});
+  Home({required this.http, required this.store, this.cache, this.cas = const ServerCas()});
 
   /// Made again when the person changes which CAs to trust.
   HomeHttp http;
   final SecretStore store;
+
+  /// The phone's own copy of the calendar. Null where nothing is kept.
+  final CalendarCache? cache;
 
   /// What the connection to home trusts.
   ServerCas cas;
@@ -47,6 +51,7 @@ class Home {
     final home = Home(
       http: HomeHttp.create(),
       store: onAndroid ? const VaultSecretStore() : MemorySecretStore(),
+      cache: onAndroid ? CalendarCache(const AndroidSealedBox()) : null,
     );
     home._trust(cas);
     final kevinAddress = await home.store.read(_kevinAddressKey);
@@ -83,6 +88,7 @@ class Home {
   Future<void> signIn(String typedAddress, String email, String password) async {
     if (!http.platformCookies) await _findCalendar(typedAddress);
     await _login!.signIn(email, password);
+    await cache?.openFor(email.trim().toLowerCase());
   }
 
   /// Asks Kevin's server where the calendar is, and connects to it.
@@ -99,7 +105,11 @@ class Home {
     await store.write(_calendarAddressKey, calendarAddress);
   }
 
-  Future<void> signOut() async => _login?.signOut();
+  /// Signs out, and wipes what the phone kept.
+  Future<void> signOut() async {
+    await cache?.clear();
+    await _login?.signOut();
+  }
 
   /// Trusts the CA certificates installed on the phone, or stops. The next
   /// sign-in connects with the new trust. Throws [PhoneCasRefused], with the

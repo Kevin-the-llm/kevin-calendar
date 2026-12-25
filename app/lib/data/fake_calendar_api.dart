@@ -5,6 +5,7 @@ import 'days.dart';
 import 'demo_events.dart';
 import 'demo_series.dart';
 import 'home_http.dart';
+import 'live_connection.dart';
 import 'models.dart';
 
 class FakeCalendarApi implements CalendarApi {
@@ -43,12 +44,6 @@ class FakeCalendarApi implements CalendarApi {
       const Connection(tlsGroup: 'X25519MLKEM768', postQuantum: true, viaVpn: false);
 
   @override
-  Future<Settings> settings() async {
-    _checkHome();
-    return _settings;
-  }
-
-  @override
   Future<Settings> changeSettings(Map<String, Object?> changes) async {
     _checkHome();
     _settings = Settings.fromJson({..._settings.toJson(), ...changes});
@@ -56,10 +51,19 @@ class FakeCalendarApi implements CalendarApi {
   }
 
   @override
-  Future<List<Calendar>> calendars() async {
+  Future<Changes> sync(String? cursor, DateTime firstDay, DateTime dayAfter) async {
     _checkHome();
-    return _calendars.values.toList();
+    // Without a log of what changed, everything is loaded again.
+    return Changes(
+      cursor: '0',
+      reset: true,
+      settings: _settings,
+      calendars: _calendars.values.toList(),
+    );
   }
+
+  @override
+  OpenLive? get openLive => null;
 
   @override
   Future<Calendar> changeMyCalendar(String calendarId, Map<String, Object?> changes) async {

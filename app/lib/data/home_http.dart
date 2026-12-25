@@ -4,6 +4,7 @@
 //    exchange from Flutter 3.50 on. What it trusts is in server_cas.dart.
 //  * Web: the browser's fetch. The browser does TLS and keeps the cookies.
 import 'dart:async';
+import 'dart:convert';
 
 import 'home_http_io.dart' if (dart.library.js_interop) 'home_http_web.dart' as platform_build;
 
@@ -33,6 +34,35 @@ class HomeResponse {
   final Map<String, String> cookies;
 }
 
+/// An answer that stays open, for the live connection.
+class HomeStream {
+  const HomeStream(this.status, this.lines, this.close);
+  final int status;
+  final Stream<String> lines;
+
+  /// Ends the connection, and with it [lines].
+  final void Function() close;
+}
+
+/// Makes a [HomeStream] that can be closed while a reader waits for a line.
+HomeStream makeHomeStream(int status, Stream<List<int>> bytes, {required void Function() onClose}) {
+  final lines = StreamController<String>();
+  final subscription = bytes
+      .transform(const Utf8Decoder(allowMalformed: true))
+      .transform(const LineSplitter())
+      .listen(
+        lines.add,
+        onError: (Object _) => lines.addError(const NotHome()),
+        onDone: lines.close,
+        cancelOnError: true,
+      );
+  return HomeStream(status, lines.stream, () {
+    onClose();
+    unawaited(subscription.cancel());
+    unawaited(lines.close());
+  });
+}
+
 abstract class HomeHttp {
   /// Makes one request. [body] is sent as JSON when it is not null.
   Future<HomeResponse> send(
@@ -42,6 +72,9 @@ abstract class HomeHttp {
     String? body,
     Duration timeout = const Duration(seconds: 30),
   });
+
+  /// Opens an answer that comes in lines, over time.
+  Future<HomeStream> stream(Uri url, {Map<String, String> headers = const {}});
 
   /// True when the browser keeps the cookies, so the app must not.
   bool get platformCookies;

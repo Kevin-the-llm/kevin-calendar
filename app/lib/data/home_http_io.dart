@@ -51,6 +51,21 @@ class IoHomeHttp implements HomeHttp {
     }
   }
 
+  @override
+  Future<HomeStream> stream(Uri url, {Map<String, String> headers = const {}}) async {
+    const timeout = Duration(seconds: 30);
+    final request = await _connect('GET', url, timeout);
+    try {
+      headers.forEach(request.headers.set);
+      final response = await request.close().timeout(timeout);
+      return makeHomeStream(response.statusCode, response, onClose: () {});
+    } on IOException {
+      throw const NotHome();
+    } on TimeoutException {
+      throw const NotHome();
+    }
+  }
+
   /// Connects and checks the certificate. Nothing is sent yet.
   Future<HttpClientRequest> _connect(String method, Uri url, Duration timeout) async {
     if (url.scheme != 'https') throw const NotHome();

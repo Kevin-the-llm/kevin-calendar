@@ -34,6 +34,16 @@ void main() {
     expect(Settings.fromJson(example).toJson(), example);
   });
 
+  test('Changes reads its example', () {
+    final example = _readExample('Changes');
+    final changes = Changes.fromJson(example);
+
+    expect(changes.cursor, example['cursor']);
+    expect(changes.eventIds, (example['event_ids'] as List).toSet());
+    expect(changes.events.single.toJson(), (example['events'] as List).single);
+    expect(changes.instances.single.toJson(), (example['instances'] as List).single);
+  });
+
   test('Calendar keeps every field of its examples', () {
     for (final example in _readExample('CalendarList')['calendars'] as List) {
       expect(Calendar.fromJson(example as Map<String, Object?>).toJson(), example);
