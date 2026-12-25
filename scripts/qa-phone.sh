@@ -15,10 +15,23 @@ boot_timeout_seconds=600
 # Without this, avdmanager and the emulator can look in different folders.
 export ANDROID_AVD_HOME="$HOME/.android/avd"
 
-install_phone_software() {
+download_phone_software() {
   # sdkmanager asks about each license. "yes" ends with an error once
   # sdkmanager stops reading, so pipefail must not see it.
   (yes || true) | "$sdk_tools/sdkmanager" --install emulator platform-tools "$system_image" > /dev/null
+}
+
+# Google's server sometimes cuts a download short.
+install_phone_software() {
+  local try
+  for try in 1 2 3; do
+    if download_phone_software; then
+      return
+    fi
+    echo "Download $try of the test phone's software failed." >&2
+    sleep 5
+  done
+  exit 1
 }
 
 make_phone() {

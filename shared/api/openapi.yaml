@@ -13,6 +13,20 @@ info:
 
     A thing the person may not see is answered 404, the same as a thing that
     does not exist.
+
+
+    A write can bring an Idempotency-Key header. When its answer got lost, the app
+    sends the same write again with the same key. It is not done twice, and gets
+    the first answer again. Without a key each write is done.
+
+
+    A key belongs to one person and one write. The same key with another method,
+    path, query or body is a new write. Only the answer to a write that worked is
+    kept, for 7 days. After an error the write is tried again.
+
+
+    When the same write comes again while the first one still runs, it waits for
+    that one and gets its answer. The two never run at the same time.
 servers:
   - url: https://calendar.example.com
 security:
@@ -74,6 +88,8 @@ paths:
       description: >
         A field that is left out keeps its saved value, so an older app never
         resets a setting it does not know. An unknown field is ignored.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -103,6 +119,8 @@ paths:
         "503": {$ref: "#/components/responses/LoginCheckDown"}
     post:
       summary: Make a calendar.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -123,6 +141,8 @@ paths:
       - $ref: "#/components/parameters/Id"
     patch:
       summary: Change a calendar's name, description or time zone, for everyone who has it.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -141,6 +161,8 @@ paths:
     delete:
       summary: Delete a calendar and its events.
       description: A person's last calendar can't be deleted.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       responses:
         "200":
           description: Deleted.
@@ -158,6 +180,8 @@ paths:
     put:
       summary: Change how a calendar looks in this person's own list.
       description: A field that is left out keeps its value. Nobody else sees the change.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -198,12 +222,77 @@ paths:
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
+  /v1/sync:
+    get:
+      summary: What changed since the last time.
+      description: >
+        The app keeps a copy of some months and the cursor of the last answer.
+        This call says what to replace in that copy. The settings and calendars
+        are always there in full.
+
+
+        Without a cursor, or with one that is too old, reset is true. Then the
+        app throws its copy away and gets the months again with /v1/instances,
+        and the lists of events are empty.
+      parameters:
+        - name: cursor
+          in: query
+          description: The cursor of the last answer. Left out the first time.
+          schema: {type: string}
+        - {name: from, in: query, required: true, schema: {type: string, format: date}}
+        - name: to
+          in: query
+          required: true
+          description: >
+            The day after the last one that the app keeps. At most 1200 days after
+            from.
+          schema: {type: string, format: date}
+      responses:
+        "200":
+          description: The changes.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Changes"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/live:
+    get:
+      summary: A connection that stays open and says when something changed.
+      description: >
+        Server-sent events. There is one kind, changed. It holds no words, only
+        an id, and means "call /v1/sync". A comment every 25 seconds shows that
+        the connection still works.
+
+
+        The stream needs the login header too, so a web page reads it with fetch
+        and not with EventSource. The app remembers the last id and sends it as
+        Last-Event-ID when it connects again. If something changed since, the
+        first event comes at once.
+
+
+        The stream ends when the login does. The next try then gets a 401.
+      parameters:
+        - {name: Last-Event-ID, in: header, schema: {type: string}}
+      responses:
+        "200":
+          description: The stream.
+          content:
+            text/event-stream:
+              schema: {type: string}
+              example: "id: 4182\nevent: changed\ndata: {}\n\n"
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
   /v1/events:
     post:
       summary: Make an event.
       description: >
         The app makes the id, so that sending the same event again after a lost
         answer doesn't make a second one.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -262,6 +351,7 @@ paths:
         was changed by itself is an event of its own, and changing only that one
         needs no scope.
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/At"
         - $ref: "#/components/parameters/Scope"
       requestBody:
@@ -293,6 +383,7 @@ paths:
         a delete with following, the series ends before that occurrence. Changing
         its rrule back is the way to restore the rest.
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/At"
         - $ref: "#/components/parameters/Scope"
       responses:
@@ -312,6 +403,7 @@ paths:
       summary: Undo a delete.
       description: With at, brings back one deleted occurrence of a repeating event.
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/At"
       responses:
         "200":
@@ -365,6 +457,14 @@ components:
     kevinLogin: {type: http, scheme: bearer}
 
   parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      description: >
+        Optional. A random text that the app makes for each write, and sends again
+        only with the same write.
+      schema: {type: string, minLength: 1, maxLength: 100}
+      example: 3f0c6a52-8a0e-4a86-9a3b-0c9d1d0d6c11
     At:
       name: at
       in: query
@@ -663,6 +763,36 @@ components:
         error: {type: string}
         code: {type: string, enum: [changed_elsewhere, deleted_elsewhere]}
         event: {$ref: "#/components/schemas/Event"}
+
+    Changes:
+      type: object
+      required: [cursor, reset, settings, calendars, event_ids, events, instances]
+      properties:
+        cursor: {type: string, description: For the next call.}
+        reset:
+          type: boolean
+          description: True when the app has to start its copy again.
+        settings: {$ref: "#/components/schemas/Settings"}
+        calendars:
+          type: array
+          description: >
+            All of the person's calendars. What the app keeps of any other
+            calendar has to go.
+          items: {$ref: "#/components/schemas/Calendar"}
+        event_ids:
+          type: array
+          description: >
+            The events that changed. The app removes all their instances, and adds
+            the ones below.
+          items: {type: string}
+        events:
+          type: array
+          description: The changed events in full, without the deleted ones.
+          items: {$ref: "#/components/schemas/Event"}
+        instances:
+          type: array
+          description: When the changed events happen, from from until before to.
+          items: {$ref: "#/components/schemas/Instance"}
 
     InstanceList:
       type: object
