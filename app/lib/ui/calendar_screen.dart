@@ -7,7 +7,9 @@ import '../data/days.dart';
 import 'calendar_view.dart';
 import 'dates.dart';
 import 'event_details.dart';
+import 'event_editor.dart';
 import 'look.dart';
+import 'quick_create.dart';
 import 'settings_screen.dart';
 import 'side_panel.dart';
 import 'time_grid.dart';
@@ -67,6 +69,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
   }
 
+  /// Opens the editor for a new event on the shown day.
+  void _create() {
+    final start = nextHalfHour(widget.data, _day);
+    openEditor(context, widget.data, newDraft(widget.data, start));
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: widget.data,
@@ -103,7 +111,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
                   ),
                   child: Material(
                     type: MaterialType.transparency,
-                    child: SidePanel(data: widget.data),
+                    child: SidePanel(
+                      data: widget.data,
+                      top: _CreateButton(onPressed: _create),
+                    ),
                   ),
                 ),
               Expanded(child: _buildView(days, isWide: true)),
@@ -134,6 +145,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         ),
       ),
     ),
+    floatingActionButton: _PhoneCreateButton(onPressed: _create),
     body: SafeArea(
       child: Column(
         children: [
@@ -174,6 +186,14 @@ class _CalendarScreenState extends State<CalendarScreen> {
             days: days,
             onOpen: (entry, place) =>
                 showEventDetails(context, widget.data, entry, place, isWide: isWide),
+            createsOnTap: isWide,
+            onCreate: (start, place, {required allDay}) => openQuickCreate(
+              context,
+              widget.data,
+              newDraft(widget.data, start, allDay: allDay),
+              place,
+              isWide: isWide,
+            ),
           ),
         ),
       ],
@@ -190,6 +210,54 @@ class _CalendarScreenState extends State<CalendarScreen> {
     _loadedDays = wantedDays;
     widget.data.show(days.first, addDays(days.last, 1));
   }
+}
+
+/// The create button of the side panel.
+class _CreateButton extends StatelessWidget {
+  const _CreateButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    child: Align(
+      alignment: Alignment.centerLeft,
+      child: FilledButton.icon(
+        onPressed: onPressed,
+        icon: const Icon(Icons.add, size: 22),
+        label: const Text('Create'),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(132, 48),
+          textStyle: const TextStyle(
+            fontFamily: calendarFont,
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// The round-cornered create button in the corner of a phone.
+class _PhoneCreateButton extends StatelessWidget {
+  const _PhoneCreateButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => SizedBox.square(
+    dimension: 60,
+    child: FloatingActionButton(
+      tooltip: 'Create event',
+      onPressed: onPressed,
+      backgroundColor: context.palette.accent,
+      foregroundColor: context.palette.onAccent,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: const Icon(Icons.add, size: 30),
+    ),
+  );
 }
 
 /// What the drawer has above the calendars, because a phone's bar is short.

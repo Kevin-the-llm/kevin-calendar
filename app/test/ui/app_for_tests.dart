@@ -1,0 +1,39 @@
+// The whole app in a test, on a phone or a computer.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kevincalendar/data/secret_store.dart';
+import 'package:kevincalendar/platform/home.dart';
+import 'package:kevincalendar/ui/app.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../data/scripted_http.dart';
+
+const phoneSize = Size(412, 915);
+const computerSize = Size(1440, 900);
+
+/// Opens the app on its sign-in screen.
+Future<void> openApp(WidgetTester tester, Size size, {ScriptedHttp? http}) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = size;
+  addTearDown(tester.view.reset);
+  final home = Home(http: http ?? ScriptedHttp(), store: MemorySecretStore());
+  await tester.pumpWidget(KevinCalendarApp(home: home, isSignedIn: false));
+}
+
+/// Opens the app and starts the demo.
+Future<void> openDemo(WidgetTester tester, Size size) async {
+  await openApp(tester, size);
+  await tapOn(tester, find.textContaining('Try the demo'));
+}
+
+/// Taps something, and waits until the screen is still again.
+Future<void> tapOn(WidgetTester tester, Finder finder) async {
+  await tester.ensureVisible(finder);
+  await tester.tap(finder);
+  await tester.pumpAndSettle();
+}
+
+/// Opens the settings, which are in the drawer on a phone.
+Future<void> openSettings(WidgetTester tester) async {
+  await tapOn(tester, find.byTooltip('Menu'));
+  await tapOn(tester, find.text('Settings'));
+}

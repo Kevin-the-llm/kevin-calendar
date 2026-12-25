@@ -2,9 +2,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_data.dart';
 import '../data/days.dart';
+import '../data/event_draft.dart';
 import '../data/models.dart';
 import 'dates.dart';
 import 'event_colours.dart';
+import 'event_editor.dart';
 import 'look.dart';
 import 'popover.dart';
 import 'widgets.dart';
@@ -69,6 +71,31 @@ class _EventDetailsState extends State<EventDetails> {
     if (event != null && mounted) setState(() => _event = event);
   }
 
+  /// Opens the editor in place of this. A [copy] becomes a new event.
+  void _edit(Event event, {bool copy = false}) {
+    final navigator = Navigator.of(context);
+    final draft = EventDraft.of(event, ownTimeZone: widget.data.settings.timeZone);
+    navigator.pop();
+    openEditor(navigator.context, widget.data, draft, event: copy ? null : event);
+  }
+
+  Future<void> _delete(Event event) async {
+    final messenger = ScaffoldMessenger.of(context);
+    // Stays when this closes, so a failed undo has somewhere to say so.
+    final navigator = Navigator.of(context);
+    final data = widget.data;
+    final isDeleted = await callHome(context, () async {
+      await data.deleteEvent(event.id);
+      return true;
+    });
+    if (isDeleted == null) return;
+    if (mounted) navigator.pop();
+    showUndo(messenger, 'Event deleted', () async {
+      if (!navigator.mounted) return;
+      await callHome(navigator.context, () => data.restoreEvent(event.id));
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final entry = widget.entry;
@@ -84,6 +111,22 @@ class _EventDetailsState extends State<EventDetails> {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
+              // They need the whole event, so they wait until it is loaded.
+              IconButton(
+                tooltip: 'Edit',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: event == null ? null : () => _edit(event),
+              ),
+              IconButton(
+                tooltip: 'Duplicate',
+                icon: const Icon(Icons.copy_outlined),
+                onPressed: event == null ? null : () => _edit(event, copy: true),
+              ),
+              IconButton(
+                tooltip: 'Delete',
+                icon: const Icon(Icons.delete_outline),
+                onPressed: event == null ? null : () => _delete(event),
+              ),
               IconButton(
                 tooltip: 'Close',
                 icon: const Icon(Icons.close),

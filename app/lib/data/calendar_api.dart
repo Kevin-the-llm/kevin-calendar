@@ -13,6 +13,15 @@ class CalendarRefused implements Exception {
   final String message;
 }
 
+/// The event was changed or deleted elsewhere since the person opened it.
+class EventConflict extends CalendarRefused {
+  const EventConflict(super.message, {required this.event, required this.isDeleted});
+
+  /// The event as it is now.
+  final Event event;
+  final bool isDeleted;
+}
+
 /// One method per call in shared/api/openapi.yaml. Each can throw
 /// [SignInAgain], [CalendarRefused] or NotHome. Days are at 00:00 UTC.
 abstract class CalendarApi {
@@ -38,6 +47,21 @@ abstract class CalendarApi {
   Future<List<Instance>> instances(DateTime firstDay, DateTime dayAfter);
 
   Future<Event> event(String eventId);
+
+  /// Saves a new event under the id that the app made for it.
+  Future<Event> createEvent(Event event);
+
+  /// Changes the fields named in [changes], by their API names. The person was
+  /// looking at [baseRevision]. Throws [EventConflict].
+  Future<Event> changeEvent(String eventId, int baseRevision, Map<String, Object?> changes);
+
+  Future<void> deleteEvent(String eventId);
+
+  /// Undoes a delete.
+  Future<Event> restoreEvent(String eventId);
+
+  /// Every time zone, with its offset on [day].
+  Future<List<Zone>> zones(DateTime day);
 
   /// A zone's offsets from [firstDay] until [dayAfter], at most 20 years.
   Future<List<ZoneOffset>> zoneOffsets(String timeZone, DateTime firstDay, DateTime dayAfter);
