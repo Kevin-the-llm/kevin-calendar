@@ -73,6 +73,10 @@ class PendingChange {
   /// True while a screen waits for the answer.
   bool isWatched = false;
 
+  /// The event that the change is in at home. That can be a new one, for a part
+  /// of a series.
+  String? savedId;
+
   /// The words of home when it won't take this.
   String? refusal;
 

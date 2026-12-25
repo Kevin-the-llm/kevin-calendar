@@ -3,9 +3,10 @@
 import datetime
 import json
 import operator
+import zoneinfo
 
 from ..repeats import has_more, list_occurrences, occurrence_of
-from ..times import ONE_DAY, day_start_in_utc, when_it_happens
+from ..times import ONE_DAY, day_start_in_utc, format_utc, when_it_happens
 
 DAYS_AHEAD = 3 * 366
 
@@ -14,6 +15,14 @@ DAYS_BEFORE_EXTENDING = 30
 
 # :event_ids is JSON, or null for all events.
 IS_ASKED_FOR = "(:event_ids IS NULL OR events.id IN (SELECT value FROM json_each(:event_ids)))"
+
+# An event without a length still happens when it starts.
+IS_IN_RANGE = (
+    "((instances.all_day AND starts < :day_after AND ends > :first_day) OR "
+    " (NOT instances.all_day AND starts < :range_end "
+    "  AND (ends > :range_start OR starts = :range_start)))")
+
+FIRST_DAY = "1900-01-01"
 
 # For a series that is written out to its end.
 WHOLE_SERIES = "9999-12-31"
@@ -82,11 +91,7 @@ class InstanceStore:
             "SELECT events.*, instances.starts, instances.ends, instances.occurrence FROM instances "
             "JOIN events ON events.id = event_id "
             "JOIN calendar_users ON calendar_users.calendar_id = events.calendar_id "
-            f"WHERE user_id = :user_id AND {IS_ASKED_FOR} AND ("
-            "  (instances.all_day AND starts < :day_after AND ends > :first_day) OR "
-            # An event without a length still happens when it starts.
-            "  (NOT instances.all_day AND starts < :range_end "
-            "   AND (ends > :range_start OR starts = :range_start)))", values)
+            f"WHERE user_id = :user_id AND {IS_ASKED_FOR} AND {IS_IN_RANGE}", values)
         instances = []
         for row in rows:
             event = self.read_event(row)
@@ -94,6 +99,46 @@ class InstanceStore:
         instances += self._list_unwritten(values)
         self._add_reminders(user_id, instances)
         instances.sort(key=operator.itemgetter("start", "event_id"))
+        return instances
+
+    def list_nearest(self, user_id, event_ids, now, days, time_zone, most):
+        """Returns (upcoming, earlier): when each event happens next, and when it
+        happened last.
+
+        now is a UTC datetime. days is (first day, day after the last), which are
+        ISO dates or None. Each list has at most this many instances."""
+        first_day, day_after = days
+        first_day = first_day or FIRST_DAY
+        day_after = day_after or WHOLE_SERIES
+        values = {
+            "event_ids": json.dumps(event_ids),
+            "now": format_utc(now),
+            "today": now.astimezone(zoneinfo.ZoneInfo(time_zone)).date().isoformat(),
+            "first_day": first_day,
+            "day_after": day_after,
+            "range_start": day_start_in_utc(first_day, time_zone),
+            "range_end": day_start_in_utc(day_after, time_zone),
+            "most": most,
+        }
+        upcoming = self._list_one_each("MIN(starts)", "NOT is_over", "starts", values)
+        earlier = self._list_one_each("MAX(starts)", "is_over", "starts DESC", values)
+        self._add_reminders(user_id, upcoming + earlier)
+        return upcoming, earlier
+
+    def _list_one_each(self, which, condition, order, values):
+        """Returns one instance of each event. SQLite takes the other columns from
+        the row that has the smallest or largest start."""
+        rows = self.database.rows(
+            "SELECT events.*, nearest.* FROM ("
+            f"  SELECT event_id, {which} AS starts, ends, occurrence FROM ("
+            "    SELECT *, CASE WHEN all_day THEN ends <= :today ELSE ends <= :now END AS is_over "
+            f"    FROM instances WHERE event_id IN (SELECT value FROM json_each(:event_ids)) AND {IS_IN_RANGE}) "
+            f"  WHERE {condition} GROUP BY event_id) AS nearest "
+            f"JOIN events ON events.id = event_id ORDER BY {order} LIMIT :most", values)
+        instances = []
+        for row in rows:
+            instances.append(
+                _make_instance(self.read_event(row), row["starts"], row["ends"], row["occurrence"]))
         return instances
 
     def _add_reminders(self, user_id, instances):

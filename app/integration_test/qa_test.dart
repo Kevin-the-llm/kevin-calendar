@@ -4,12 +4,14 @@
 // Add each new screen as a step in main, in the order a person gets there.
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:kevincalendar/main.dart' as app;
 import 'package:kevincalendar/platform/channel.dart';
 import 'package:kevincalendar/platform/reminder_watch.dart';
 import 'package:kevincalendar/ui/app.dart';
+import 'package:kevincalendar/ui/day_heads.dart';
 import 'package:kevincalendar/ui/month_grid.dart';
 import 'package:kevincalendar/ui/schedule_list.dart';
 import 'package:kevincalendar/ui/settings_screen.dart';
@@ -235,6 +237,43 @@ Future<void> _ringOnThePhone(WidgetTester tester) async {
   }, 'The phone did not ring');
 }
 
+/// Drags an event an hour down, with a finger on the phone and else a mouse.
+Future<void> _dragAnEvent(WidgetTester tester) async {
+  await _pickView(tester, 'Day');
+  final dayHeads = find.byType(DayHead);
+  await _waitUntil(tester, () => dayHeads.evaluate().length == 1, 'Not in the day view');
+  final walk = find.text('2:00 to 3:30 pm');
+  await _waitFor(tester, walk);
+  final hand = await tester.startGesture(
+    tester.getCenter(walk),
+    kind: onAndroid ? PointerDeviceKind.touch : PointerDeviceKind.mouse,
+  );
+  if (onAndroid) await tester.pump(const Duration(seconds: 1));
+  const anHour = 56.0;
+  await hand.moveBy(const Offset(0, anHour / 2));
+  await tester.pump();
+  await hand.moveBy(const Offset(0, anHour / 2));
+  await tester.pump();
+  await hand.up();
+  await _waitFor(tester, find.text('Event moved'));
+  await _waitFor(tester, find.text('3:00 to 4:30 pm'));
+  await _tapWhenShown(tester, find.text('Undo'));
+  await _waitFor(tester, walk);
+  await _pickView(tester, _hasDrawer() ? 'Schedule' : 'Week');
+}
+
+/// Finds an event by a part of its place, and opens it.
+Future<void> _searchForAnEvent(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.byTooltip('Search'));
+  await _type(tester, find.byType(TextField), 'dinner lui');
+  await _tapWhenShown(tester, find.text('Dinner with Sam'));
+  await _tapWhenShown(tester, find.byTooltip('Close'));
+  await _tapWhenShown(tester, find.byTooltip('Close the search'));
+  await _waitUntilGone(tester, find.byTooltip('Close the search'));
+  await _tapWhenShown(tester, _hasDrawer() ? find.byTooltip('Go to today') : find.text('Today'));
+  await _waitFor(tester, find.text('Call Grandma'));
+}
+
 /// Hides a calendar, which takes its events away, and shows it again.
 Future<void> _hideACalendar(WidgetTester tester) async {
   await _openPanel(tester);
@@ -297,6 +336,8 @@ void main() {
     await _addAReminder(tester);
     await _repeatAnEvent(tester);
     await _seeEveryView(tester);
+    await _dragAnEvent(tester);
+    await _searchForAnEvent(tester);
     await _hideACalendar(tester);
     await _addAndDeleteACalendar(tester);
     await _chooseDarkTheme(tester);

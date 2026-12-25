@@ -85,6 +85,26 @@ void main() {
     expect(await listDays(), '26 26A 28 29 30');
   });
 
+  test('a series on two weekdays does not move as a whole to another day', () async {
+    await change(0, {'rrule': 'FREQ=WEEKLY;BYDAY=FR,SU'}, RepeatScope.all);
+    final sunday = (await listInstances())[1];
+
+    expect(await data.listScopesForMove(sunday, startBy: const Duration(days: 1)), [
+      RepeatScope.one,
+      RepeatScope.following,
+    ]);
+    expect(await data.listScopesForMove(sunday, startBy: Duration.zero), RepeatScope.values);
+  });
+
+  test('a day that was changed before moves alone', () async {
+    await change(1, {'title': 'A'}, RepeatScope.one);
+    final changed = (await listInstances())[1];
+
+    final scopes = await data.listScopesForMove(changed, startBy: const Duration(days: 1));
+
+    expect(scopes, [RepeatScope.one]);
+  });
+
   for (final (covers, daysLeft) in [
     (RepeatScope.one, '25 26 28 29'),
     (RepeatScope.following, '25 26'),

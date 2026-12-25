@@ -29,16 +29,34 @@ void showSaved(BuildContext context, Saved saved) {
 /// Says that something was done, with a button that undoes it. Takes the
 /// messenger, because the screen that did it may be closed by now.
 void showUndo(ScaffoldMessengerState messenger, String message, VoidCallback onUndo) {
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(
-      SnackBar(
-        content: Text(message),
-        duration: const Duration(seconds: 10),
-        persist: false,
-        action: SnackBarAction(label: 'Undo', onPressed: onUndo),
-      ),
-    );
+  messenger.hideCurrentSnackBar();
+  final snackBar = messenger.showSnackBar(
+    SnackBar(
+      content: Text(message),
+      duration: const Duration(seconds: 10),
+      persist: false,
+      action: SnackBarAction(label: 'Undo', onPressed: onUndo),
+    ),
+  );
+  void undoByKey() {
+    snackBar.close();
+    onUndo();
+  }
+
+  _shownUndo = undoByKey;
+  snackBar.closed.then((_) {
+    if (_shownUndo == undoByKey) _shownUndo = null;
+  });
+}
+
+/// Null while there is no Undo button on the screen.
+VoidCallback? _shownUndo;
+
+/// Does what the Undo button on the screen does, for a key.
+void pressUndo() {
+  final undo = _shownUndo;
+  _shownUndo = null;
+  undo?.call();
 }
 
 /// Tells screens how to go back to sign-in when the login has expired.

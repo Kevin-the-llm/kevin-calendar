@@ -1,12 +1,14 @@
 """The calls about events."""
 
 import dataclasses
+import datetime
 
 from ..store.events import ChangedElsewhere, DeletedElsewhere, WholeSeriesOnly
 from . import validate
 from .errors import ApiError
 
 LONGEST_RANGE_IN_DAYS = 400
+MOST_FOUND = 100
 
 
 def get_instances(request):
@@ -16,6 +18,18 @@ def get_instances(request):
     instances = request.services.events.instances.list(
         request.person.id, first_day.isoformat(), day_after.isoformat(), settings.time_zone)
     return 200, {"instances": instances}
+
+
+def get_search(request):
+    """GET /v1/search?q=&from=&to=&calendar="""
+    words, days, calendar_id = validate.search_query(request.query)
+    services = request.services
+    user_id = request.person.id
+    event_ids = services.events.search(user_id, words, calendar_id)
+    upcoming, earlier = services.events.instances.list_nearest(
+        user_id, event_ids, datetime.datetime.now(datetime.UTC), days,
+        services.people.settings(user_id).time_zone, MOST_FOUND)
+    return 200, {"upcoming": upcoming, "earlier": earlier}
 
 
 def post_event(request):
@@ -95,6 +109,7 @@ def write_event(request, event):
 
 ROUTES = [
     ("GET", "/v1/instances", get_instances),
+    ("GET", "/v1/search", get_search),
     ("POST", "/v1/events", post_event),
     ("GET", "/v1/events/{id}", get_event),
     ("PATCH", "/v1/events/{id}", patch_event),

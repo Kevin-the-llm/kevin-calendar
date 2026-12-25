@@ -7,11 +7,13 @@ import '../data/calendar_data.dart';
 import '../data/days.dart';
 import '../data/models.dart';
 import 'dates.dart';
+import 'day_drag.dart';
+import 'empty_place.dart';
 import 'entry_layout.dart';
 import 'event_block.dart';
 import 'event_colours.dart';
 import 'look.dart';
-import 'time_grid.dart';
+import 'time_drag.dart';
 
 /// The number of a day, with the space above it.
 const _numberHeight = 34.0;
@@ -33,6 +35,7 @@ class MonthGrid extends StatefulWidget {
     required this.month,
     required this.onOpen,
     required this.onCreate,
+    required this.onMove,
     required this.createsOnTap,
     required this.onDay,
     required this.onMore,
@@ -48,6 +51,7 @@ class MonthGrid extends StatefulWidget {
   final DateTime? month;
   final OpenEntry onOpen;
   final CreateAt onCreate;
+  final MoveEntry onMove;
   final bool createsOnTap;
 
   /// Called with the day whose number was tapped.
@@ -214,12 +218,16 @@ class _WeekRow extends StatelessWidget {
                     (bar.columnAfter - bar.firstColumn) * dayWidth - 2 * _sideSpace(dayWidth) - 1,
                 top: _topOfRow(bar.row),
                 height: _entryHeight,
-                child: _MonthEntry(
+                child: DayDraggable(
                   entry: bar.entry,
-                  isNarrow: dayWidth < _narrowDay,
-                  isDimmed: dimsPastEvents && !bar.entry.end.isAfter(clockNow),
-                  timeWords: timeWords,
-                  onOpen: grid.onOpen,
+                  days: days.sublist(bar.firstColumn, bar.columnAfter),
+                  child: _MonthEntry(
+                    entry: bar.entry,
+                    isNarrow: dayWidth < _narrowDay,
+                    isDimmed: dimsPastEvents && !bar.entry.end.isAfter(clockNow),
+                    timeWords: timeWords,
+                    onOpen: grid.onOpen,
+                  ),
                 ),
               ),
           for (final (column, day) in days.indexed)
@@ -236,6 +244,9 @@ class _WeekRow extends StatelessWidget {
                   onMore: grid.onMore,
                 ),
               ),
+          Positioned.fill(
+            child: DropDays(days: days, onMove: grid.onMove),
+          ),
         ],
       );
     },

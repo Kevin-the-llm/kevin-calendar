@@ -36,9 +36,10 @@ class Housekeeping:
         """Does everything once. A failure is logged and tried again tomorrow."""
         try:
             series_count = self.events.instances.extend()
+            indexed_events = self.events.index_missing()
             self.changes.forget_old()
             self.answers.forget_old()
         except Exception as error:  # The calls must keep working whatever happens here.
             log("housekeeping_failed", error=type(error).__name__)
             return
-        log("housekeeping_done", extended_series=series_count)
+        log("housekeeping_done", extended_series=series_count, indexed_events=indexed_events)

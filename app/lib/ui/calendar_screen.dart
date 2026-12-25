@@ -1,24 +1,31 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_data.dart';
 import '../data/days.dart';
 import '../data/pending_change.dart';
 import '../platform/reminder_watch.dart';
+import 'calendar_panels.dart';
+import 'calendar_settings.dart';
 import 'calendar_view.dart';
 import 'conflict_question.dart';
 import 'dates.dart';
 import 'day_popover.dart';
+import 'empty_place.dart';
 import 'event_block.dart';
+import 'event_changes.dart';
 import 'event_details.dart';
 import 'event_editor.dart';
+import 'keyboard_shortcuts.dart';
 import 'look.dart';
-import 'mini_month.dart';
 import 'month_grid.dart';
+import 'pickers.dart';
 import 'quick_create.dart';
 import 'reminder_banner.dart';
 import 'schedule_list.dart';
+import 'search_view.dart';
 import 'settings_screen.dart';
 import 'side_panel.dart';
 import 'time_grid.dart';
@@ -62,6 +69,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
   /// The schedule starts again at the picked day each time this changes.
   int _jumps = 0;
+
+  /// True while the search is in place of the days, on a wide screen.
+  bool _isSearching = false;
 
   /// True while the question about a conflict is on the screen.
   bool _isAsking = false;
@@ -107,6 +117,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     _pickedDay = day;
     _scrolledToDay = null;
     _isMonthOpen = false;
+    _isSearching = false;
     _jumps++;
   });
 
@@ -134,6 +145,70 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
   }
 
+  void _openSearch({required bool isWide}) {
+    if (isWide) {
+      setState(() => _isSearching = true);
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => Scaffold(
+          body: SafeArea(
+            child: SearchView(
+              data: widget.data,
+              onOpen: (entry, place) => _openFound(context, entry, place, isWide: false),
+              onClose: () => Navigator.of(context).pop(),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Shows what was found, and its day behind the search.
+  void _openFound(BuildContext context, CalendarEntry entry, Rect place, {required bool isWide}) {
+    _goTo(dayOf(entry.start));
+    setState(() => _isSearching = isWide);
+    showEventDetails(context, widget.data, entry, place, isWide: isWide);
+  }
+
+  Future<void> _askForDay() async {
+    final day = await pickDay(context, _day, widget.data);
+    if (day != null) _goTo(day);
+  }
+
+  Map<LogicalKeyboardKey, VoidCallback> _keyActions(CalendarView view, {required bool isWide}) {
+    final customDays = isWide ? widget.data.settings.customViewDays : customDaysOnPhone;
+    void forward() => _step(view, 1, customDays);
+    void back() => _step(view, -1, customDays);
+    return {
+      LogicalKeyboardKey.keyD: () => _pickView(CalendarView.day),
+      LogicalKeyboardKey.digit1: () => _pickView(CalendarView.day),
+      LogicalKeyboardKey.keyW: () => _pickView(CalendarView.week),
+      LogicalKeyboardKey.digit2: () => _pickView(CalendarView.week),
+      LogicalKeyboardKey.keyM: () => _pickView(CalendarView.month),
+      LogicalKeyboardKey.digit3: () => _pickView(CalendarView.month),
+      LogicalKeyboardKey.keyX: () => _pickView(CalendarView.custom),
+      LogicalKeyboardKey.digit4: () => _pickView(CalendarView.custom),
+      LogicalKeyboardKey.keyA: () => _pickView(CalendarView.schedule),
+      LogicalKeyboardKey.digit5: () => _pickView(CalendarView.schedule),
+      LogicalKeyboardKey.keyY: () => _pickView(CalendarView.year),
+      LogicalKeyboardKey.keyT: _goToday,
+      LogicalKeyboardKey.keyJ: forward,
+      LogicalKeyboardKey.keyN: forward,
+      LogicalKeyboardKey.keyK: back,
+      LogicalKeyboardKey.keyP: back,
+      LogicalKeyboardKey.keyG: _askForDay,
+      LogicalKeyboardKey.keyC: _create,
+      LogicalKeyboardKey.keyR: widget.data.refresh,
+      LogicalKeyboardKey.keyS: _openSettings,
+      LogicalKeyboardKey.slash: () => _openSearch(isWide: isWide),
+      LogicalKeyboardKey.add: () => addCalendar(context, widget.data),
+      LogicalKeyboardKey.question: () => showKeyboardHelp(context),
+      if (_isSearching) LogicalKeyboardKey.escape: () => setState(() => _isSearching = false),
+    };
+  }
+
   /// Opens the editor for a new event on the shown day.
   void _create() {
     final start = nextHalfHour(widget.data, _day);
@@ -147,7 +222,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
       builder: (context, constraints) {
         final isWide = constraints.maxWidth >= wideLayoutWidth;
         final view = _pickedView ?? CalendarView.atStart(widget.data.settings, isWide: isWide);
-        return isWide ? _buildWide(view) : _buildNarrow(view);
+        return KeyboardShortcuts(
+          actions: _keyActions(view, isWide: isWide),
+          onUndo: pressUndo,
+          child: isWide ? _buildWide(view) : _buildNarrow(view),
+        );
       },
     ),
   );
@@ -173,6 +252,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
           onToday: _goToday,
           onStep: (steps) => _step(view, steps, widget.data.settings.customViewDays),
           onView: _pickView,
+          onSearch: () => _openSearch(isWide: true),
           onSettings: _openSettings,
         ),
         Expanded(
@@ -188,7 +268,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     type: MaterialType.transparency,
                     child: SidePanel(
                       data: widget.data,
-                      top: _WidePanelTop(
+                      top: WidePanelTop(
                         data: widget.data,
                         day: _day,
                         onDay: _goTo,
@@ -197,12 +277,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     ),
                   ),
                 ),
-              Expanded(child: _buildView(view, isWide: true)),
+              Expanded(child: _isSearching ? _buildSearch() : _buildView(view, isWide: true)),
             ],
           ),
         ),
       ],
     ),
+  );
+
+  Widget _buildSearch() => SearchView(
+    data: widget.data,
+    onOpen: (entry, place) => _openFound(context, entry, place, isWide: true),
+    onClose: () => setState(() => _isSearching = false),
   );
 
   Widget _buildNarrow(CalendarView view) => Scaffold(
@@ -211,7 +297,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       child: SafeArea(
         child: SidePanel(
           data: widget.data,
-          top: _DrawerTop(
+          top: DrawerTop(
             view: view,
             onView: (picked) {
               _scaffoldKey.currentState!.closeDrawer();
@@ -225,7 +311,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         ),
       ),
     ),
-    floatingActionButton: _PhoneCreateButton(onPressed: _create),
+    floatingActionButton: PhoneCreateButton(onPressed: _create),
     body: SafeArea(
       child: Column(
         children: [
@@ -235,10 +321,11 @@ class _CalendarScreenState extends State<CalendarScreen> {
             isMonthOpen: _isMonthOpen,
             onTitle: () => setState(() => _isMonthOpen = !_isMonthOpen),
             onMenu: () => _scaffoldKey.currentState!.openDrawer(),
+            onSearch: () => _openSearch(isWide: false),
             onToday: _goToday,
           ),
           if (_isMonthOpen)
-            _PullDownMonth(
+            PullDownMonth(
               data: widget.data,
               day: _day,
               onDay: _goTo,
@@ -267,7 +354,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
     children: [
       if (widget.pageRinger case final pageRinger?) ReminderBanner(ringer: pageRinger),
       if (widget.data.cantReachHome)
-        _NotHomeBanner(waitingCount: widget.data.waitingCount, onRetry: widget.data.refresh),
+        NotHomeBanner(waitingCount: widget.data.waitingCount, onRetry: widget.data.refresh),
       Expanded(child: _buildDays(view, isWide: isWide)),
     ],
   );
@@ -304,6 +391,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         month: view == CalendarView.month ? _day : null,
         onOpen: open,
         onCreate: _quickCreate(isWide: isWide),
+        onMove: _move,
         createsOnTap: isWide,
         onDay: (day) => _openIn(CalendarView.day, day),
         onMore: (day, place) => _showWholeDay(day, place, open, isWide: isWide),
@@ -317,17 +405,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
       onOpen: open,
       createsOnTap: isWide,
       onCreate: _quickCreate(isWide: isWide),
+      onMove: _move,
     );
   }
 
-  CreateAt _quickCreate({required bool isWide}) =>
-      (start, place, {required allDay}) => openQuickCreate(
-        context,
-        widget.data,
-        newDraft(widget.data, start, allDay: allDay),
-        place,
-        isWide: isWide,
-      );
+  Future<void> _move(CalendarEntry entry, DateTime start, DateTime end) =>
+      moveEntry(context, widget.data, entry, start, end);
+
+  CreateAt _quickCreate({required bool isWide}) => (start, place, {required allDay, end}) {
+    final draft = newDraft(widget.data, start, allDay: allDay);
+    if (end != null) draft.end = end;
+    return openQuickCreate(context, widget.data, draft, place, isWide: isWide);
+  };
 
   /// For a day whose events don't all fit. A phone opens the day itself.
   void _showWholeDay(DateTime day, Rect place, OpenEntry open, {required bool isWide}) {
@@ -348,183 +437,4 @@ class _CalendarScreenState extends State<CalendarScreen> {
     _loadedDays = wantedDays;
     widget.data.show(days.first, addDays(days.last, 1));
   }
-}
-
-/// What the side panel has above the calendars.
-class _WidePanelTop extends StatelessWidget {
-  const _WidePanelTop({
-    required this.data,
-    required this.day,
-    required this.onDay,
-    required this.onCreate,
-  });
-
-  final CalendarData data;
-  final DateTime day;
-  final ValueChanged<DateTime> onDay;
-  final VoidCallback onCreate;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    spacing: 16,
-    children: [
-      _CreateButton(onPressed: onCreate),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: MiniMonth(
-          day: day,
-          today: data.today,
-          weekStart: data.settings.weekStart,
-          onDay: onDay,
-        ),
-      ),
-    ],
-  );
-}
-
-/// The small month under a phone's top bar, to jump to a day.
-class _PullDownMonth extends StatelessWidget {
-  const _PullDownMonth({
-    required this.data,
-    required this.day,
-    required this.onDay,
-    required this.onYear,
-  });
-
-  final CalendarData data;
-  final DateTime day;
-  final ValueChanged<DateTime> onDay;
-  final VoidCallback onYear;
-
-  @override
-  Widget build(BuildContext context) => Flexible(
-    // Scrolls on a phone that lies on its side.
-    child: SingleChildScrollView(
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-        decoration: BoxDecoration(
-          border: Border(bottom: BorderSide(color: context.palette.edge)),
-        ),
-        child: Column(
-          children: [
-            MiniMonth(
-              day: day,
-              today: data.today,
-              weekStart: data.settings.weekStart,
-              rowHeight: 40,
-              onDay: onDay,
-            ),
-            TextButton(onPressed: onYear, child: const Text('Whole year')),
-          ],
-        ),
-      ),
-    ),
-  );
-}
-
-/// The create button of the side panel.
-class _CreateButton extends StatelessWidget {
-  const _CreateButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16),
-    child: Align(
-      alignment: Alignment.centerLeft,
-      child: FilledButton.icon(
-        onPressed: onPressed,
-        icon: const Icon(Icons.add, size: 22),
-        label: const Text('Create'),
-        style: FilledButton.styleFrom(
-          minimumSize: const Size(132, 48),
-          textStyle: const TextStyle(
-            fontFamily: calendarFont,
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-    ),
-  );
-}
-
-/// The round-cornered create button in the corner of a phone.
-class _PhoneCreateButton extends StatelessWidget {
-  const _PhoneCreateButton({required this.onPressed});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => SizedBox.square(
-    dimension: 60,
-    child: FloatingActionButton(
-      tooltip: 'Create event',
-      onPressed: onPressed,
-      backgroundColor: context.palette.accent,
-      foregroundColor: context.palette.onAccent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: const Icon(Icons.add, size: 30),
-    ),
-  );
-}
-
-/// What the drawer has above the calendars, because a phone's bar is short.
-class _DrawerTop extends StatelessWidget {
-  const _DrawerTop({required this.view, required this.onView, required this.onSettings});
-
-  final CalendarView view;
-  final ValueChanged<CalendarView> onView;
-  final VoidCallback onSettings;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      for (final choice in CalendarView.choices(isWide: false))
-        ListTile(
-          title: Text(choice.label(customDaysOnPhone)),
-          selected: choice == view,
-          trailing: choice == view ? const Icon(Icons.check) : null,
-          onTap: () => onView(choice),
-        ),
-      ListTile(
-        leading: const Icon(Icons.settings_outlined),
-        title: const Text('Settings'),
-        onTap: onSettings,
-      ),
-    ],
-  );
-}
-
-class _NotHomeBanner extends StatelessWidget {
-  const _NotHomeBanner({required this.waitingCount, required this.onRetry});
-
-  /// How many changes still have to be sent.
-  final int waitingCount;
-
-  final VoidCallback onRetry;
-
-  String get _whatItMeans => switch (waitingCount) {
-    0 => 'You may not see everything.',
-    1 => 'A change waits to be sent.',
-    _ => '$waitingCount changes wait to be sent.',
-  };
-
-  @override
-  Widget build(BuildContext context) => Container(
-    color: context.palette.tint,
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-    child: Row(
-      children: [
-        Expanded(
-          child: Text(
-            "Can't reach home. $_whatItMeans",
-            style: TextStyle(color: context.palette.tintInk, fontWeight: FontWeight.w600),
-          ),
-        ),
-        TextButton(onPressed: onRetry, child: const Text('Try again')),
-      ],
-    ),
-  );
 }

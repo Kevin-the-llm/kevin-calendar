@@ -8,6 +8,7 @@ import 'event_draft.dart';
 import 'home_http.dart';
 import 'live_connection.dart';
 import 'models.dart';
+import 'word_search.dart';
 
 class FakeCalendarApi implements CalendarApi {
   FakeCalendarApi({DateTime Function()? now}) : _now = now ?? DateTime.now {
@@ -114,6 +115,25 @@ class FakeCalendarApi implements CalendarApi {
       if (!startsTooLate && !endsTooEarly) instances.add(instance);
     }
     return instances;
+  }
+
+  @override
+  Future<SearchResults> search(
+    String words, {
+    String? calendarId,
+    DateTime? firstDay,
+    DateTime? dayAfter,
+  }) async {
+    final now = _now().toUtc();
+    return searchInstances(
+      await instances(addMonths(now, -12), addMonths(now, 12)),
+      words,
+      now: now,
+      today: dayOf(now),
+      calendarId: calendarId,
+      firstDay: firstDay,
+      dayAfter: dayAfter,
+    );
   }
 
   /// Every event until [lastDay], and a repeating one once for each time it

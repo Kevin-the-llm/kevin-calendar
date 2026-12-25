@@ -15,6 +15,7 @@ class WideTopBar extends StatelessWidget {
     required this.onToday,
     required this.onStep,
     required this.onView,
+    required this.onSearch,
     required this.onSettings,
   });
 
@@ -30,6 +31,7 @@ class WideTopBar extends StatelessWidget {
   /// Goes this many periods forward, or back when negative.
   final ValueChanged<int> onStep;
   final ValueChanged<CalendarView> onView;
+  final VoidCallback onSearch;
   final VoidCallback onSettings;
 
   @override
@@ -65,6 +67,8 @@ class WideTopBar extends StatelessWidget {
             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
           ),
         ),
+        IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: onSearch),
+        const SizedBox(width: 12),
         _ViewPicker(view: view, customDays: customDays, onView: onView),
         const SizedBox(width: 12),
         IconButton(
@@ -86,6 +90,7 @@ class PhoneTopBar extends StatelessWidget {
     required this.isMonthOpen,
     required this.onMenu,
     required this.onTitle,
+    required this.onSearch,
     required this.onToday,
   });
 
@@ -99,6 +104,7 @@ class PhoneTopBar extends StatelessWidget {
 
   /// Opens or closes the small month.
   final VoidCallback onTitle;
+  final VoidCallback onSearch;
   final VoidCallback onToday;
 
   @override
@@ -112,6 +118,7 @@ class PhoneTopBar extends StatelessWidget {
         Expanded(
           child: Align(alignment: Alignment.centerLeft, child: _buildTitle(ink)),
         ),
+        IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: onSearch),
         IconButton(
           tooltip: 'Go to today',
           onPressed: onToday,

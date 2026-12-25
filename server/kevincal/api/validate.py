@@ -94,6 +94,7 @@ COLOURS = ("indigo", "teal", "plum", "olive", "brown", "red",
            "rust", "green", "blue", "violet", "rose", "grey")
 # Moments sort as text only while every year has four digits.
 LONGEST_KEY = 100
+LONGEST_SEARCH = 200
 
 FIRST_YEAR = 1900
 LAST_YEAR = 2200
@@ -330,6 +331,17 @@ def day_range(query, longest_in_days):
     if (day_after - first_day).days > longest_in_days:
         raise bad_request(f"ask for at most {longest_in_days} days at once")
     return first_day, day_after
+
+
+def search_query(query):
+    """Returns (words, (first day, day after the last), calendar id).
+
+    All but the words can be None."""
+    words = text_up_to(LONGEST_SEARCH)("q", _one_value(query, "q"))
+    first_day = day("from", _one_value(query, "from")) if "from" in query else None
+    day_after = day("to", _one_value(query, "to")) if "to" in query else None
+    calendar_id = _one_value(query, "calendar") if "calendar" in query else None
+    return words, (first_day, day_after), calendar_id
 
 
 def occurrence_query(query):

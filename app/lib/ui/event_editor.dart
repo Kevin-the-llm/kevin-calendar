@@ -1,4 +1,5 @@
 // The page where a person fills in an event, new or not.
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_api.dart';
@@ -203,24 +204,33 @@ class _EventEditorState extends State<EventEditor> {
     onPopInvokedWithResult: (didPop, _) {
       if (!didPop) _close();
     },
-    child: Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildBar(),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 640),
-                    child: _buildFields(),
-                  ),
+    child: CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true): _save,
+        const SingleActivator(LogicalKeyboardKey.keyS, meta: true): _save,
+      },
+      // A new event starts in its title, and an old one here, so the keys work.
+      child: Focus(autofocus: widget.event != null, child: _buildPage()),
+    ),
+  );
+
+  Widget _buildPage() => Scaffold(
+    body: SafeArea(
+      child: Column(
+        children: [
+          _buildBar(),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: _buildFields(),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     ),
   );

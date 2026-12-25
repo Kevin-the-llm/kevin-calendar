@@ -19,6 +19,7 @@ import 'models.dart';
 import 'outbox.dart';
 import 'pending_change.dart';
 import 'reminders.dart';
+import 'word_search.dart';
 import 'zone_clock.dart';
 
 export 'calendar_entry.dart';
@@ -43,6 +44,16 @@ enum Saved {
   /// Someone else changed the same thing, so nothing is saved until the person
   /// has chosen.
   asksFirst,
+}
+
+/// What a search found, the nearest to now first.
+class FoundEntries {
+  const FoundEntries({required this.upcoming, required this.earlier, required this.isFromHome});
+
+  final List<CalendarEntry> upcoming, earlier;
+
+  /// False when only what the app has was searched.
+  final bool isFromHome;
 }
 
 class CalendarData extends ChangeNotifier {
@@ -359,23 +370,86 @@ class CalendarData extends ChangeNotifier {
     required Instance instance,
     RepeatScope covers = RepeatScope.one,
   }) async {
+    return _save(await _makeChange(event, changes, instance, covers));
+  }
+
+  Future<PendingChange> _makeChange(
+    Event event,
+    Map<String, Object?> changes,
+    Instance instance,
+    RepeatScope covers,
+  ) async {
     final scope = _scopeOf(instance, covers);
     // An occurrence that was changed by itself has a revision of its own.
     final isInSeries = scope != null && event.id != instance.seriesId;
     final target = isInSeries ? await _readEvent(instance.seriesId!) : event;
     final changedEvent = Event.fromJson({...event.toJson(), ...changes});
     final start = readDayOrClockTime(event.start);
-    return _save(
-      PendingChange(
-        kind: PendingKind.change,
-        eventId: target.id,
-        baseRevision: target.revision,
-        fields: changes,
-        scope: scope,
-        shown: _draw(changedEvent, instance: instance, before: event).waiting(),
-        shift: readDayOrClockTime(changedEvent.start).difference(start),
-      ),
+    return PendingChange(
+      kind: PendingKind.change,
+      eventId: target.id,
+      baseRevision: target.revision,
+      fields: changes,
+      scope: scope,
+      shown: _draw(changedEvent, instance: instance, before: event).waiting(),
+      shift: readDayOrClockTime(changedEvent.start).difference(start),
     );
+  }
+
+  /// What a move by [startBy] can cover, in the order to ask.
+  Future<List<RepeatScope>> listScopesForMove(
+    Instance instance, {
+    required Duration startBy,
+  }) async {
+    if (instance.seriesId == null) return [RepeatScope.one];
+    final series = await event(instance);
+    // It was changed by itself before, and has its own times since.
+    if (series.seriesId != null) return [RepeatScope.one];
+    final draft = EventDraft.of(series, ownTimeZone: settings.timeZone);
+    draft.moveStart(draft.start.add(startBy));
+    return [RepeatScope.one, RepeatScope.following, if (draft.fitsWholeSeries(series)) RepeatScope.all];
+  }
+
+  /// Moves the start and the end of what [instance] shows, and what [covers]
+  /// says when it repeats. Returns what moves it back.
+  Future<Future<void> Function()> moveEvent(
+    Instance instance, {
+    required Duration startBy,
+    required Duration endBy,
+    RepeatScope covers = RepeatScope.one,
+  }) async {
+    final event = await this.event(instance);
+    final draft = EventDraft.of(event, ownTimeZone: settings.timeZone);
+    final newEnd = draft.end.add(endBy);
+    draft
+      ..moveStart(draft.start.add(startBy))
+      ..end = newEnd;
+    final fields = draft.changesFrom(event);
+    // The rule moves along to another weekday, but not for one event.
+    if (covers == RepeatScope.one) fields.remove('rrule');
+    final change = await _makeChange(event, fields, instance, covers);
+    await _save(change);
+    return () async {
+      final moved = _findMoved(change);
+      if (moved == null) return;
+      // "This and following" are a series of their own by now.
+      final coversMoved = covers == RepeatScope.one ? covers : RepeatScope.all;
+      await moveEvent(moved, startBy: -startBy, endBy: -endBy, covers: coversMoved);
+    };
+  }
+
+  /// Where the event of [change] is now.
+  Instance? _findMoved(PendingChange change) {
+    final shown = change.shown!;
+    final day = dayOf(shown.start);
+    final nearby = _listInstances(addDays(day, -1), addDays(day, 2));
+    // The new event comes first: another time of its series can start then too.
+    for (final eventId in [change.savedId, shown.eventId]) {
+      for (final instance in nearby) {
+        if (instance.eventId == eventId && instance.start == shown.start) return instance;
+      }
+    }
+    return null;
   }
 
   /// Deletes what [instance] shows, and what [covers] says when it repeats.
@@ -620,6 +694,51 @@ class CalendarData extends ChangeNotifier {
       if (entry.isBetween(firstDay, dayAfter)) entries.add(entry);
     }
     entries.sort(compareEntries);
+    return entries;
+  }
+
+  /// Finds events by their words. Away from home it searches the titles and
+  /// places that the app has.
+  Future<FoundEntries> search(
+    String words, {
+    String? calendarId,
+    DateTime? firstDay,
+    DateTime? dayAfter,
+  }) async {
+    SearchResults results;
+    var isFromHome = true;
+    try {
+      results = await api.search(
+        words,
+        calendarId: calendarId,
+        firstDay: firstDay,
+        dayAfter: dayAfter,
+      );
+    } on NotHome {
+      isFromHome = false;
+      results = searchInstances(
+        _listInstances(_firstKeptMonth, _monthAfterKept),
+        words,
+        now: now,
+        today: today,
+        calendarId: calendarId,
+        firstDay: firstDay,
+        dayAfter: dayAfter,
+      );
+    }
+    return FoundEntries(
+      upcoming: _makeEntries(results.upcoming),
+      earlier: _makeEntries(results.earlier),
+      isFromHome: isFromHome,
+    );
+  }
+
+  List<CalendarEntry> _makeEntries(List<Instance> instances) {
+    final entries = <CalendarEntry>[];
+    for (final instance in instances) {
+      final calendar = findCalendar(instance.calendarId);
+      if (calendar != null) entries.add(_makeEntry(instance, calendar));
+    }
     return entries;
   }
 
