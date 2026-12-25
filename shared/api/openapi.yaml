@@ -1279,8 +1279,10 @@ components:
       type: boolean
       description: >
         True when the person may only see when it is: a private event, or a
-        calendar with the role freebusy. Its title is Busy or Free then, and what
-        else it says is left out. Such an event can't be changed.
+        calendar with the role freebusy. Every field is still sent. Its title is
+        Busy or Free then, description and location are empty, colour is null and
+        visibility is private. The times, rrule and the person's own reminders
+        are as they are. Such an event can't be changed.
 
     Conflict:
       type: object
