@@ -16,7 +16,7 @@ from ..feeds.subscriber import Subscriber
 from ..logjson import hide_id, log
 from ..metrics import Registry
 from ..store.answers import AnswerStore
-from ..store.calendars import CalendarStore, NotFound, ReadOnlyCalendar
+from ..store.calendars import CalendarStore, NotAllowed, NotFound, ReadOnlyCalendar
 from ..store.changes import ChangeStore
 from ..store.database import Database
 from ..store.events import EventStore
@@ -25,12 +25,21 @@ from ..store.feed_tokens import FeedTokenStore
 from ..store.importer import Importer
 from ..store.series import SeriesStore
 from ..store.people import PeopleStore
+from ..store.shares import ShareStore
 from ..store.subscriptions import SubscriptionStore
 from . import feed_calls, file_calls, validate
 from .auth import LibreChatAuth, LoginCheckDown
 from .calls import PATHS_WITHOUT_LOGIN, ROUTES
 from .connection import is_post_quantum
-from .errors import ApiError, bad_request, login_check_down, not_found, read_only, sign_in_again
+from .errors import (
+    ApiError,
+    bad_request,
+    login_check_down,
+    not_allowed,
+    not_found,
+    read_only,
+    sign_in_again,
+)
 from .file_answer import FileAnswer
 from .routing import compile_routes, find_route
 from .sync_calls import LIVE_PATH, LiveConnections
@@ -64,6 +73,7 @@ class Services:
     database: Database
     people: PeopleStore
     calendars: CalendarStore
+    shares: ShareStore
     events: EventStore
     series: SeriesStore
     importer: Importer
@@ -171,6 +181,8 @@ class ApiRequest(BaseHTTPRequestHandler):
             self.send_error_json(not_found())
         except ReadOnlyCalendar:
             self.send_error_json(read_only())
+        except NotAllowed:
+            self.send_error_json(not_allowed())
         except (BrokenPipeError, ConnectionResetError):
             raise
         except Exception as error:  # Any bug must still get an answer.
@@ -210,7 +222,10 @@ class ApiRequest(BaseHTTPRequestHandler):
             raise login_check_down() from None
         if person is None:
             raise sign_in_again()
-        self.services.people.remember(person)
+        if not self.services.people.knows(person):
+            with self.services.database.transaction():
+                if self.services.people.remember(person):
+                    self.services.shares.welcome(person.id)
         self.person = person
         self._count_post_quantum()
 

@@ -3,7 +3,9 @@
 import json
 import secrets
 
-from ..models import Calendar
+from ..access import ROLES_THAT_MANAGE, ROLES_THAT_WRITE
+from ..models import Calendar, Person
+from .people import open_name
 from .subscriptions import describe_subscription
 
 FIRST_CALENDAR_NAME = "Personal"
@@ -12,11 +14,12 @@ FIRST_CALENDAR_COLOUR = "indigo"
 SELECT_CALENDARS = (
     "SELECT calendars.id, kind, time_zone, calendars.data, role, colour, shown, position, reminders, "
     "reminders_all_day, refresh_hours, refreshed_at, problem, subscriptions.data AS subscription_data, "
-    "feed_tokens.calendar_id IS NOT NULL AS has_secret_address "
+    "feed_tokens.calendar_id IS NOT NULL AS has_secret_address, owner_id, people.data AS owner_data "
     "FROM calendars JOIN calendar_users ON calendar_users.calendar_id = calendars.id "
     "LEFT JOIN subscriptions ON subscriptions.calendar_id = calendars.id "
     "LEFT JOIN feed_tokens ON feed_tokens.calendar_id = calendars.id "
-    "WHERE user_id = ? ")
+    "LEFT JOIN people ON people.user_id = owner_id "
+    "WHERE calendar_users.user_id = ? ")
 
 
 class NotFound(Exception):
@@ -29,6 +32,10 @@ class LastCalendar(Exception):
 
 class ReadOnlyCalendar(Exception):
     """The events come from somewhere else, so nobody can change them here."""
+
+
+class NotAllowed(Exception):
+    """The person can see it, but not do this with it."""
 
 
 class CalendarStore:
@@ -47,20 +54,33 @@ class CalendarStore:
             (user_id, calendar_id))
         return row["role"] if row else None
 
-    def require_owner(self, user_id, calendar_id):
-        """Raises NotFound unless the person owns the calendar."""
-        if self.role_for(user_id, calendar_id) != "owner":
+    def list_roles(self, user_id):
+        """Returns the person's role in each of their calendars, by calendar id."""
+        rows = self.database.rows("SELECT calendar_id, role FROM calendar_users WHERE user_id = ?", (user_id,))
+        return {row["calendar_id"]: row["role"] for row in rows}
+
+    def require_role(self, user_id, calendar_id, roles):
+        """Raises an error unless the person has one of these roles."""
+        role = self.role_for(user_id, calendar_id)
+        if role is None:
             raise NotFound()
+        if role not in roles:
+            raise NotAllowed()
+
+    def require_owner(self, user_id, calendar_id):
+        """Raises an error unless the person owns the calendar."""
+        self.require_role(user_id, calendar_id, ("owner",))
 
     def require_writable(self, user_id, calendar_id):
         """Raises an error unless the person may change the events in a calendar."""
-        row = self.database.row(
-            "SELECT kind FROM calendars JOIN calendar_users ON calendar_id = id "
-            "WHERE user_id = ? AND id = ?", (user_id, calendar_id))
-        if row is None:
+        role = self.role_for(user_id, calendar_id)
+        if role is None:
             raise NotFound()
+        row = self.database.row("SELECT kind FROM calendars WHERE id = ?", (calendar_id,))
         if row["kind"] == "subscription":
             raise ReadOnlyCalendar()
+        if role not in ROLES_THAT_WRITE:
+            raise NotAllowed()
 
     def list(self, user_id, time_zone):
         """Returns the person's calendars. Someone without one gets their first."""
@@ -91,10 +111,21 @@ class CalendarStore:
             self.changes.add_person(user_id)
         return self.get(user_id, calendar_id)
 
+    def add_member(self, calendar_id, user_id, role):
+        """Puts a calendar at the end of someone else's list, as it looks in its
+        owner's. The reminders for a subscription are none, as for its owner."""
+        self.database.execute(
+            "INSERT INTO calendar_users (calendar_id, user_id, role, colour, shown, position, reminders) "
+            "SELECT id, :user_id, :role, colour, 1, :position, "
+            "CASE WHEN kind = 'subscription' THEN '[]' ELSE '[30]' END "
+            "FROM calendars JOIN calendar_users ON calendar_id = id AND user_id = owner_id WHERE id = :calendar_id",
+            {"user_id": user_id, "role": role, "position": self._next_position(user_id),
+             "calendar_id": calendar_id})
+
     def change(self, user_id, calendar_id, changes):
         """Changes the name, description or time zone for everyone."""
         with self.database.transaction():
-            self.require_owner(user_id, calendar_id)
+            self.require_role(user_id, calendar_id, ROLES_THAT_MANAGE)
             calendar = self.get(user_id, calendar_id)
             name = changes.get("name", calendar.name)
             description = changes.get("description", calendar.description)
@@ -156,12 +187,16 @@ class CalendarStore:
     def _read(self, row):
         """Turns a row of SELECT_CALENDARS into a Calendar."""
         words = self.database.open_json(row["data"], _data_place(row["id"]))
+        owner_name = ""
+        if row["owner_data"] is not None:
+            owner_name = open_name(self.database, row["owner_id"], row["owner_data"])
         return Calendar(
             id=row["id"],
             name=words["name"],
             description=words["description"],
             time_zone=row["time_zone"],
             kind=row["kind"],
+            owner=Person(row["owner_id"], owner_name),
             role=row["role"],
             colour=row["colour"],
             shown=bool(row["shown"]),
@@ -169,7 +204,7 @@ class CalendarStore:
             reminders=json.loads(row["reminders"]),
             reminders_all_day=json.loads(row["reminders_all_day"]),
             subscription=describe_subscription(self.database, row),
-            has_secret_address=bool(row["has_secret_address"]))
+            has_secret_address=bool(row["has_secret_address"]) and row["role"] == "owner")
 
 
 def _data_place(calendar_id):

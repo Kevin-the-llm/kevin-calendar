@@ -26,6 +26,7 @@ class Settings:
     show_week_numbers: bool = False
     show_declined_events: bool = True
     dim_past_events: bool = False
+    declined_family: bool = False
     theme: str = "system"
 
 
@@ -38,6 +39,7 @@ class Calendar:
     description: str
     time_zone: str
     kind: str
+    owner: Person
     role: str
     colour: str
     shown: bool

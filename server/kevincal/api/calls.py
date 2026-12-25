@@ -5,8 +5,18 @@ A call function takes the request and returns (status, JSON body).
 
 import dataclasses
 
-from . import calendar_calls, event_calls, feed_calls, file_calls, sync_calls, validate, zone_calls
+from . import (
+    calendar_calls,
+    event_calls,
+    feed_calls,
+    file_calls,
+    share_calls,
+    sync_calls,
+    validate,
+    zone_calls,
+)
 from .connection import describe_connection
+from .share_calls import list_household
 
 
 def get_health(_request):
@@ -16,13 +26,21 @@ def get_health(_request):
 
 def get_me(request):
     """GET /v1/me"""
-    household = []
-    for person in request.services.people.everyone():
-        is_someone_else = person.id != request.person.id
-        # Someone taken off the owners' list keeps their row, but is gone here.
-        if is_someone_else and request.services.auth.is_owner(person.id):
-            household.append(dataclasses.asdict(person))
-    return 200, {"user": dataclasses.asdict(request.person), "household": household}
+    household = [dataclasses.asdict(person) for person in list_household(request)]
+    return 200, {
+        "user": dataclasses.asdict(request.person),
+        "household": household,
+        "offers_family": _offers_family(request),
+    }
+
+
+def _offers_family(request):
+    """Returns whether to offer the person a calendar for everyone at home."""
+    services = request.services
+    is_first = services.people.everyone()[0].id == request.person.id
+    if not is_first or services.shares.has_family_calendar():
+        return False
+    return not services.people.settings(request.person.id).declined_family
 
 
 def get_connection(request):
@@ -61,6 +79,7 @@ ROUTES = [
     *event_calls.ROUTES,
     *feed_calls.ROUTES,
     *file_calls.ROUTES,
+    *share_calls.ROUTES,
     *sync_calls.ROUTES,
     *zone_calls.ROUTES,
 ]

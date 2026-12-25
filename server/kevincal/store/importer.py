@@ -5,6 +5,7 @@ import datetime
 import time
 import uuid
 
+from ..access import sees_details
 from ..ical.files import find_uid
 from ..ical.parts import first_by_name, read_lines
 from ..ical.reader import CannotRead, EventReader, ReadEvent
@@ -109,10 +110,12 @@ class Importer:
         try:
             with self.database.transaction():
                 # The calendar can be gone since the event before this one.
-                self.calendars.get(user_id, target.calendar_id)
+                role = self.calendars.get(user_id, target.calendar_id).role
                 old_row, old_content_key = self.events.origins.find_event(target.calendar_id, uid) or (None, None)
                 if old_row is not None and old_row["deleted_at"] is not None:
-                    raise CannotRead("You deleted it from this calendar.")
+                    raise CannotRead("It was deleted from this calendar.")
+                if old_row is not None and not sees_details(role, self.events.read(old_row)):
+                    raise CannotRead("Someone made it private in this calendar.")
                 if old_content_key == content_key:
                     report.unchanged += 1
                     return old_row["id"]

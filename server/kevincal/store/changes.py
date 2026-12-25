@@ -55,11 +55,12 @@ class ChangeStore:
             (int(self.clock()), calendar_id))
         self._tell()
 
-    def add_person(self, user_id):
+    def add_person(self, user_id, starts_again=False):
         """Notes that something of one person changed: settings, or their list of
-        calendars."""
+        calendars. With starts_again their apps drop what they keep."""
         self.database.execute(
-            "INSERT INTO changes (changed_at, user_id) VALUES (?, ?)", (int(self.clock()), user_id))
+            "INSERT INTO changes (changed_at, user_id, starts_again) VALUES (?, ?, ?)",
+            (int(self.clock()), user_id, starts_again))
         self._tell()
 
     def _tell(self):
@@ -84,9 +85,14 @@ class ChangeStore:
         """Returns the ids of the events that changed after cursor.
 
         Returns None when the app has to start again: the log doesn't go back that
-        far, the cursor is from another store, or there are too many."""
+        far, the cursor is from another store, there are too many, or the person
+        may see something else now."""
         oldest = self.database.row("SELECT COALESCE(MIN(seq), 1) AS seq FROM changes")["seq"]
         if cursor < oldest - 1 or cursor > self.latest():
+            return None
+        starts_again = self.database.row(
+            "SELECT 1 FROM changes WHERE seq > ? AND user_id = ? AND starts_again", (cursor, user_id))
+        if starts_again is not None:
             return None
         rows = self.database.rows(
             "SELECT DISTINCT event_id FROM changes "

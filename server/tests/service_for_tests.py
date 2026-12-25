@@ -22,6 +22,7 @@ from kevincal.store.feed_tokens import FeedTokenStore
 from kevincal.store.importer import Importer
 from kevincal.store.people import PeopleStore
 from kevincal.store.series import SeriesStore
+from kevincal.store.shares import ShareStore
 from kevincal.store.subscriptions import SubscriptionStore
 
 STORE_KEY = bytes(range(32))
@@ -73,6 +74,7 @@ class ServiceForTests:
             database=self.database,
             people=PeopleStore(self.database, changes, "Europe/Paris"),
             calendars=calendars,
+            shares=ShareStore(self.database, changes, calendars),
             events=events,
             series=SeriesStore(self.database, events),
             importer=importer,

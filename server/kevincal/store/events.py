@@ -4,8 +4,9 @@ import dataclasses
 import json
 import time
 
+from ..access import sees_details
 from ..models import Event
-from .calendars import NotFound
+from .calendars import NotAllowed, NotFound
 from .instances import InstanceStore
 from .origins import OriginStore
 from .reminders import ReminderStore
@@ -64,10 +65,14 @@ class EventStore:
         return [self.read(row) for row in rows]
 
     def search(self, user_id, query, calendar_id=None):
-        """Returns the ids of the person's events that have every word of query."""
+        """Returns the ids of the person's events that have every word of query.
+
+        A word must not give away what is hidden from them."""
+        roles = self.calendars.list_roles(user_id)
         event_ids = []
         for row in self.words.find_rows(user_id, query, calendar_id):
-            if is_match(self.read(row), query):
+            event = self.read(row)
+            if sees_details(roles[event.calendar_id], event) and is_match(event, query):
                 event_ids.append(row["id"])
         return event_ids
 
@@ -111,11 +116,17 @@ class EventStore:
         next_version = self.make_next_version(row, changed_event)
         if next_version is None:
             return self.read(row)
-        self.calendars.require_writable(user_id, row["calendar_id"])
+        self.require_changeable(user_id, self.read(row))
         self.calendars.require_writable(user_id, changed_event.calendar_id)
         next_event, field_revisions = next_version
         self.write(next_event, field_revisions)
         return next_event
+
+    def require_changeable(self, user_id, event):
+        """Raises an error unless the person may change an event."""
+        self.calendars.require_writable(user_id, event.calendar_id)
+        if not sees_details(self.calendars.role_for(user_id, event.calendar_id), event):
+            raise NotAllowed()
 
     def make_next_version(self, row, changed_event):
         """Returns (event, field revisions) for a change to the event in row, or
@@ -136,7 +147,7 @@ class EventStore:
             row = self.find_row(user_id, event_id)
             if row["deleted_at"] is not None:
                 return
-            self.calendars.require_writable(user_id, row["calendar_id"])
+            self.require_changeable(user_id, self.read(row))
             self.database.execute(
                 "UPDATE events SET deleted_at = ? WHERE id = ?", (int(time.time()), event_id))
             self.write_instances(self.read(row))
@@ -162,7 +173,7 @@ class EventStore:
         """Undoes a delete."""
         with self.database.transaction():
             event = self.read(self.find_row(user_id, event_id))
-            self.calendars.require_writable(user_id, event.calendar_id)
+            self.require_changeable(user_id, event)
             self.database.execute("UPDATE events SET deleted_at = NULL WHERE id = ?", (event_id,))
             self.write_instances(event)
         return event

@@ -15,30 +15,33 @@ class PeopleStore:
         self.changes = changes
         self.default_time_zone = default_time_zone
 
+    def knows(self, person):
+        """Returns whether everything about a person is kept already."""
+        return self._saved_name(person.id) == person.name
+
     def remember(self, person):
-        """Keeps a person who signed in. Writes only when something is new."""
-        if self._saved_name(person.id) == person.name:
-            return
+        """Keeps a person who signed in. Returns whether it is their first time."""
+        is_new = self._saved_name(person.id) is None
         sealed_data = self.database.seal_json({"name": person.name}, _data_place(person.id))
         with self.database.transaction():
             self.database.execute(
                 "INSERT INTO people (user_id, first_seen, data) VALUES (?, ?, ?) "
                 "ON CONFLICT (user_id) DO UPDATE SET data = excluded.data",
                 (person.id, int(time.time()), sealed_data))
+        return is_new
 
     def _saved_name(self, user_id):
         """Returns the name kept for a person, or None for a new one."""
         row = self.database.row("SELECT data FROM people WHERE user_id = ?", (user_id,))
         if row is None:
             return None
-        return self.database.open_json(row["data"], _data_place(user_id))["name"]
+        return open_name(self.database, user_id, row["data"])
 
     def everyone(self):
         """Returns everyone who has signed in, the first one first."""
         people = []
         for row in self.database.rows("SELECT user_id, data FROM people ORDER BY first_seen, user_id"):
-            data = self.database.open_json(row["data"], _data_place(row["user_id"]))
-            people.append(Person(row["user_id"], data["name"]))
+            people.append(Person(row["user_id"], open_name(self.database, row["user_id"], row["data"])))
         return people
 
     def settings(self, user_id):
@@ -60,6 +63,11 @@ class PeopleStore:
                 (user_id, json.dumps(saved)))
             self.changes.add_person(user_id)
         return self.settings(user_id)
+
+
+def open_name(database, user_id, sealed_data):
+    """Returns the name in a row of the people table."""
+    return database.open_json(sealed_data, _data_place(user_id))["name"]
 
 
 def _data_place(user_id):
