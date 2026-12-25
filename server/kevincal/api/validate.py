@@ -2,22 +2,20 @@
 
 import dataclasses
 import datetime
-import functools
 import re
 import uuid
-import zoneinfo
 
 from ..models import Event
-from ..repeats import RULE_DAY_FORMAT, has_ended_before, read_rule
+from ..repeats import (
+    RULE_DAY_FORMAT,
+    has_ended_before,
+    is_same_but_for_end,
+    read_rule,
+    write_rule,
+)
 from ..store.series import SCOPES
-from ..times import CLOCK_FORMAT, DAY_FORMAT, when_it_happens
+from ..times import CLOCK_FORMAT, DAY_FORMAT, known_time_zones, when_it_happens
 from .errors import bad_request
-
-
-@functools.cache
-def known_time_zones():
-    """Returns every IANA zone name this server knows."""
-    return frozenset(zoneinfo.available_timezones())
 
 
 def json_object(body):
@@ -290,11 +288,35 @@ def event_change(body):
     base_revision = json_object(body).get("base_revision")
     if type(base_revision) is not int:
         raise bad_request("base_revision must be a whole number")
-    changes = checked_fields(body, EVENT_CHECKS)
 
     def make_changed(event):
+        checks = EVENT_CHECKS
+        if _is_own_rule(event, body.get("rrule")):
+            checks = {**EVENT_CHECKS, "rrule": _own_rule}
+        changes = checked_fields(body, checks)
         return check_event_times(dataclasses.replace(event, **changes))
     return base_revision, make_changed
+
+
+def _is_own_rule(event, rule):
+    """Returns whether a rule is the event's own, but for when it ends.
+
+    An imported rule can be one that the app can't make. Undoing a change to it
+    sends it back."""
+    if event.rrule is None or not isinstance(rule, str):
+        return False
+    try:
+        return is_same_but_for_end(rule, event.rrule)
+    except ValueError:
+        return False
+
+
+def _own_rule(name, rule):
+    """The end of the rule must be one that the app can make."""
+    parts = read_rule(rule)
+    end = {part: text for part, text in parts.items() if part in ("COUNT", "UNTIL")}
+    repeat_rule(name, write_rule({"FREQ": "DAILY", **end}))
+    return rule
 
 
 def my_event_change(body):

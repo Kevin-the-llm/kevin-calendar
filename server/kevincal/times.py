@@ -8,6 +8,7 @@ Written that way, earlier always sorts before later.
 """
 
 import datetime
+import functools
 import zoneinfo
 
 DAY_FORMAT = "%Y-%m-%d"
@@ -15,6 +16,12 @@ CLOCK_FORMAT = "%Y-%m-%dT%H:%M"
 UTC_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 ONE_DAY = datetime.timedelta(days=1)
 ONE_SECOND = datetime.timedelta(seconds=1)
+
+
+@functools.cache
+def known_time_zones():
+    """Returns every IANA zone name this server knows."""
+    return frozenset(zoneinfo.available_timezones())
 
 
 def clock_to_utc(clock_time, time_zone):
@@ -39,6 +46,11 @@ def when_it_happens(event):
         return event.start, event.end
     end_time_zone = event.end_time_zone or event.time_zone
     return clock_to_utc(event.start, event.time_zone), clock_to_utc(event.end, end_time_zone)
+
+
+def utc_to_clock(moment, time_zone):
+    """Turns a UTC datetime into the clock time in a zone, as a datetime without one."""
+    return moment.astimezone(zoneinfo.ZoneInfo(time_zone)).replace(tzinfo=None, fold=0)
 
 
 def format_utc(moment):

@@ -66,10 +66,11 @@ class Event:
     status: str = "confirmed"
     revision: int = 1
 
-    # A series has a rule. exdates holds its deleted occurrences, and is not in
-    # the API.
+    # A series has a rule. exdates holds its deleted occurrences and rdates those
+    # that an imported one has beside the rule. The API has neither.
     rrule: str | None = None
     exdates: tuple = ()
+    rdates: tuple = ()
 
     # Only for an occurrence that was changed by itself.
     series_id: str | None = None

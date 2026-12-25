@@ -1,0 +1,84 @@
+"""Writes a person's calendars into files."""
+
+import dataclasses
+import datetime
+
+from ..ical.writer import FileEvent, write_calendar
+from ..repeats import list_by_rule, read_time
+
+
+class Exporter:
+    """Reads calendars through the stores."""
+
+    def __init__(self, database, calendars, events):
+        self.database = database
+        self.calendars = calendars
+        self.events = events
+
+    def write(self, user_id, calendar_id):
+        """Returns (calendar, the bytes of its file) as this person sees it."""
+        calendar = self.calendars.get(user_id, calendar_id)
+        file_events = self._list_events(user_id, calendar)
+        return calendar, write_calendar(calendar, file_events, datetime.datetime.now(datetime.UTC))
+
+    def write_owned(self, user_id, time_zone):
+        """Goes through what write() returns for each calendar the person owns."""
+        for calendar in self.calendars.list(user_id, time_zone):
+            if calendar.role == "owner":
+                yield self.write(user_id, calendar.id)
+
+    def _list_events(self, user_id, calendar):
+        """Returns the FileEvents of a calendar. Each series comes with its
+        changed occurrences."""
+        rows = self.database.rows(
+            "SELECT * FROM events WHERE calendar_id = ? ORDER BY start_local, id", (calendar.id,))
+        occurrence_rows = {}
+        for row in rows:
+            if row["series_id"] is not None:
+                occurrence_rows.setdefault(row["series_id"], []).append(row)
+        details = _EventDetails(
+            calendar, self.events.origins.list(calendar.id),
+            self.events.reminders.get_all(user_id, [row["id"] for row in rows]))
+        file_events = []
+        for row in rows:
+            if row["series_id"] is None and row["deleted_at"] is None:
+                file_events += self._write_group(details, row, occurrence_rows.get(row["id"], []))
+        return file_events
+
+    def _write_group(self, details, row, occurrence_rows):
+        """Returns the FileEvents of an event and its changed occurrences."""
+        event = self.events.read(row)
+        if event.rrule is None or not occurrence_rows:
+            return [details.make_file_event(event)]
+        last_day = read_time(max(it["recurrence_id"] for it in occurrence_rows)).date()
+        recurrence_ids = set(list_by_rule(event, last_day))
+        changed_occurrences = []
+        exdates = set(event.exdates)
+        for occurrence_row in occurrence_rows:
+            occurrence = self.events.read(occurrence_row)
+            if occurrence_row["deleted_at"] is not None:
+                exdates.add(occurrence.recurrence_id)
+            # One that the series no longer has is kept for an undo, and not shown.
+            elif occurrence.recurrence_id in recurrence_ids - exdates:
+                changed_occurrences.append(details.make_file_event(occurrence, series=event))
+        event = dataclasses.replace(event, exdates=tuple(sorted(exdates)))
+        return [details.make_file_event(event), *changed_occurrences]
+
+
+class _EventDetails:
+    """What a file says about the events of a calendar, beside the events."""
+
+    def __init__(self, calendar, origins, own_reminders):
+        self.calendar = calendar
+        self.origins = origins
+        self.own_reminders = own_reminders
+
+    def make_file_event(self, event, series=None):
+        """Returns the FileEvent. series is what a changed occurrence belongs to."""
+        uid, _extra = self.origins.get(event.series_id or event.id, (event.series_id or event.id, []))
+        _uid, extra = self.origins.get(event.id, (None, []))
+        reminders = self.own_reminders.find(event.id, event.series_id)
+        has_own_reminders = reminders is not None
+        if reminders is None:
+            reminders = self.calendar.reminders_all_day if event.all_day else self.calendar.reminders
+        return FileEvent(event, uid, reminders, has_own_reminders, extra, series)

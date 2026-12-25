@@ -16,6 +16,8 @@ from kevincal.store.changes import ChangeStore
 from kevincal.store.crypto import Keyring
 from kevincal.store.database import Database
 from kevincal.store.events import EventStore
+from kevincal.store.exporter import Exporter
+from kevincal.store.importer import Importer
 from kevincal.store.people import PeopleStore
 from kevincal.store.series import SeriesStore
 
@@ -67,6 +69,8 @@ class ServiceForTests:
             calendars=calendars,
             events=events,
             series=SeriesStore(self.database, events),
+            importer=Importer(self.database, calendars, events),
+            exporter=Exporter(self.database, calendars, events),
             changes=changes,
             answers=AnswerStore(self.database),
             metrics=Registry(),

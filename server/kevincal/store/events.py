@@ -7,13 +7,14 @@ import time
 from ..models import Event
 from .calendars import NotFound
 from .instances import InstanceStore
+from .origins import OriginStore
 from .reminders import ReminderStore
 from .search import SearchIndex, is_match
 
 SEALED_FIELDS = ("title", "description", "location", "colour")
 
 # Merging these one by one could make an event that ends before it starts.
-TIME_FIELDS = {"all_day", "start", "end", "time_zone", "end_time_zone", "rrule", "exdates"}
+TIME_FIELDS = {"all_day", "start", "end", "time_zone", "end_time_zone", "rrule", "exdates", "rdates"}
 
 
 class ChangedElsewhere(Exception):
@@ -42,6 +43,7 @@ class EventStore:
         self.calendars = calendars
         self.reminders = ReminderStore(database, changes)
         self.words = SearchIndex(database)
+        self.origins = OriginStore(database)
         self.instances = InstanceStore(database, changes, self.read, self.reminders)
 
     def get(self, user_id, event_id):
@@ -105,17 +107,26 @@ class EventStore:
 
     def replace(self, user_id, row, changed_event):
         """Saves an event over the one in row, with the next revision."""
+        next_version = self.make_next_version(row, changed_event)
+        if next_version is None:
+            return self.read(row)
+        self.require_calendar(user_id, changed_event.calendar_id)
+        next_event, field_revisions = next_version
+        self.write(next_event, field_revisions)
+        return next_event
+
+    def make_next_version(self, row, changed_event):
+        """Returns (event, field revisions) for a change to the event in row, or
+        None when it changes nothing."""
         event = self.read(row)
         changed_fields = list_changed_fields(event, changed_event)
         if not changed_fields:
-            return event
-        self.require_calendar(user_id, changed_event.calendar_id)
-        changed_event = dataclasses.replace(changed_event, revision=event.revision + 1)
+            return None
+        next_event = dataclasses.replace(changed_event, revision=event.revision + 1)
         field_revisions = json.loads(row["field_revisions"])
         for field in changed_fields:
-            field_revisions[field] = changed_event.revision
-        self.write(changed_event, field_revisions)
-        return changed_event
+            field_revisions[field] = next_event.revision
+        return next_event, field_revisions
 
     def delete(self, user_id, event_id):
         """Deletes an event. It keeps its row, so it can be restored."""
@@ -125,17 +136,17 @@ class EventStore:
                 return
             self.database.execute(
                 "UPDATE events SET deleted_at = ? WHERE id = ?", (int(time.time()), event_id))
-            self._write_instances(self.read(row))
+            self.write_instances(self.read(row))
 
     def restore(self, user_id, event_id):
         """Undoes a delete."""
         with self.database.transaction():
             event = self.read(self.find_row(user_id, event_id))
             self.database.execute("UPDATE events SET deleted_at = NULL WHERE id = ?", (event_id,))
-            self._write_instances(event)
+            self.write_instances(event)
         return event
 
-    def _write_instances(self, event):
+    def write_instances(self, event):
         """Works out again when an event happens, or the series it is part of."""
         self.instances.write(event.series_id or event.id)
 
@@ -152,7 +163,13 @@ class EventStore:
             raise NotFound()
 
     def write(self, event, field_revisions):
-        """Saves an event over the one it replaces."""
+        """Saves an event over the one it replaces, and when it happens."""
+        self.save(event, field_revisions)
+        self.write_instances(event)
+
+    def save(self, event, field_revisions):
+        """Saves an event over the one it replaces. Call write_instances() after
+        the last one of a series."""
         words = {name: getattr(event, name) for name in SEALED_FIELDS}
         values = {
             "id": event.id,
@@ -169,6 +186,7 @@ class EventStore:
             "field_revisions": json.dumps(field_revisions),
             "rrule": event.rrule,
             "exdates": json.dumps(event.exdates),
+            "rdates": json.dumps(event.rdates),
             "series_id": event.series_id,
             "recurrence_id": event.recurrence_id,
             "data": self.database.seal_json(words, _data_place(event.id)),
@@ -182,7 +200,6 @@ class EventStore:
             f"INSERT INTO events ({columns}) VALUES ({places}) ON CONFLICT (id) DO UPDATE SET {updates}",
             values)
         self.words.write(event)
-        self._write_instances(event)
 
     def read(self, row):
         """Turns a row of the events table into an Event."""
@@ -201,6 +218,7 @@ class EventStore:
             revision=row["revision"],
             rrule=row["rrule"],
             exdates=tuple(json.loads(row["exdates"])),
+            rdates=tuple(json.loads(row["rdates"])),
             series_id=row["series_id"],
             recurrence_id=row["recurrence_id"],
             **words)

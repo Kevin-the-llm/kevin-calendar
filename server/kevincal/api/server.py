@@ -19,17 +19,24 @@ from ..store.calendars import CalendarStore, NotFound
 from ..store.changes import ChangeStore
 from ..store.database import Database
 from ..store.events import EventStore
+from ..store.exporter import Exporter
+from ..store.importer import Importer
 from ..store.series import SeriesStore
 from ..store.people import PeopleStore
-from . import validate
+from . import file_calls, validate
 from .auth import LibreChatAuth, LoginCheckDown
 from .calls import HEALTH_PATH, ROUTES
 from .connection import is_post_quantum
 from .errors import ApiError, bad_request, login_check_down, not_found, sign_in_again
+from .file_answer import FileAnswer
 from .routing import compile_routes, find_route
 from .sync_calls import LIVE_PATH, LiveConnections
 
 MAX_JSON_BYTES = 2 * 1024 * 1024
+
+# These are not remembered. A file is too large for that, and does nothing when it
+# is brought in again.
+CALLS_WITHOUT_KEY = (file_calls.post_import,)
 MAX_CONNECTIONS = 200
 SLOW_CLIENT_SECONDS = 60
 CLIENT_LEFT = 499
@@ -48,6 +55,8 @@ class Services:
     calendars: CalendarStore
     events: EventStore
     series: SeriesStore
+    importer: Importer
+    exporter: Exporter
     changes: ChangeStore
     answers: AnswerStore
     metrics: Registry
@@ -152,12 +161,12 @@ class ApiRequest(BaseHTTPRequestHandler):
             _log_crash(route, error)
             self.send_error_json(ApiError(500, "Something went wrong on the home server."))
         else:
-            self.send_json(status, body)
+            self._send_answer(status, body)
 
     def _answer_once(self, route):
         """Runs the call, or repeats the answer to a write that came before."""
         key = validate.idempotency_key(self.headers.get("Idempotency-Key"))
-        if key is None or self.command == "GET":
+        if key is None or self.command == "GET" or route.answer in CALLS_WITHOUT_KEY:
             return route.answer(self)
         if self.headers.get("Content-Length"):
             # A slow client must not hold the store's lock.
@@ -222,30 +231,41 @@ class ApiRequest(BaseHTTPRequestHandler):
             raise ApiError(413, "too large")
         return self.rfile.read(length)
 
-    def read_json(self):
+    def read_json(self, max_bytes=MAX_JSON_BYTES):
         """Returns the request's JSON body."""
         content_type = self.headers.get_content_type()
         if content_type != "application/json":
             raise bad_request("send Content-Type: application/json")
         try:
-            return json.loads(self.read_body(MAX_JSON_BYTES))
+            return json.loads(self.read_body(max_bytes))
         except ValueError:
             raise bad_request("the body is not valid JSON") from None
 
+    def _send_answer(self, status, body):
+        """Sends what a call function returned."""
+        if isinstance(body, FileAnswer):
+            headers = {"Content-Disposition": body.disposition()}
+            self._send(status, body.content, body.content_type, headers)
+        else:
+            self.send_json(status, body)
+
     def send_json(self, status, body, headers=None):
         """Sends a JSON answer."""
-        encoded_body = json.dumps(body).encode()
+        self._send(status, json.dumps(body).encode(), "application/json", headers)
+
+    def _send(self, status, content, content_type, headers=None):
+        """Sends a whole answer."""
         self.status = status
         self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(encoded_body)))
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(content)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         for name, value in (headers or {}).items():
             self.send_header(name, value)
         self.end_headers()
-        self.wfile.write(encoded_body)
+        self.wfile.write(content)
 
     def start_event_stream(self):
         """Sends the headers of an answer that stays open."""

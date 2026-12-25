@@ -10,6 +10,7 @@ event's own start. That name stays the same when the occurrence is moved.
 
 import dataclasses
 import datetime
+import itertools
 
 from dateutil.rrule import rrulestr
 
@@ -17,6 +18,9 @@ from .times import CLOCK_FORMAT, DAY_FORMAT, ONE_DAY
 
 RULE_DAY_FORMAT = "%Y%m%d"
 END_OF_DAY = datetime.time(23, 59, 59)
+
+# For a rule that can happen many times a day. Only an imported event has one.
+MOST_WITHIN_DAYS = 5000
 
 
 def read_rule(rule):
@@ -35,27 +39,46 @@ def write_rule(parts):
     return ";".join(f"{name}={value}" for name, value in parts.items())
 
 
+def happens_within_days(rule):
+    """Returns whether a rule can give several occurrences on one day."""
+    parts = read_rule(rule)
+    several_times = "," in parts.get("BYHOUR", "") + parts.get("BYMINUTE", "")
+    return parts["FREQ"] in ("HOURLY", "MINUTELY") or several_times
+
+
+def _each_by_rule(event):
+    """Goes through what the rule gives, as datetimes. This can go on for ever."""
+    occurrences = rrulestr(_rule_for_dateutil(event.rrule), dtstart=read_time(event.start))
+    if happens_within_days(event.rrule):
+        return itertools.islice(occurrences, MOST_WITHIN_DAYS)
+    return iter(occurrences)
+
+
 def list_by_rule(event, last_day):
     """Returns the occurrences until last_day, a date, deleted ones too.
 
-    The event's own start always counts, even when the rule skips it."""
-    first = read_time(event.start)
+    The event's own start always counts, even when the rule skips it. So do the
+    extra ones in rdates."""
     end = datetime.datetime.combine(last_day, END_OF_DAY)
     occurrences = []
-    for occurrence in rrulestr(_rule_for_dateutil(event.rrule), dtstart=first):
+    for occurrence in _each_by_rule(event):
         if occurrence > end:
             break
         occurrences.append(write_time(occurrence, event.all_day))
-    if first <= end and event.start not in occurrences[:1]:
+    if read_time(event.start) <= end and event.start not in occurrences[:1]:
         occurrences.insert(0, event.start)
+    extra_occurrences = [rdate for rdate in event.rdates if read_time(rdate) <= end]
+    if extra_occurrences:
+        occurrences = sorted({*occurrences, *extra_occurrences})
     return occurrences
 
 
 def has_more(event, last_day):
-    """Returns whether the rule gives an occurrence after last_day."""
+    """Returns whether the event has an occurrence after last_day."""
     end = datetime.datetime.combine(last_day, END_OF_DAY)
-    rule = rrulestr(_rule_for_dateutil(event.rrule), dtstart=read_time(event.start))
-    return rule.after(end) is not None
+    if any(read_time(rdate) > end for rdate in event.rdates):
+        return True
+    return any(occurrence > end for occurrence in _each_by_rule(event))
 
 
 def list_occurrences(event, last_day):
@@ -68,7 +91,7 @@ def count_before(event, recurrence_id):
     """Returns how many occurrences the rule itself gives before one of them."""
     end = read_time(recurrence_id)
     count = 0
-    for occurrence in rrulestr(_rule_for_dateutil(event.rrule), dtstart=read_time(event.start)):
+    for occurrence in _each_by_rule(event):
         if occurrence >= end:
             break
         count += 1
@@ -117,7 +140,8 @@ def without_first(rule, used_count):
     """Returns the rule for what is left after its first occurrences."""
     parts = read_rule(rule)
     if "COUNT" in parts:
-        parts["COUNT"] = str(int(parts["COUNT"]) - used_count)
+        # An occurrence beside the rule can come after all of the rule's own.
+        parts["COUNT"] = str(max(1, int(parts["COUNT"]) - used_count))
     return write_rule(parts)
 
 
@@ -129,6 +153,16 @@ def read_time(text):
 def write_time(moment, all_day):
     """Writes a clock time, or a day for an all-day event."""
     return moment.strftime(DAY_FORMAT if all_day else CLOCK_FORMAT)
+
+
+def is_same_but_for_end(rule, other_rule):
+    """Returns whether two rules differ in nothing but how they end."""
+    parts = read_rule(rule)
+    other_parts = read_rule(other_rule)
+    for name in ("COUNT", "UNTIL"):
+        parts.pop(name, None)
+        other_parts.pop(name, None)
+    return parts == other_parts
 
 
 def _rule_for_dateutil(rule):
