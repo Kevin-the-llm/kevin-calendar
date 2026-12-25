@@ -12,6 +12,8 @@ system_image="system-images;android-35;google_apis;x86_64"
 sdk_tools="$ANDROID_HOME/cmdline-tools/latest/bin"
 adb="$ANDROID_HOME/platform-tools/adb"
 boot_timeout_seconds=600
+# Without this, avdmanager and the emulator can look in different folders.
+export ANDROID_AVD_HOME="$HOME/.android/avd"
 
 install_phone_software() {
   # sdkmanager asks about each license. "yes" ends with an error once
@@ -20,6 +22,7 @@ install_phone_software() {
 }
 
 make_phone() {
+  mkdir -p "$ANDROID_AVD_HOME"
   # "no" answers its question about a custom hardware profile.
   echo no | "$sdk_tools/avdmanager" create avd --force \
     --name "$phone_name" --package "$system_image" --device pixel_6

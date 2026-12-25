@@ -18,6 +18,13 @@ String _wordsOnScreen() {
   return words.join(' | ');
 }
 
+/// Fails with [reason]. A release build of the website drops the words of an
+/// error, so test_driver/integration_test.dart gets them separately.
+Never _failWith(String reason) {
+  IntegrationTestWidgetsFlutterBinding.instance.reportData = {'reason': reason};
+  fail(reason);
+}
+
 /// Waits until [finder] finds something, and fails with its name if it never
 /// does. Not pumpAndSettle, which fails while a spinner turns.
 Future<void> _waitFor(WidgetTester tester, Finder finder) async {
@@ -25,7 +32,7 @@ Future<void> _waitFor(WidgetTester tester, Finder finder) async {
   final deadline = DateTime.now().add(timeout);
   while (finder.evaluate().isEmpty) {
     if (DateTime.now().isAfter(deadline)) {
-      fail(
+      _failWith(
         'Not on the screen after ${timeout.inSeconds} seconds: $finder. '
         'It shows: ${_wordsOnScreen()}',
       );
