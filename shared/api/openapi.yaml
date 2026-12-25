@@ -265,10 +265,16 @@ paths:
         calendars itself, before this call.
 
 
-        Events are matched by their UID. One that is the same in the file as the
-        last time it was brought in stays as it is, with what the person changed
-        since. One that the file changed since then becomes what the file says. An
-        event that the person deleted stays deleted. Nobody gets an email.
+        Events are matched by their UID, in the target calendar only: the same event
+        in two calendars is two events. What a file says about one occurrence, with
+        a RECURRENCE-ID, becomes a changed occurrence of its series. A series counts
+        as one event with all of these.
+
+
+        One that is the same in the file as the last time it was brought in stays
+        as it is, with what the person changed since. One that the file changed
+        since then becomes what the file says. An event that the person deleted
+        stays deleted. Nobody gets an email.
 
 
         A large file takes more than one call. When done is less than total, the
@@ -956,7 +962,7 @@ components:
                 type: string
                 description: The nearest one that the app has. Null when the file has none.
                 enum: [indigo, teal, plum, olive, brown, red, rust, green, blue, violet, rose, grey, null]
-              event_count: {type: integer, description: A repeating event counts once.}
+              event_count: {type: integer, description: A series counts once.}
 
     ImportReport:
       type: object
