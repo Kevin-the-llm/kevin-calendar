@@ -139,7 +139,7 @@ void main() {
     // From today to the Sunday of this week.
     final today = tester.widget<TimeGrid>(find.byType(TimeGrid)).days.first;
     for (var day = today; day.weekday != DateTime.sunday; day = addDays(day, 1)) {
-      await tapOn(tester, find.byTooltip('Next'));
+      await tapOn(tester, find.byTooltip('Next day'));
     }
 
     expect(tester.widget<TimeGrid>(find.byType(TimeGrid)).days.first.weekday, DateTime.sunday);
