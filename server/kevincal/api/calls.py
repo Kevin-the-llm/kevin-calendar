@@ -5,7 +5,7 @@ A call function takes the request and returns (status, JSON body).
 
 import dataclasses
 
-from . import validate
+from . import calendar_calls, event_calls, validate, zone_calls
 from .connection import describe_connection
 
 
@@ -56,4 +56,7 @@ ROUTES = [
     ("GET", "/v1/connection", get_connection),
     ("GET", "/v1/settings", get_settings),
     ("PUT", "/v1/settings", put_settings),
+    *calendar_calls.ROUTES,
+    *event_calls.ROUTES,
+    *zone_calls.ROUTES,
 ]

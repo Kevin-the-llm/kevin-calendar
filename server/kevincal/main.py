@@ -10,8 +10,10 @@ from .api.server import Services, make_api_server, make_metrics_server
 from .api.validate import known_time_zones
 from .logjson import log
 from .metrics import Registry
+from .store.calendars import CalendarStore
 from .store.crypto import Keyring
 from .store.database import Database
+from .store.events import EventStore
 from .store.people import PeopleStore
 
 DEFAULT_DATABASE = "/data/kevincal.db"
@@ -41,10 +43,13 @@ def make_services(environment):
     time_zone = read_time_zone(environment)
     keyring = Keyring.from_environment(environment)
     database = Database(environment.get("KEVINCAL_DB", DEFAULT_DATABASE), keyring)
+    calendars = CalendarStore(database)
     return Services(
         auth=auth,
         database=database,
         people=PeopleStore(database, time_zone),
+        calendars=calendars,
+        events=EventStore(database, calendars),
         metrics=Registry(),
         vpn_networks=parse_networks(environment.get("KEVINCAL_VPN_NETS", DEFAULT_VPN_NETWORKS)))
 

@@ -1,8 +1,13 @@
 """Checks what the app sends. Every error message is safe to show."""
 
+import dataclasses
+import datetime
 import functools
+import uuid
 import zoneinfo
 
+from ..models import Event
+from ..times import CLOCK_FORMAT, DAY_FORMAT, when_it_happens
 from .errors import bad_request
 
 
@@ -79,9 +84,176 @@ SETTINGS_CHECKS = {
 
 def settings_change(body):
     """Returns the settings to change. Unknown fields are ignored."""
+    return checked_fields(body, SETTINGS_CHECKS)
+
+
+COLOURS = ("indigo", "teal", "plum", "olive", "brown", "red",
+           "rust", "green", "blue", "violet", "rose", "grey")
+# Moments sort as text only while every year has four digits.
+FIRST_YEAR = 1900
+LAST_YEAR = 2200
+
+
+def text_up_to(longest):
+    """Makes a check for text that may be empty."""
+    def check(name, value):
+        if not isinstance(value, str) or len(value) > longest:
+            raise bad_request(f"{name} must be text of at most {longest} characters")
+        return value
+    return check
+
+
+def filled_text_up_to(longest):
+    """Makes a check for text that says something."""
+    check_text = text_up_to(longest)
+
+    def check(name, value):
+        if not check_text(name, value).strip():
+            raise bad_request(f"{name} must not be empty")
+        return value.strip()
+    return check
+
+
+def optional_colour(name, value):
+    """The field must be a colour, or null for the calendar's own."""
+    if value is None:
+        return None
+    return one_of(COLOURS)(name, value)
+
+
+def day(name, value):
+    """The field must be a day like 2026-12-25."""
+    return _written_as(DAY_FORMAT, "a day like 2026-12-25", name, value)
+
+
+def clock_time(name, value):
+    """The field must be a clock time like 2026-12-25T14:00."""
+    return _written_as(CLOCK_FORMAT, "a time like 2026-12-25T14:00", name, value)
+
+
+def _written_as(time_format, description, name, value):
+    """The field must be a time in exactly this format."""
+    try:
+        parsed = datetime.datetime.strptime(value, time_format)
+    except (TypeError, ValueError):
+        raise bad_request(f"{name} must be {description}") from None
+    # strptime() also takes 2026-1-5, which would sort wrongly.
+    if parsed.strftime(time_format) != value:
+        raise bad_request(f"{name} must be {description}")
+    if not FIRST_YEAR <= parsed.year <= LAST_YEAR:
+        raise bad_request(f"{name} must be between {FIRST_YEAR} and {LAST_YEAR}")
+    return value
+
+
+def event_id(name, value):
+    """The field must be a UUID in small letters, which the app makes."""
+    try:
+        is_uuid = str(uuid.UUID(value)) == value
+    except (TypeError, ValueError, AttributeError):
+        is_uuid = False
+    if not is_uuid:
+        raise bad_request(f"{name} must be a UUID")
+    return value
+
+
+CALENDAR_CHECKS = {
+    "name": filled_text_up_to(200),
+    "description": text_up_to(8000),
+    "time_zone": time_zone,
+}
+
+MY_CALENDAR_CHECKS = {
+    "colour": one_of(COLOURS),
+    "shown": switch,
+    "position": number_between(0, 1000),
+}
+
+# start and end are checked together with all_day, in check_event_times().
+EVENT_CHECKS = {
+    "calendar_id": filled_text_up_to(100),
+    "title": text_up_to(1000),
+    "description": text_up_to(20000),
+    "location": text_up_to(1000),
+    "all_day": switch,
+    "start": text_up_to(16),
+    "end": text_up_to(16),
+    "time_zone": optional_time_zone,
+    "end_time_zone": optional_time_zone,
+    "colour": optional_colour,
+    "busy": switch,
+    "visibility": one_of(("default", "public", "private")),
+}
+
+
+def checked_fields(body, checks, required=()):
+    """Returns the fields of the body that have a check. Others are ignored."""
     body = json_object(body)
-    changes = {}
-    for name, check in SETTINGS_CHECKS.items():
+    for name in required:
+        if name not in body:
+            raise bad_request(f"{name} is missing")
+    fields = {}
+    for name, check in checks.items():
         if name in body:
-            changes[name] = check(name, body[name])
-    return changes
+            fields[name] = check(name, body[name])
+    return fields
+
+
+def new_event(body):
+    """Returns the Event to make."""
+    checks = {"id": event_id, **EVENT_CHECKS}
+    required = ("id", "calendar_id", "all_day", "start", "end")
+    return check_event_times(Event(**checked_fields(body, checks, required)))
+
+
+def event_change(body):
+    """Returns (base revision, a function that changes an Event)."""
+    base_revision = json_object(body).get("base_revision")
+    if type(base_revision) is not int:
+        raise bad_request("base_revision must be a whole number")
+    changes = checked_fields(body, EVENT_CHECKS)
+
+    def make_changed(event):
+        return check_event_times(dataclasses.replace(event, **changes))
+    return base_revision, make_changed
+
+
+def check_event_times(event):
+    """Returns the event if its times and zones fit together."""
+    check_time = day if event.all_day else clock_time
+    check_time("start", event.start)
+    check_time("end", event.end)
+    if event.all_day:
+        if event.end <= event.start:
+            raise bad_request("an all-day event must end on a later day than it starts")
+        # A day is the same day everywhere.
+        return dataclasses.replace(event, time_zone=None, end_time_zone=None)
+    if event.time_zone is None:
+        raise bad_request("time_zone is missing")
+    starts, ends = when_it_happens(event)
+    if ends < starts:
+        raise bad_request("the event ends before it starts")
+    return event
+
+
+def day_range(query, longest_in_days):
+    """Returns the days "from" and "to" of a query as dates."""
+    first_day = datetime.date.fromisoformat(day("from", _one_value(query, "from")))
+    day_after = datetime.date.fromisoformat(day("to", _one_value(query, "to")))
+    if first_day >= day_after:
+        raise bad_request("to must be later than from")
+    if (day_after - first_day).days > longest_in_days:
+        raise bad_request(f"ask for at most {longest_in_days} days at once")
+    return first_day, day_after
+
+
+def query_value(query, name, check):
+    """Returns one checked value of a query."""
+    return check(name, _one_value(query, name))
+
+
+def _one_value(query, name):
+    """Returns the only value a query gives for a name."""
+    values = query.get(name, [])
+    if len(values) != 1:
+        raise bad_request(f"send {name} once")
+    return values[0]

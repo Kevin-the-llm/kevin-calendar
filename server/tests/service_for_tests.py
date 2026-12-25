@@ -9,8 +9,10 @@ from kevincal.api.connection import DEFAULT_VPN_NETWORKS, parse_networks
 from kevincal.api.server import Services, make_api_server
 from kevincal.metrics import Registry
 from kevincal.models import Person
+from kevincal.store.calendars import CalendarStore
 from kevincal.store.crypto import Keyring
 from kevincal.store.database import Database
+from kevincal.store.events import EventStore
 from kevincal.store.people import PeopleStore
 
 STORE_KEY = bytes(range(32))
@@ -45,10 +47,13 @@ class ServiceForTests:
     def __init__(self, test_case):
         self.auth = FakeAuth()
         self.database = make_database()
+        calendars = CalendarStore(self.database)
         self.services = Services(
             auth=self.auth,
             database=self.database,
             people=PeopleStore(self.database, "Europe/Paris"),
+            calendars=calendars,
+            events=EventStore(self.database, calendars),
             metrics=Registry(),
             vpn_networks=parse_networks(DEFAULT_VPN_NETWORKS))
         self.server = make_api_server(self.services, "127.0.0.1", 0)

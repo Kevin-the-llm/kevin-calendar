@@ -27,3 +27,39 @@ class Settings:
     show_declined_events: bool = True
     dim_past_events: bool = True
     theme: str = "system"
+
+
+@dataclasses.dataclass(frozen=True)
+class Calendar:
+    """A calendar as one person sees it, as in shared/api/openapi.yaml."""
+
+    id: str
+    name: str
+    description: str
+    time_zone: str
+    kind: str
+    role: str
+    colour: str
+    shown: bool
+    position: int
+
+
+@dataclasses.dataclass(frozen=True)
+class Event:
+    """An event as in shared/api/openapi.yaml."""
+
+    id: str
+    calendar_id: str
+    all_day: bool
+    start: str
+    end: str
+    time_zone: str | None = None
+    end_time_zone: str | None = None
+    title: str = ""
+    description: str = ""
+    location: str = ""
+    colour: str | None = None
+    busy: bool = True
+    visibility: str = "default"
+    status: str = "confirmed"
+    revision: int = 1
