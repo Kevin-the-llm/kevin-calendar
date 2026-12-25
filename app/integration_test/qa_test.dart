@@ -207,7 +207,7 @@ Future<void> _openTheYearOnPhone(WidgetTester tester) async {
 
 Future<void> _pickView(WidgetTester tester, String view) async {
   if (_hasDrawer()) {
-    await _tapWhenShown(tester, find.byTooltip('Menu'));
+    await _openDrawer(tester);
     await _tapWhenShown(tester, find.widgetWithText(ListTile, view));
     await _waitUntilGone(tester, find.byType(Drawer));
   } else {
@@ -460,8 +460,17 @@ bool _hasDrawer() => find.byType(PhoneTopBar).evaluate().isNotEmpty;
 
 Future<void> _openPanel(WidgetTester tester) async {
   final isClosed = find.text('My calendars').evaluate().isEmpty;
-  if (_hasDrawer() && isClosed) await _tapWhenShown(tester, find.byTooltip('Menu'));
+  if (_hasDrawer() && isClosed) await _openDrawer(tester);
   await _waitFor(tester, find.text('My calendars'));
+}
+
+/// Opens the drawer and waits until it is all there. Flutter closes one that is
+/// tapped before it is half open.
+Future<void> _openDrawer(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.byTooltip('Menu'));
+  final drawer = find.byType(Drawer);
+  await _waitFor(tester, drawer);
+  await _waitUntil(tester, () => tester.getTopLeft(drawer).dx == 0, 'The drawer is not open');
 }
 
 Finder _createButton() => _hasDrawer() ? find.byTooltip('Create event') : find.text('Create');
