@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.18.0...v0.19.0) (2026-12-25)
+
+
+### Features
+
+* send debug logs home, where Kevin looks at them ([#54](https://github.com/Kevin-the-llm/kevin-calendar/issues/54)) ([b644a12](https://github.com/Kevin-the-llm/kevin-calendar/commit/b644a123aa2bdcf75e303ab29279d00b72ec215b))
+
 ## [0.18.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.17.0...v0.18.0) (2026-12-25)
 
 
