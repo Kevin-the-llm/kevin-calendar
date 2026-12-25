@@ -7,9 +7,12 @@ import threading
 from kevincal.api.auth import LoginCheckDown, user_id_for
 from kevincal.api.connection import DEFAULT_VPN_NETWORKS, parse_networks
 from kevincal.api.server import Services, make_api_server
+from kevincal.housekeeping import Housekeeping
 from kevincal.metrics import Registry
 from kevincal.models import Person
+from kevincal.store.answers import AnswerStore
 from kevincal.store.calendars import CalendarStore
+from kevincal.store.changes import ChangeStore
 from kevincal.store.crypto import Keyring
 from kevincal.store.database import Database
 from kevincal.store.events import EventStore
@@ -37,6 +40,12 @@ class FakeAuth:
         return user_id in [person.id for person in self.people_by_token.values()]
 
 
+def run_housekeeping(service):
+    """Does what the service does by itself once a day."""
+    services = service.services
+    Housekeeping(services.events, services.changes, services.answers).run_once()
+
+
 def make_database():
     """Makes an empty store in memory."""
     return Database(":memory:", Keyring(STORE_KEY))
@@ -48,15 +57,18 @@ class ServiceForTests:
     def __init__(self, test_case):
         self.auth = FakeAuth()
         self.database = make_database()
-        calendars = CalendarStore(self.database)
-        events = EventStore(self.database, calendars)
+        changes = ChangeStore(self.database)
+        calendars = CalendarStore(self.database, changes)
+        events = EventStore(self.database, changes, calendars)
         self.services = Services(
             auth=self.auth,
             database=self.database,
-            people=PeopleStore(self.database, "Europe/Paris"),
+            people=PeopleStore(self.database, changes, "Europe/Paris"),
             calendars=calendars,
             events=events,
             series=SeriesStore(self.database, events),
+            changes=changes,
+            answers=AnswerStore(self.database),
             metrics=Registry(),
             vpn_networks=parse_networks(DEFAULT_VPN_NETWORKS))
         self.server = make_api_server(self.services, "127.0.0.1", 0)

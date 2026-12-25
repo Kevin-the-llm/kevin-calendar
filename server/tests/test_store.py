@@ -9,10 +9,16 @@ import unittest
 from cryptography.exceptions import InvalidTag
 
 from kevincal.models import Person
+from kevincal.store.changes import ChangeStore
 from kevincal.store.crypto import Keyring, StoreKeyError, make_store_key
 from kevincal.store.database import Database
 from kevincal.store.people import PeopleStore
 from tests.service_for_tests import STORE_KEY, make_database
+
+
+def make_people(database):
+    """Makes the store of people, for a home in UTC."""
+    return PeopleStore(database, ChangeStore(database), "UTC")
 
 
 class KeyringTest(unittest.TestCase):
@@ -49,9 +55,9 @@ class DatabaseFileTest(unittest.TestCase):
         return database
 
     def test_people_are_kept_and_their_names_are_not_readable(self):
-        people = PeopleStore(self.open_database(), "UTC")
+        people = make_people(self.open_database())
         people.remember(Person("u_1", "Alexandra"))
-        reopened_people = PeopleStore(self.open_database(), "UTC")
+        reopened_people = make_people(self.open_database())
         self.assertEqual(reopened_people.everyone(), [Person("u_1", "Alexandra")])
         for suffix in ("", "-wal"):
             with open(self.path + suffix, "rb") as store_file:
@@ -91,7 +97,7 @@ class PeopleTest(unittest.TestCase):
     def test_a_new_name_replaces_the_old_one(self):
         database = make_database()
         self.addCleanup(database.close)
-        people = PeopleStore(database, "UTC")
+        people = make_people(database)
         people.remember(Person("u_1", "Alex"))
         people.remember(Person("u_1", "Alexandra"))
         self.assertEqual(people.everyone(), [Person("u_1", "Alexandra")])

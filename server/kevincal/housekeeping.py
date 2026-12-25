@@ -10,8 +10,10 @@ SECONDS_BETWEEN_RUNS = 24 * 60 * 60
 class Housekeeping:
     """Runs on a thread of its own, at the start and then every day."""
 
-    def __init__(self, events):
+    def __init__(self, events, changes, answers):
         self.events = events
+        self.changes = changes
+        self.answers = answers
         self._is_stopping = threading.Event()
         self._thread = threading.Thread(target=self._run_daily, daemon=True)
 
@@ -34,6 +36,8 @@ class Housekeeping:
         """Does everything once. A failure is logged and tried again tomorrow."""
         try:
             series_count = self.events.instances.extend()
+            self.changes.forget_old()
+            self.answers.forget_old()
         except Exception as error:  # The calls must keep working whatever happens here.
             log("housekeeping_failed", error=type(error).__name__)
             return

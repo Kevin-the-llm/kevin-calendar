@@ -26,8 +26,9 @@ class CalendarStore:
 
     Every method takes the person who asks, and answers for them only."""
 
-    def __init__(self, database):
+    def __init__(self, database, changes):
         self.database = database
+        self.changes = changes
 
     def role_for(self, user_id, calendar_id):
         """Returns what a person may do with a calendar, or None for nothing."""
@@ -67,6 +68,7 @@ class CalendarStore:
                 "INSERT INTO calendar_users (calendar_id, user_id, role, colour, shown, position) "
                 "VALUES (?, ?, 'owner', ?, 1, ?)",
                 (calendar_id, user_id, colour, self._next_position(user_id)))
+            self.changes.add_person(user_id)
         return self.get(user_id, calendar_id)
 
     def change(self, user_id, calendar_id, changes):
@@ -80,6 +82,7 @@ class CalendarStore:
             self.database.execute(
                 "UPDATE calendars SET time_zone = ?, data = ? WHERE id = ?",
                 (time_zone, self._seal_words(calendar_id, name, description), calendar_id))
+            self.changes.add_calendar(calendar_id)
         return self.get(user_id, calendar_id)
 
     def change_mine(self, user_id, calendar_id, changes):
@@ -93,6 +96,7 @@ class CalendarStore:
                 "UPDATE calendar_users SET colour = ?, shown = ?, position = ? "
                 "WHERE calendar_id = ? AND user_id = ?",
                 (colour, shown, position, calendar_id, user_id))
+            self.changes.add_person(user_id)
         return self.get(user_id, calendar_id)
 
     def delete(self, user_id, calendar_id):
@@ -101,7 +105,11 @@ class CalendarStore:
             self.require_owner(user_id, calendar_id)
             if self._count_owned(user_id) == 1:
                 raise LastCalendar()
+            members = self.database.rows(
+                "SELECT user_id FROM calendar_users WHERE calendar_id = ?", (calendar_id,))
             self.database.execute("DELETE FROM calendars WHERE id = ?", (calendar_id,))
+            for member in members:
+                self.changes.add_person(member["user_id"])
 
     def _count_owned(self, user_id):
         """Returns how many calendars of their own a person has."""

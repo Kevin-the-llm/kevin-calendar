@@ -22,7 +22,7 @@ def post_event(request):
     """POST /v1/events"""
     new_event = validate.new_event(request.read_json())
     event, is_new = request.services.events.create(request.person.id, new_event)
-    return 201 if is_new else 200, _write_event(event)
+    return 201 if is_new else 200, write_event(event)
 
 
 def get_event(request):
@@ -33,7 +33,7 @@ def get_event(request):
         event = request.services.events.get(request.person.id, event_id)
     else:
         event = request.services.series.get_occurrence(request.person.id, event_id, recurrence_id)
-    return 200, _write_event(event)
+    return 200, write_event(event)
 
 
 def patch_event(request):
@@ -50,12 +50,12 @@ def patch_event(request):
         raise _conflict("This event was deleted elsewhere.", "deleted_elsewhere", conflict) from None
     except ChangedElsewhere as conflict:
         raise _conflict("This event was changed elsewhere.", "changed_elsewhere", conflict) from None
-    return 200, _write_event(event)
+    return 200, write_event(event)
 
 
 def _conflict(message, code, conflict):
     """Returns the Conflict of the API, with the event as it is now."""
-    return ApiError(409, message, code=code, more_fields={"event": _write_event(conflict.event)})
+    return ApiError(409, message, code=code, more_fields={"event": write_event(conflict.event)})
 
 
 def delete_event(request):
@@ -74,10 +74,10 @@ def restore_event(request):
         event = request.services.events.restore(request.person.id, event_id)
     else:
         event = request.services.series.restore_occurrence(request.person.id, event_id, recurrence_id)
-    return 200, _write_event(event)
+    return 200, write_event(event)
 
 
-def _write_event(event):
+def write_event(event):
     """Returns an Event of the API."""
     answer = dataclasses.asdict(event)
     del answer["exdates"]

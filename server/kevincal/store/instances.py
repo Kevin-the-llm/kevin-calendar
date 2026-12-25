@@ -1,6 +1,7 @@
 """The times that events happen, worked out ahead so that a list is quick."""
 
 import datetime
+import json
 import operator
 
 from ..repeats import has_more, list_occurrences, occurrence_of
@@ -11,6 +12,9 @@ DAYS_AHEAD = 3 * 366
 # A series is written out further when this much of its time ahead is used up.
 DAYS_BEFORE_EXTENDING = 30
 
+# :event_ids is JSON, or null for all events.
+IS_ASKED_FOR = "(:event_ids IS NULL OR events.id IN (SELECT value FROM json_each(:event_ids)))"
+
 # For a series that is written out to its end.
 WHOLE_SERIES = "9999-12-31"
 
@@ -20,13 +24,15 @@ class InstanceStore:
 
     read_event turns a row of the events table into an Event."""
 
-    def __init__(self, database, read_event, today=datetime.date.today):
+    def __init__(self, database, changes, read_event, today=datetime.date.today):
         self.database = database
+        self.changes = changes
         self.read_event = read_event
         self.today = today
 
     def write(self, event_id):
         """Works out again when an event happens, with its changed occurrences."""
+        self.changes.add_events(event_id)
         self.database.execute(
             "DELETE FROM instances WHERE event_id = :id "
             "OR event_id IN (SELECT id FROM events WHERE series_id = :id)", {"id": event_id})
@@ -58,12 +64,14 @@ class InstanceStore:
                 self.write(row["id"])
         return len(rows)
 
-    def list(self, user_id, first_day, day_after, time_zone):
+    def list(self, user_id, first_day, day_after, time_zone, event_ids=None):
         """Returns what happens from first_day until before day_after.
 
-        The days are ISO dates in the given time zone."""
+        The days are ISO dates in the given time zone. event_ids leaves out all
+        other events. A series in it brings its changed occurrences along."""
         values = {
             "user_id": user_id,
+            "event_ids": None if event_ids is None else json.dumps(event_ids),
             "first_day": first_day,
             "day_after": day_after,
             "range_start": day_start_in_utc(first_day, time_zone),
@@ -73,7 +81,7 @@ class InstanceStore:
             "SELECT events.*, instances.starts, instances.ends, instances.occurrence FROM instances "
             "JOIN events ON events.id = event_id "
             "JOIN calendar_users ON calendar_users.calendar_id = events.calendar_id "
-            "WHERE user_id = :user_id AND ("
+            f"WHERE user_id = :user_id AND {IS_ASKED_FOR} AND ("
             "  (instances.all_day AND starts < :day_after AND ends > :first_day) OR "
             # An event without a length still happens when it starts.
             "  (NOT instances.all_day AND starts < :range_end "
@@ -92,7 +100,7 @@ class InstanceStore:
         rows = self.database.rows(
             "SELECT events.* FROM events "
             "JOIN calendar_users ON calendar_users.calendar_id = events.calendar_id "
-            "WHERE user_id = :user_id AND rrule IS NOT NULL AND deleted_at IS NULL "
+            f"WHERE user_id = :user_id AND {IS_ASKED_FOR} AND rrule IS NOT NULL AND deleted_at IS NULL "
             "AND written_until < :day_after", values)
         # A day more, for zones that are behind the person's own.
         last_day = datetime.date.fromisoformat(values["day_after"]) + ONE_DAY
