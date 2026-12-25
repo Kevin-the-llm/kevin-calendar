@@ -8,6 +8,7 @@ from .api.auth import LibreChatAuth, open_without_redirects, parse_owners
 from .api.connection import DEFAULT_VPN_NETWORKS, parse_networks
 from .api.server import Services, make_api_server, make_metrics_server
 from .api.validate import known_time_zones
+from .housekeeping import Housekeeping
 from .logjson import log
 from .metrics import Registry
 from .store.calendars import CalendarStore
@@ -15,6 +16,7 @@ from .store.crypto import Keyring
 from .store.database import Database
 from .store.events import EventStore
 from .store.people import PeopleStore
+from .store.series import SeriesStore
 
 DEFAULT_DATABASE = "/data/kevincal.db"
 
@@ -44,12 +46,14 @@ def make_services(environment):
     keyring = Keyring.from_environment(environment)
     database = Database(environment.get("KEVINCAL_DB", DEFAULT_DATABASE), keyring)
     calendars = CalendarStore(database)
+    events = EventStore(database, calendars)
     return Services(
         auth=auth,
         database=database,
         people=PeopleStore(database, time_zone),
         calendars=calendars,
-        events=EventStore(database, calendars),
+        events=events,
+        series=SeriesStore(database, events),
         metrics=Registry(),
         vpn_networks=parse_networks(environment.get("KEVINCAL_VPN_NETS", DEFAULT_VPN_NETWORKS)))
 
@@ -63,6 +67,9 @@ def main():
         services, host, int(os.environ.get("KEVINCAL_METRICS_PORT", "9100")))
     threading.Thread(target=metrics_server.serve_forever, daemon=True).start()
 
+    housekeeping = Housekeeping(services.events)
+    housekeeping.start()
+
     def stop(_signal_number, _frame):
         # shutdown() waits for serve_forever(), which runs on this thread.
         threading.Thread(target=api_server.shutdown, daemon=True).start()
@@ -72,6 +79,7 @@ def main():
     log("started", port=api_server.server_port)
     api_server.serve_forever()
     metrics_server.shutdown()
+    housekeeping.stop()
     services.database.close()
     log("stopped")
 

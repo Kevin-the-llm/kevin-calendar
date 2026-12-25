@@ -63,3 +63,12 @@ class Event:
     visibility: str = "default"
     status: str = "confirmed"
     revision: int = 1
+
+    # A series has a rule. exdates holds its deleted occurrences, and is not in
+    # the API.
+    rrule: str | None = None
+    exdates: tuple = ()
+
+    # Only for an occurrence that was changed by itself.
+    series_id: str | None = None
+    recurrence_id: str | None = None

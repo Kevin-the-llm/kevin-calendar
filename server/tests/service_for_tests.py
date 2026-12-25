@@ -14,6 +14,7 @@ from kevincal.store.crypto import Keyring
 from kevincal.store.database import Database
 from kevincal.store.events import EventStore
 from kevincal.store.people import PeopleStore
+from kevincal.store.series import SeriesStore
 
 STORE_KEY = bytes(range(32))
 ALEX = Person(user_id_for("alex@example.com"), "Alex")
@@ -48,12 +49,14 @@ class ServiceForTests:
         self.auth = FakeAuth()
         self.database = make_database()
         calendars = CalendarStore(self.database)
+        events = EventStore(self.database, calendars)
         self.services = Services(
             auth=self.auth,
             database=self.database,
             people=PeopleStore(self.database, "Europe/Paris"),
             calendars=calendars,
-            events=EventStore(self.database, calendars),
+            events=events,
+            series=SeriesStore(self.database, events),
             metrics=Registry(),
             vpn_networks=parse_networks(DEFAULT_VPN_NETWORKS))
         self.server = make_api_server(self.services, "127.0.0.1", 0)

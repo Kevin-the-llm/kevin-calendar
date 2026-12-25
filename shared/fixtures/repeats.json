@@ -1,0 +1,96 @@
+[
+  {
+    "name": "every day, a number of times",
+    "start": "2026-12-30T09:00",
+    "rrule": "FREQ=DAILY;COUNT=4",
+    "until": "2027-12-31",
+    "occurrences": ["2026-12-30T09:00", "2026-12-31T09:00", "2027-01-01T09:00", "2027-01-02T09:00"]
+  },
+  {
+    "name": "every third day until a day that counts itself",
+    "start": "2026-12-25T18:30",
+    "rrule": "FREQ=DAILY;INTERVAL=3;UNTIL=20261231",
+    "until": "2027-12-31",
+    "occurrences": ["2026-12-25T18:30", "2026-12-28T18:30", "2026-12-31T18:30"]
+  },
+  {
+    "name": "some weekdays",
+    "start": "2026-12-28T09:00",
+    "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR",
+    "until": "2027-01-08",
+    "occurrences": [
+      "2026-12-28T09:00", "2026-12-30T09:00", "2027-01-01T09:00",
+      "2027-01-04T09:00", "2027-01-06T09:00", "2027-01-08T09:00"
+    ]
+  },
+  {
+    "name": "every other week that starts on Monday, on Sunday and Tuesday",
+    "start": "2026-12-29T09:00",
+    "rrule": "FREQ=WEEKLY;INTERVAL=2;WKST=MO;BYDAY=TU,SU",
+    "until": "2027-01-20",
+    "occurrences": ["2026-12-29T09:00", "2027-01-03T09:00", "2027-01-12T09:00", "2027-01-17T09:00"]
+  },
+  {
+    "name": "every other week that starts on Sunday, on Sunday and Tuesday",
+    "start": "2026-12-29T09:00",
+    "rrule": "FREQ=WEEKLY;INTERVAL=2;WKST=SU;BYDAY=TU,SU",
+    "until": "2027-01-20",
+    "occurrences": ["2026-12-29T09:00", "2027-01-10T09:00", "2027-01-12T09:00"]
+  },
+  {
+    "name": "day 31 is only in the long months",
+    "start": "2027-01-31",
+    "rrule": "FREQ=MONTHLY;BYMONTHDAY=31",
+    "until": "2027-06-30",
+    "occurrences": ["2027-01-31", "2027-03-31", "2027-05-31"]
+  },
+  {
+    "name": "the last day of each month",
+    "start": "2027-01-31",
+    "rrule": "FREQ=MONTHLY;BYMONTHDAY=-1",
+    "until": "2027-04-30",
+    "occurrences": ["2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30"]
+  },
+  {
+    "name": "the third Tuesday",
+    "start": "2026-12-15T20:00",
+    "rrule": "FREQ=MONTHLY;BYDAY=3TU",
+    "until": "2027-03-31",
+    "occurrences": ["2026-12-15T20:00", "2027-01-19T20:00", "2027-02-16T20:00", "2027-03-16T20:00"]
+  },
+  {
+    "name": "the fifth Friday is not in every month",
+    "start": "2027-01-29",
+    "rrule": "FREQ=MONTHLY;BYDAY=5FR",
+    "until": "2027-08-31",
+    "occurrences": ["2027-01-29", "2027-04-30", "2027-07-30"]
+  },
+  {
+    "name": "the last Friday",
+    "start": "2027-01-29",
+    "rrule": "FREQ=MONTHLY;BYDAY=-1FR",
+    "until": "2027-04-30",
+    "occurrences": ["2027-01-29", "2027-02-26", "2027-03-26", "2027-04-30"]
+  },
+  {
+    "name": "every year",
+    "start": "2026-12-25",
+    "rrule": "FREQ=YEARLY",
+    "until": "2029-12-31",
+    "occurrences": ["2026-12-25", "2027-12-25", "2028-12-25", "2029-12-25"]
+  },
+  {
+    "name": "a birthday on a leap day",
+    "start": "2028-02-29",
+    "rrule": "FREQ=YEARLY",
+    "until": "2036-12-31",
+    "occurrences": ["2028-02-29", "2032-02-29", "2036-02-29"]
+  },
+  {
+    "name": "a start that the rule skips counts too",
+    "start": "2026-12-25T09:00",
+    "rrule": "FREQ=WEEKLY;BYDAY=MO",
+    "until": "2027-01-04",
+    "occurrences": ["2026-12-25T09:00", "2026-12-28T09:00", "2027-01-04T09:00"]
+  }
+]
