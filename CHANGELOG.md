@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.12.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.11.0...v0.12.0) (2026-12-25)
+
+
+### Features
+
+* be reminded of events ([#32](https://github.com/Kevin-the-llm/kevin-calendar/issues/32)) ([2815589](https://github.com/Kevin-the-llm/kevin-calendar/commit/2815589114a92d61cb2e9f298e31be7765989f50))
+
 ## [0.11.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.10.0...v0.11.0) (2026-12-25)
 
 
