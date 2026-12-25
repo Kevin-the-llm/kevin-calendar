@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'home_screen.dart';
 
-const appTitle = 'Kevin Template';
+const appTitle = 'Kevin Calendar';
 
 /// The whole app: its theme, light and dark, and its first screen.
 class KevinApp extends StatelessWidget {

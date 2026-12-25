@@ -28,8 +28,10 @@ jobs:
     with:
       # A few lines on what this repo is, what it talks to and how it ships.
       project_context: >-
-        Read README.md and CLAUDE.md (if present) to learn what this
-        repository is. It is a public open-source repo.
+        Kevin Calendar: a replacement for Google Calendar, with a Flutter app
+        for Android and the web and a small Python server (server images on
+        GHCR, signed APKs on Releases). Public open-source repo. Read
+        README.md for what exists so far.
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       SECURITY_BOT_CLIENT_ID: ${{ secrets.SECURITY_BOT_CLIENT_ID }}

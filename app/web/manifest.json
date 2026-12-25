@@ -1,11 +1,11 @@
 {
-    "name": "Kevin Template",
-    "short_name": "Kevin Template",
+    "name": "Kevin Calendar",
+    "short_name": "Kevin Calendar",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#FFF6EC",
     "theme_color": "#17616B",
-    "description": "Kevin Template, a Kevin app.",
+    "description": "Kevin Calendar, a Kevin app.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

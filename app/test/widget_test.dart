@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kevintemplate/main.dart' as app;
-import 'package:kevintemplate/ui/app.dart';
+import 'package:kevincalendar/main.dart' as app;
+import 'package:kevincalendar/ui/app.dart';
 
 void main() {
   testWidgets('the app opens on its first screen', (tester) async {

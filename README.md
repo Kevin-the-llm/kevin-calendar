@@ -1,38 +1,24 @@
-# repo-template
+# kevin-calendar
 
-A starting point for a new Kevin app: a Flutter app for Android and the web,
-with a small Python server. Its CI and CD are
-[kevin-email](https://github.com/kevin-the-llm/kevin-email)'s, made generic.
-The shared parts live in
-[kevin-the-llm/.github](https://github.com/kevin-the-llm/.github).
+Kevin Calendar is a replacement for Google Calendar, with a website and a
+mobile app. It is a Flutter app for Android and the web, with a small Python
+server.
 
-## Start a new repo
+**Status:** just started. The app opens on an empty first screen, and the
+server only answers its health check.
 
-1. Click **Use this template** and make the repo in `kevin-the-llm`. Its name
-   becomes the name of the images and the APK, so use lower case.
-2. Clone it and run `./setup.sh kevin-the-llm/NEW-REPO` once, as an admin. It
-   applies the repo settings and both rulesets, and lists missing secrets.
-3. Add the missing secrets, and install the merge, security and release bots
-   on the repo.
-4. Give the app its own name with
-   `scripts/rename-app.sh kevincalendar "Kevin Calendar"`. The id becomes the
-   Android application id, which can't change after the first release.
-5. Fill in `project_context` in the two Claude review workflows, and replace
-   this README and the launcher icons.
+The repo comes from
+[repo-template](https://github.com/kevin-the-llm/repo-template). An admin runs
+`./setup.sh kevin-the-llm/kevin-calendar` once to apply the repo settings and
+rulesets and to list missing secrets.
 
 ## Where the code goes
-
-The app opens on an empty first screen, and the server only answers its health
-check. Everything around them is real: it builds, passes its tests and ships.
 
 | Path | What |
 | --- | --- |
 | `app/` | The Flutter app, for Android and the web. The release APK is built unsigned, and `scripts/build-apk.sh` signs it |
 | `server/` | The Python server, its `requirements.txt`, `requirements-dev.txt` and `tests/` |
 | `web/` | The image that serves the app's web build, built from the repo root |
-
-A repo that needs no server or website can delete that folder. Its checks then
-pass with a message.
 
 ## What a pull request goes through
 
@@ -56,8 +42,8 @@ release-please keeps a release PR open that bumps `VERSION` and writes
 `CHANGELOG.md` from `fix:` and `feat:` titles. The first release is 0.1.0.
 When that PR merges, `release.yml`:
 
-1. pushes `ghcr.io/kevin-the-llm/<repo>:<version>` and `<repo>-web:<version>`;
-2. builds and signs `<repo>-<version>.apk` and `.aab`. Without the
+1. pushes `ghcr.io/kevin-the-llm/kevin-calendar:<version>` and `kevin-calendar-web:<version>`;
+2. builds and signs `kevin-calendar-<version>.apk` and `.aab`. Without the
    `ANDROID_SIGNING_*` secrets it makes no APK;
 3. signs SLSA build provenance for all of them;
 4. makes the GitHub release `v<version>`;
@@ -68,8 +54,7 @@ F-Droid offers the app only once `fdroid` knows it: add the repo to
 `source_repositories` in its `scripts/fetch-apks.sh`, and add a
 `metadata/<application id>.yml`.
 
-The release workflows do nothing in this repo while it is marked as a
-template, or in a new repo while `VERSION` is 0.0.0.
+Nothing is released while `VERSION` is 0.0.0.
 
 ## License
 

@@ -3,7 +3,7 @@
     <!-- What the app stores stays on the phone: no cloud backup, and no copy
          to a new phone. -->
     <application
-        android:label="Kevin Template"
+        android:label="Kevin Calendar"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:name="${applicationName}"

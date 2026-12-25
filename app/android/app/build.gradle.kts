@@ -5,7 +5,7 @@ plugins {
 }
 
 android {
-    namespace = "io.github.kevin_the_llm.kevintemplate"
+    namespace = "io.github.kevin_the_llm.kevincalendar"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -15,7 +15,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.kevin_the_llm.kevintemplate"
+        applicationId = "io.github.kevin_the_llm.kevincalendar"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
