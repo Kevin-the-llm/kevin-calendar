@@ -239,7 +239,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Map<LogicalKeyboardKey, VoidCallback> _keyActions(_DrawnView drawn, {required bool isWide}) {
     void forward() => _step(drawn, 1);
     void back() => _step(drawn, -1);
-    void walk() => walkInto(_daysFocus, MediaQuery.sizeOf(context));
+    void walk() => walkInto(_daysFocus);
     return {
       LogicalKeyboardKey.arrowUp: walk,
       LogicalKeyboardKey.arrowDown: walk,

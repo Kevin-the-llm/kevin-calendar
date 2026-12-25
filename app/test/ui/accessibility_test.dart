@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevincalendar/ui/ask_kevin.dart';
 import 'package:kevincalendar/ui/event_details.dart';
+import 'package:kevincalendar/ui/time_drag.dart';
 import 'package:kevincalendar/ui/time_grid.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -99,6 +100,20 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await tester.pumpAndSettle();
     expect(find.byType(EventDetails), findsOneWidget);
+  });
+
+  testWidgets('arrows start at an event that is not scrolled away', (tester) async {
+    // Low, or the evening ends before the morning is out of sight.
+    await openDemo(tester, const Size(1440, 700));
+    await pickViewOnComputer(tester, 'Day');
+    // From 7 am to noon, so Call Grandma at 11 am is behind the name of the day.
+    await tester.drag(find.byType(TimeGrid), const Offset(0, -5 * hourHeight));
+    await tester.pumpAndSettle();
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+    await tester.pumpAndSettle();
+
+    expect(_focusedWords(), startsWith('Walk'));
   });
 
   testWidgets('arrows stay in a text field', (tester) async {

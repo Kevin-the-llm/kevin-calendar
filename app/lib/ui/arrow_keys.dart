@@ -36,15 +36,26 @@ class ArrowKeys extends StatelessWidget {
   );
 }
 
-/// Starts the walk at the highest thing in [days] that is on the screen. Does
-/// nothing when something has the focus already, like a menu.
-void walkInto(FocusNode days, Size screen) {
+/// Starts the walk at the highest thing in [days] that can be seen. Does nothing
+/// when something has the focus already, like a menu.
+void walkInto(FocusNode days) {
   if (FocusManager.instance.primaryFocus is! FocusScopeNode) return;
   FocusNode? highest;
   for (final place in days.traversalDescendants) {
-    if (!(Offset.zero & screen).contains(place.rect.center)) continue;
+    if (!_canBeSeen(place, days)) continue;
     if (highest == null || place.rect.top < highest.rect.top) highest = place;
   }
   // Later, or this same press would already go on to the next one.
   if (highest != null) scheduleMicrotask(highest.requestFocus);
+}
+
+/// Whether the middle of [place] is in [days], and not scrolled away there.
+bool _canBeSeen(FocusNode place, FocusNode days) {
+  final middle = place.rect.center;
+  if (!days.rect.contains(middle)) return false;
+  final scrollable = Scrollable.maybeOf(place.context!);
+  if (scrollable == null) return true;
+  final box = scrollable.context.findRenderObject()! as RenderBox;
+  final shownPart = box.localToGlobal(Offset.zero) & box.size;
+  return shownPart.contains(middle);
 }
