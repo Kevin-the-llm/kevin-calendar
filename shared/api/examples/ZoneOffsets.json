@@ -1,0 +1,7 @@
+{
+  "time_zone": "Europe/Paris",
+  "offsets": [
+    {"from": "2026-10-25T01:00:00Z", "offset_minutes": 60},
+    {"from": "2027-03-28T01:00:00Z", "offset_minutes": 120}
+  ]
+}

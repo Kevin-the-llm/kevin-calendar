@@ -1,0 +1,26 @@
+{
+  "calendars": [
+    {
+      "id": "c_personal",
+      "name": "Personal",
+      "description": "",
+      "time_zone": "Europe/Paris",
+      "kind": "own",
+      "role": "owner",
+      "colour": "indigo",
+      "shown": true,
+      "position": 0
+    },
+    {
+      "id": "c_family",
+      "name": "Family",
+      "description": "What we all do",
+      "time_zone": "Europe/Paris",
+      "kind": "own",
+      "role": "owner",
+      "colour": "teal",
+      "shown": false,
+      "position": 1
+    }
+  ]
+}

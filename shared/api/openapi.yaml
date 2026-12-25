@@ -89,9 +89,256 @@ paths:
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
+  /v1/calendars:
+    get:
+      summary: The calendars in the person's list, in their order.
+      description: A person who has no calendar of their own gets one named Personal.
+      responses:
+        "200":
+          description: The calendars.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/CalendarList"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+    post:
+      summary: Make a calendar.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/NewCalendar"}
+      responses:
+        "201":
+          description: Made. It is last in the person's list.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Calendar"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/calendars/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    patch:
+      summary: Change a calendar's name, description or time zone, for everyone who has it.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/CalendarChange"}
+      responses:
+        "200":
+          description: The calendar as it is now.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Calendar"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+    delete:
+      summary: Delete a calendar and its events.
+      description: A person's last calendar can't be deleted.
+      responses:
+        "200":
+          description: Deleted.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Done"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/calendars/{id}/mine:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    put:
+      summary: Change how a calendar looks in this person's own list.
+      description: A field that is left out keeps its value. Nobody else sees the change.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MyCalendarChange"}
+      responses:
+        "200":
+          description: The calendar as it is now.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Calendar"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/instances:
+    get:
+      summary: What happens in a range of days, with what a view needs to draw it.
+      description: >
+        Covers every calendar in the person's list, hidden ones too, so that
+        showing one again needs no new call. The days are days in the person's
+        time zone. An event that only partly falls in the range is included.
+      parameters:
+        - {name: from, in: query, required: true, schema: {type: string, format: date}}
+        - name: to
+          in: query
+          required: true
+          description: The day after the last one. At most 400 days after from.
+          schema: {type: string, format: date}
+      responses:
+        "200":
+          description: The instances, the earliest first.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/InstanceList"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/events:
+    post:
+      summary: Make an event.
+      description: >
+        The app makes the id, so that sending the same event again after a lost
+        answer doesn't make a second one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/NewEvent"}
+      responses:
+        "200":
+          description: This event was already made, by an earlier try.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Event"}
+        "201":
+          description: Made.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Event"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/events/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      summary: One event in full.
+      responses:
+        "200":
+          description: The event.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Event"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+    patch:
+      summary: Change an event, or move it to another calendar.
+      description: >
+        A field that is left out keeps its value. When someone else changed
+        other fields since base_revision, both changes are kept. When they
+        changed one of the same fields, or deleted the event, nothing is saved.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/EventChange"}
+      responses:
+        "200":
+          description: The event as it is now.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Event"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "409":
+          description: Changed or deleted elsewhere. The body has the event as it is now.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Conflict"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+    delete:
+      summary: Delete an event. It can be restored for 30 days.
+      responses:
+        "200":
+          description: Deleted.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Done"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/events/{id}/restore:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Undo a delete.
+      responses:
+        "200":
+          description: The event is back.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Event"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/zones:
+    get:
+      summary: Every time zone, with its offset on a day.
+      parameters:
+        - {name: day, in: query, required: true, schema: {type: string, format: date}}
+      responses:
+        "200":
+          description: The zones, by name.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ZoneList"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/zone-offsets:
+    get:
+      summary: A zone's offsets from UTC in a range of days.
+      description: The app uses these to draw times, because it has no zone database.
+      parameters:
+        - {name: zone, in: query, required: true, schema: {type: string}, example: Europe/Paris}
+        - {name: from, in: query, required: true, schema: {type: string, format: date}}
+        - name: to
+          in: query
+          required: true
+          description: At most 20 years after from.
+          schema: {type: string, format: date}
+      responses:
+        "200":
+          description: The offset at the start, and every change after it.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/ZoneOffsets"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
 components:
   securitySchemes:
     kevinLogin: {type: http, scheme: bearer}
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: {type: string}
 
   responses:
     SignIn:
@@ -105,6 +352,12 @@ components:
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
+    Missing:
+      description: There is no such thing, or the person may not see it.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: not found}
     LoginCheckDown:
       description: >
         The service couldn't ask LibreChat whose login this is (LibreChat is
@@ -200,3 +453,206 @@ components:
         show_declined_events: {type: boolean}
         dim_past_events: {type: boolean}
         theme: {type: string, enum: [system, light, dark]}
+
+    Done:
+      type: object
+      required: [ok]
+      properties:
+        ok: {type: boolean}
+
+    Colour:
+      type: string
+      description: The app picks the shades, so that text on them stays readable.
+      enum: [indigo, teal, plum, olive, brown, red, rust, green, blue, violet, rose, grey]
+
+    CalendarList:
+      type: object
+      required: [calendars]
+      properties:
+        calendars:
+          type: array
+          items: {$ref: "#/components/schemas/Calendar"}
+
+    Calendar:
+      type: object
+      required: [id, name, description, time_zone, kind, role, colour, shown, position]
+      properties:
+        id: {type: string}
+        name: {type: string}
+        description: {type: string}
+        time_zone: {type: string, example: Europe/Paris}
+        kind:
+          type: string
+          description: Treat an unknown kind as own.
+          enum: [own]
+        role:
+          type: string
+          description: What the person may do with it. Treat an unknown role as read.
+          enum: [owner]
+        colour: {$ref: "#/components/schemas/Colour"}
+        shown: {type: boolean}
+        position: {type: integer, description: Its place in the person's list.}
+
+    CalendarChange:
+      type: object
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        description: {type: string, maxLength: 8000}
+        time_zone: {type: string}
+
+    NewCalendar:
+      description: The time zone is the person's own when it is left out.
+      allOf:
+        - $ref: "#/components/schemas/CalendarChange"
+        - type: object
+          required: [name, colour]
+          properties:
+            colour: {$ref: "#/components/schemas/Colour"}
+
+    MyCalendarChange:
+      type: object
+      properties:
+        colour: {$ref: "#/components/schemas/Colour"}
+        shown: {type: boolean}
+        position: {type: integer, minimum: 0, maximum: 1000}
+
+    EventChange:
+      description: base_revision is the revision the person was looking at.
+      allOf:
+        - $ref: "#/components/schemas/EventFields"
+        - type: object
+          required: [base_revision]
+          properties:
+            base_revision: {type: integer}
+
+    EventFields:
+      type: object
+      properties:
+        calendar_id: {type: string}
+        title: {type: string, maxLength: 1000}
+        description: {type: string, maxLength: 20000}
+        location: {type: string, maxLength: 1000}
+        all_day: {type: boolean}
+        start:
+          type: string
+          description: >
+            A clock time like 2026-12-25T14:00 in time_zone, or a date like
+            2026-12-25 when all_day is true.
+          example: "2026-12-25T14:00"
+        end:
+          type: string
+          description: >
+            Like start. For an all-day event it is the day after the last one.
+            A timed event may end when it starts, but not earlier.
+          example: "2026-12-25T15:30"
+        time_zone:
+          type: string
+          nullable: true
+          description: The zone of start. Null for an all-day event.
+          example: Europe/Paris
+        end_time_zone:
+          type: string
+          nullable: true
+          description: The zone of end, when it is not that of start, like for a flight.
+        colour:
+          description: Null for the calendar's colour.
+          nullable: true
+          type: string
+          enum: [indigo, teal, plum, olive, brown, red, rust, green, blue, violet, rose, grey, null]
+        busy: {type: boolean, description: False shows the person as free.}
+        visibility:
+          type: string
+          description: A private event shows as Busy to people the calendar is shared with.
+          enum: [default, public, private]
+
+    NewEvent:
+      description: >
+        What is left out is empty, busy, of default visibility and in the
+        calendar's colour. A timed event needs time_zone.
+      allOf:
+        - $ref: "#/components/schemas/EventFields"
+        - type: object
+          required: [id, calendar_id, start, end, all_day]
+          properties:
+            id: {type: string, format: uuid}
+
+    Event:
+      allOf:
+        - $ref: "#/components/schemas/EventFields"
+        - type: object
+          required: [id, revision, status, calendar_id, title, description, location, all_day,
+                     start, end, time_zone, end_time_zone, colour, busy, visibility]
+          properties:
+            id: {type: string}
+            revision: {type: integer, description: Goes up with every change.}
+            status: {type: string, enum: [confirmed, tentative, cancelled]}
+
+    Conflict:
+      type: object
+      required: [error, code, event]
+      properties:
+        error: {type: string}
+        code: {type: string, enum: [changed_elsewhere, deleted_elsewhere]}
+        event: {$ref: "#/components/schemas/Event"}
+
+    InstanceList:
+      type: object
+      required: [instances]
+      properties:
+        instances:
+          type: array
+          items: {$ref: "#/components/schemas/Instance"}
+
+    Instance:
+      description: One time that an event happens.
+      type: object
+      required: [event_id, calendar_id, title, location, colour, all_day, start, end, status, busy]
+      properties:
+        event_id: {type: string}
+        calendar_id: {type: string}
+        title: {type: string}
+        location: {type: string}
+        colour:
+          description: Null for the calendar's colour.
+          nullable: true
+          type: string
+          enum: [indigo, teal, plum, olive, brown, red, rust, green, blue, violet, rose, grey, null]
+        all_day: {type: boolean}
+        start:
+          type: string
+          description: A UTC time, or a date when all_day is true.
+          example: "2026-12-25T13:00:00Z"
+        end:
+          type: string
+          description: Like start. For an all-day event it is the day after the last one.
+          example: "2026-12-25T14:30:00Z"
+        status: {type: string, enum: [confirmed, tentative, cancelled]}
+        busy: {type: boolean}
+
+    ZoneList:
+      type: object
+      required: [zones]
+      properties:
+        zones:
+          type: array
+          items:
+            type: object
+            required: [name, offset_minutes]
+            properties:
+              name: {type: string, example: Europe/Paris}
+              offset_minutes: {type: integer, example: 60}
+
+    ZoneOffsets:
+      type: object
+      required: [time_zone, offsets]
+      properties:
+        time_zone: {type: string}
+        offsets:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [from, offset_minutes]
+            properties:
+              from: {type: string, format: date-time, description: The UTC time from which it holds.}
+              offset_minutes: {type: integer, description: Local time minus UTC.}

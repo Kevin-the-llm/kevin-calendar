@@ -1,0 +1,28 @@
+{
+  "instances": [
+    {
+      "event_id": "5f1d7a52-3c4e-4a7c-8d6b-7a1f2c9e4b10",
+      "calendar_id": "c_family",
+      "title": "Christmas Day",
+      "location": "",
+      "colour": null,
+      "all_day": true,
+      "start": "2026-12-25",
+      "end": "2026-12-26",
+      "status": "confirmed",
+      "busy": false
+    },
+    {
+      "event_id": "0b8f3c1e-6a0d-4c57-9a53-1f0f5a5d2a11",
+      "calendar_id": "c_personal",
+      "title": "Flight to New York",
+      "location": "Charles de Gaulle, Terminal 2E",
+      "colour": "red",
+      "all_day": false,
+      "start": "2026-12-28T09:30:00Z",
+      "end": "2026-12-28T18:05:00Z",
+      "status": "confirmed",
+      "busy": true
+    }
+  ]
+}

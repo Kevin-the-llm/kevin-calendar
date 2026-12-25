@@ -1,0 +1,17 @@
+{
+  "id": "0b8f3c1e-6a0d-4c57-9a53-1f0f5a5d2a11",
+  "revision": 3,
+  "calendar_id": "c_personal",
+  "title": "Flight to New York",
+  "description": "Seat 14A",
+  "location": "Charles de Gaulle, Terminal 2E",
+  "all_day": false,
+  "start": "2026-12-28T10:30",
+  "end": "2026-12-28T13:05",
+  "time_zone": "Europe/Paris",
+  "end_time_zone": "America/New_York",
+  "colour": "red",
+  "busy": true,
+  "visibility": "default",
+  "status": "confirmed"
+}
