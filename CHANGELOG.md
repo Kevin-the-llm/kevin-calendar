@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.19.1](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.19.0...v0.19.1) (2026-12-25)
+
+
+### Bug Fixes
+
+* keep a late event on one day when it becomes all-day ([#55](https://github.com/Kevin-the-llm/kevin-calendar/issues/55)) ([72cd071](https://github.com/Kevin-the-llm/kevin-calendar/commit/72cd071c7605e9712bb2c0a15a8ccc1232330d74))
+
 ## [0.19.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.18.0...v0.19.0) (2026-12-25)
 
 
