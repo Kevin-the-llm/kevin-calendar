@@ -117,6 +117,24 @@ class HttpCalendarApi implements CalendarApi {
       scope == null ? '' : '?scope=${scope.covers.apiName}&at=${scope.recurrenceId}';
 
   @override
+  Future<SearchResults> search(
+    String words, {
+    String? calendarId,
+    DateTime? firstDay,
+    DateTime? dayAfter,
+  }) {
+    final query = Uri(
+      queryParameters: {
+        'q': words,
+        'calendar': ?calendarId,
+        if (firstDay != null) 'from': writeDay(firstDay),
+        if (dayAfter != null) 'to': writeDay(dayAfter),
+      },
+    ).query;
+    return _call('GET', '/v1/search?$query', SearchResults.fromJson);
+  }
+
+  @override
   Future<List<Zone>> zones(DateTime day) => _call(
     'GET',
     '/v1/zones?day=${writeDay(day)}',

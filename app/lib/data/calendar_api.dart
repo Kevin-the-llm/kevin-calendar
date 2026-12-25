@@ -86,6 +86,15 @@ abstract class CalendarApi {
   /// What happens from [firstDay] until before [dayAfter], at most 400 days.
   Future<List<Instance>> instances(DateTime firstDay, DateTime dayAfter);
 
+  /// Finds events by their words, in one calendar when [calendarId] is given,
+  /// and from [firstDay] until before [dayAfter] when those are.
+  Future<SearchResults> search(
+    String words, {
+    String? calendarId,
+    DateTime? firstDay,
+    DateTime? dayAfter,
+  });
+
   /// One event in full. A repeating one has the start and end of its first time.
   Future<Event> event(String eventId);
 

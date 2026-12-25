@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../data/calendar_data.dart';
 import '../data/days.dart';
 import 'dates.dart';
+import 'day_heads.dart';
 import 'event_block.dart';
 import 'look.dart';
-import 'time_grid.dart';
 
 /// How many months each look further loads.
 const _monthsPerLoad = 2;

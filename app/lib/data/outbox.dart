@@ -100,6 +100,7 @@ class Outbox {
       try {
         final event = await sendOne(change);
         change.isDone = true;
+        change.savedId = event?.id;
         if (event != null) _bringUpToDate(change, event);
       } on EventConflict catch (conflict) {
         change.conflict = conflict;

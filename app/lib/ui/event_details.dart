@@ -1,18 +1,18 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/calendar_api.dart';
 import '../data/calendar_data.dart';
 import '../data/days.dart';
 import '../data/event_draft.dart';
 import '../data/models.dart';
 import '../data/reminders.dart';
 import 'dates.dart';
+import 'event_changes.dart';
 import 'event_colours.dart';
 import 'event_editor.dart';
 import 'look.dart';
 import 'popover.dart';
 import 'reminder_words.dart';
-import 'repeat_picker.dart';
 import 'repeat_words.dart';
 import 'widgets.dart';
 
@@ -88,27 +88,31 @@ class _EventDetailsState extends State<EventDetails> {
   }
 
   Future<void> _delete() async {
-    final messenger = ScaffoldMessenger.of(context);
-    // Stays when this closes, so a failed undo has somewhere to say so.
     final navigator = Navigator.of(context);
-    final data = widget.data;
-    final instance = widget.entry.instance;
-    RepeatScope? covers = RepeatScope.one;
-    if (instance.seriesId != null) {
-      covers = await askRepeatScope(context, title: 'Delete repeating event', action: 'Delete');
-    }
-    if (covers == null || !mounted) return;
-    final chosenScope = covers;
-    final undo = await callHome(context, () => data.deleteEvent(instance, covers: chosenScope));
-    if (undo == null) return;
-    if (mounted) navigator.pop();
-    showUndo(messenger, covers == RepeatScope.one ? 'Event deleted' : 'Events deleted', () async {
-      if (navigator.mounted) await callHome(navigator.context, undo);
-    });
+    // The navigator's context stays when this closes, so the question goes on
+    // top of this, and a failed undo has somewhere to say so.
+    final isDeleted = await deleteEntry(navigator.context, widget.data, widget.entry.instance);
+    if (isDeleted && mounted) navigator.pop();
   }
 
   @override
   Widget build(BuildContext context) {
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyE): () => _whenLoaded(_edit),
+        const SingleActivator(LogicalKeyboardKey.delete): () => _whenLoaded((_) => _delete()),
+        const SingleActivator(LogicalKeyboardKey.backspace): () => _whenLoaded((_) => _delete()),
+      },
+      child: Focus(autofocus: true, child: _buildDetails(context)),
+    );
+  }
+
+  void _whenLoaded(ValueChanged<Event> action) {
+    final event = _event;
+    if (event != null) action(event);
+  }
+
+  Widget _buildDetails(BuildContext context) {
     final entry = widget.entry;
     final event = _event;
     final timeWords = TimeWords.of(widget.data.settings.timeFormat);
