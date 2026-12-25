@@ -93,7 +93,7 @@ class SeriesStore:
         require_unchanged(series_row, occurrence, changed, base_revision)
         if changed == occurrence and not needs_own_event:
             return occurrence
-        self.events.calendars.require_writable(user_id, series.calendar_id)
+        self.events.require_changeable(user_id, series)
         changed_occurrence = dataclasses.replace(
             changed, id=str(uuid.uuid4()), revision=1, rrule=None, exdates=(), rdates=(),
             series_id=series.id, recurrence_id=recurrence_id)
@@ -120,7 +120,7 @@ class SeriesStore:
             return series
         if series.revision > base_revision:
             raise ChangedElsewhere(series)
-        self.events.calendars.require_writable(user_id, series.calendar_id)
+        self.events.require_changeable(user_id, series)
         self.events.calendars.require_writable(user_id, changed.calendar_id)
         rule = changed.rrule
         # "10 times" is about the whole series, also when it moves to another weekday.
@@ -137,7 +137,7 @@ class SeriesStore:
         self.events.write(new_series, field_revisions={})
         self.events.reminders.copy(series.id, new_series.id)
         self.events.origins.copy_extra(series.id, new_series.id)
-        self._change_occurrences(series, new_series, shift, first=recurrence_id)
+        self._change_occurrences(user_id, series, new_series, shift, first=recurrence_id)
         return new_series
 
     def _change_all(self, user_id, series_row, recurrence_id, changed, base_revision):
@@ -157,10 +157,10 @@ class SeriesStore:
         if series.revision > base_revision:
             raise ChangedElsewhere(series)
         changed_series = self.events.replace(user_id, series_row, changed_series)
-        self._change_occurrences(series, changed_series, shift)
+        self._change_occurrences(user_id, series, changed_series, shift)
         return changed_series
 
-    def _change_occurrences(self, old_series, new_series, shift, first=""):
+    def _change_occurrences(self, user_id, old_series, new_series, shift, first=""):
         """Lets the occurrences that were changed by themselves follow a change to
         their series, from the occurrence first on.
 
@@ -169,6 +169,9 @@ class SeriesStore:
             "SELECT * FROM events WHERE series_id = ? AND recurrence_id >= ?", (old_series.id, first))
         for row in rows:
             event = self.events.read(row)
+            if new_series.calendar_id != old_series.calendar_id:
+                # In a calendar of their own, a private one would lose its secret.
+                self.events.require_changeable(user_id, event)
             old_occurrence = occurrence_of(old_series, event.recurrence_id)
             new_recurrence_id = write_time(read_time(event.recurrence_id) + shift, new_series.all_day)
             new_occurrence = occurrence_of(new_series, new_recurrence_id)

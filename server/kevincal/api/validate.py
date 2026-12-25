@@ -79,6 +79,7 @@ SETTINGS_CHECKS = {
     "show_week_numbers": switch,
     "show_declined_events": switch,
     "dim_past_events": switch,
+    "declined_family": switch,
     "theme": one_of(("system", "light", "dark")),
 }
 

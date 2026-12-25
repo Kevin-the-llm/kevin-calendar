@@ -188,7 +188,7 @@ class EventDraft {
   /// The fields that differ from [event], by their API names.
   Map<String, Object?> changesFrom(Event event) {
     // The service looks after these.
-    const notTyped = {'revision', 'status', 'series_id', 'recurrence_id'};
+    const notTyped = {'revision', 'status', 'series_id', 'recurrence_id', 'details_hidden'};
     final before = event.toJson();
     final changes = <String, Object?>{};
     toEvent(event.id).toJson().forEach((name, value) {

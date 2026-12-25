@@ -36,10 +36,14 @@ class SubscriptionStore:
             "INSERT INTO subscriptions (calendar_id, refresh_hours, data) VALUES (?, ?, ?)",
             (calendar_id, refresh_hours, self._seal(calendar_id, source)))
 
-    def find_source(self, calendar_id):
-        """Returns the Source of a calendar, or None for one that has none."""
-        row = self.database.row("SELECT data FROM subscriptions WHERE calendar_id = ?", (calendar_id,))
-        return _open_source(self.database, calendar_id, row["data"]) if row else None
+    def find(self, calendar_id):
+        """Returns (the calendar's owner, its Source), or None for one that has none."""
+        row = self.database.row(
+            "SELECT owner_id, subscriptions.data FROM subscriptions "
+            "JOIN calendars ON calendars.id = calendar_id WHERE calendar_id = ?", (calendar_id,))
+        if row is None:
+            return None
+        return row["owner_id"], _open_source(self.database, calendar_id, row["data"])
 
     def set_refresh_hours(self, calendar_id, hours):
         """Changes how often a subscription is read."""
@@ -47,15 +51,15 @@ class SubscriptionStore:
             "UPDATE subscriptions SET refresh_hours = ? WHERE calendar_id = ?", (hours, calendar_id))
 
     def list_due(self):
-        """Returns (calendar id, its owner) for each one that it is time to read.
+        """Returns the calendar id of each one that it is time to read.
 
         One with a problem is tried again after an hour."""
         rows = self.database.rows(
-            "SELECT calendar_id, owner_id FROM subscriptions JOIN calendars ON calendars.id = calendar_id "
+            "SELECT calendar_id FROM subscriptions "
             "WHERE tried_at IS NULL OR tried_at + :hour * "
             "CASE WHEN problem IS NULL THEN refresh_hours ELSE 1 END <= :now ORDER BY tried_at",
             {"hour": SECONDS_IN_AN_HOUR, "now": int(self.clock())})
-        return [(row["calendar_id"], row["owner_id"]) for row in rows]
+        return [row["calendar_id"] for row in rows]
 
     def note_success(self, calendar_id, source):
         """Keeps that everything in the source is in the calendar now."""

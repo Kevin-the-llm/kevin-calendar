@@ -3,6 +3,7 @@
 import dataclasses
 import datetime
 
+from ..access import hide_details, sees_details
 from ..ical.writer import FileEvent, write_calendar
 from ..repeats import list_by_rule, read_time
 
@@ -81,6 +82,9 @@ class _EventDetails:
         """Returns the FileEvent. series is what a changed occurrence belongs to."""
         uid, _extra = self.origins.get(event.series_id or event.id, (event.series_id or event.id, []))
         _uid, extra = self.origins.get(event.id, (None, []))
+        if not sees_details(self.calendar.role, event):
+            event = hide_details(self.calendar.role, event)
+            extra = []
         reminders = self.own_reminders.find(event.id, event.series_id)
         has_own_reminders = reminders is not None
         if reminders is None:

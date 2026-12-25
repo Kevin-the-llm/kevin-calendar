@@ -23,6 +23,7 @@ from .store.feed_tokens import FeedTokenStore
 from .store.importer import Importer
 from .store.people import PeopleStore
 from .store.series import SeriesStore
+from .store.shares import ShareStore
 from .store.subscriptions import SubscriptionStore
 from .times import known_time_zones
 
@@ -71,6 +72,7 @@ def make_services(environment):
         database=database,
         people=PeopleStore(database, changes, time_zone),
         calendars=calendars,
+        shares=ShareStore(database, changes, calendars),
         events=events,
         series=SeriesStore(database, events),
         importer=importer,

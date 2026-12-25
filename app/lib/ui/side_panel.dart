@@ -23,7 +23,7 @@ class SidePanel extends StatelessWidget {
     return ListenableBuilder(
       listenable: data,
       builder: (context, _) {
-        final otherCalendars = data.calendars.where((it) => !it.canChangeEvents);
+        final otherCalendars = data.otherCalendars;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -33,7 +33,7 @@ class SidePanel extends StatelessWidget {
                 children: [
                   if (top != null) ...[top, const SizedBox(height: 22)],
                   const PanelHeading('My calendars'),
-                  for (final calendar in data.changeableCalendars) _buildRow(context, calendar),
+                  for (final calendar in data.ownCalendars) _buildRow(context, calendar),
                   if (otherCalendars.isNotEmpty) ...[
                     const SizedBox(height: 16),
                     const PanelHeading('Other calendars'),

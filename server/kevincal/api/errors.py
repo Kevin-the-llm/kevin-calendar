@@ -30,6 +30,11 @@ def read_only():
     return ApiError(403, "Nobody can change this calendar here. It comes from somewhere else.", code="read_only")
 
 
+def not_allowed():
+    """The person can see it, but not do this with it."""
+    return ApiError(403, "You can see this calendar but not change it.", code="not_allowed")
+
+
 def sign_in_again():
     """The login is missing, expired or not one of the owners'."""
     return ApiError(401, "sign in again")

@@ -70,6 +70,12 @@ class CalendarData extends ChangeNotifier {
   Settings settings = const Settings();
   List<Calendar> calendars = const [];
 
+  /// Who asks this person to share a calendar.
+  List<ShareRequest> shareRequests = const [];
+
+  /// Whether to offer the person a calendar for everyone at home.
+  bool offersFamily = false;
+
   /// True after a call failed because home can't be reached.
   bool cantReachHome = false;
 
@@ -83,6 +89,7 @@ class CalendarData extends ChangeNotifier {
   final _kept = KeptMonths();
   late final _outbox = Outbox(api, cache);
   final _refusals = <String>[];
+  final _newlyShared = <Calendar>[];
 
   /// What [_kept] has seen of the changes at home. Null until the first answer.
   String? _cursor;
@@ -125,8 +132,15 @@ class CalendarData extends ChangeNotifier {
     _isListening = listens;
     await _readCache();
     await refresh();
-    if (_isListening && !_isClosed) _live?.start(_cursor);
+    if (_isListening && !_isClosed) {
+      _live?.start(_cursor);
+      unawaited(_loadFamilyOffer());
+    }
   }
+
+  Future<void> _loadFamilyOffer() => _callHome(() async {
+    offersFamily = (await api.me()).offersFamily;
+  });
 
   /// Loads what changed at home. Also a new try after home could not be reached.
   Future<void> refresh() async {
@@ -170,7 +184,9 @@ class CalendarData extends ChangeNotifier {
   Future<void> _loadChanges() async {
     final changes = await api.sync(_cursor, _firstKeptMonth, _monthAfterKept);
     await _useSettings(changes.settings);
+    _noteNewlyShared(changes.calendars);
     calendars = changes.calendars;
+    shareRequests = changes.shareRequests;
     if (changes.reset) {
       await _loadShownDays(again: true);
       _kept.removeWhere((month) => !_isShown(month));
@@ -185,6 +201,15 @@ class CalendarData extends ChangeNotifier {
     _cursor = changes.cursor;
     await _outbox.forgetDone();
     await _writeCache();
+  }
+
+  /// Remembers what someone else shared since the last time.
+  void _noteNewlyShared(List<Calendar> newCalendars) {
+    if (_cursor == null) return;
+    for (final calendar in newCalendars) {
+      final isNew = findCalendar(calendar.id) == null;
+      if (isNew && calendar.role != Role.owner) _newlyShared.add(calendar);
+    }
   }
 
   DateTime get _firstKeptMonth => addMonths(today, -_monthsBack);
@@ -410,7 +435,11 @@ class CalendarData extends ChangeNotifier {
     if (series.seriesId != null) return [RepeatScope.one];
     final draft = EventDraft.of(series, ownTimeZone: settings.timeZone);
     draft.moveStart(draft.start.add(startBy));
-    return [RepeatScope.one, RepeatScope.following, if (draft.fitsWholeSeries(series)) RepeatScope.all];
+    return [
+      RepeatScope.one,
+      RepeatScope.following,
+      if (draft.fitsWholeSeries(series)) RepeatScope.all,
+    ];
   }
 
   /// Moves the start and the end of what [instance] shows, and what [covers]
@@ -571,6 +600,13 @@ class CalendarData extends ChangeNotifier {
     return refusals;
   }
 
+  /// The calendars that someone shared while the app was open. Each is given once.
+  List<Calendar> takeNewlyShared() {
+    final newlyShared = [..._newlyShared];
+    _newlyShared.clear();
+    return newlyShared;
+  }
+
   Future<void> _sendWaiting() async {
     for (final change in await _outbox.send()) {
       if (!change.isWatched) _refusals.add(change.refusal!);
@@ -613,6 +649,7 @@ class CalendarData extends ChangeNotifier {
       seriesId: instance?.seriesId,
       recurrenceId: instance?.recurrenceId,
       reminders: event.reminders,
+      detailsHidden: event.detailsHidden,
     );
   }
 
@@ -646,6 +683,10 @@ class CalendarData extends ChangeNotifier {
     }
     return changeableCalendars.firstOrNull;
   }
+
+  /// The calendars that the person made here, and the rest of their list.
+  Iterable<Calendar> get ownCalendars => calendars.where((it) => it.isOwn);
+  Iterable<Calendar> get otherCalendars => calendars.where((it) => !it.isOwn);
 
   /// The calendars that events can go into.
   Iterable<Calendar> get changeableCalendars => calendars.where((it) => it.canChangeEvents);
@@ -711,6 +752,39 @@ class CalendarData extends ChangeNotifier {
   /// Changes how a calendar looks and reminds in the person's own list.
   Future<void> changeMyCalendar(Calendar calendar, Map<String, Object?> changes) async {
     _replaceCalendar(await api.changeMyCalendar(calendar.id, changes));
+    _notify();
+  }
+
+  /// Gives someone at home a role in a calendar, or takes them off it when [role]
+  /// is null.
+  Future<Shares> share(Calendar calendar, Person person, Role? role) async {
+    final shares = await api.changeShare(calendar.id, person.id, role);
+    await refresh();
+    return shares;
+  }
+
+  /// Takes someone else's calendar out of the person's list.
+  Future<void> leaveCalendar(Calendar calendar) async {
+    final me = await api.me();
+    await api.changeShare(calendar.id, me.user.id, null);
+    await refresh();
+  }
+
+  Future<void> declineShareRequest(ShareRequest request) async {
+    await api.declineShareRequest(request.id);
+    await refresh();
+  }
+
+  /// Makes the calendar of [offersFamily].
+  Future<void> createFamilyCalendar(String colour) async {
+    await api.createCalendar({'name': 'Family', 'colour': colour, 'for_household': true});
+    offersFamily = false;
+    await refresh();
+  }
+
+  Future<void> declineFamilyCalendar() async {
+    await api.changeSettings({'declined_family': true});
+    offersFamily = false;
     _notify();
   }
 

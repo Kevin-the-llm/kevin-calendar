@@ -17,7 +17,8 @@ import 'widgets.dart';
 enum _Way {
   own('New calendar', Icons.add, 'For events that you make here'),
   link('From a link', Icons.link, 'Shows a calendar from somewhere else'),
-  holidays('Holidays', Icons.celebration_outlined, 'The public holidays of a country');
+  holidays('Holidays', Icons.celebration_outlined, 'The public holidays of a country'),
+  household('From home', Icons.group_outlined, 'Ask someone at home to share theirs');
 
   const _Way(this.title, this.icon, this.description);
 
@@ -29,6 +30,7 @@ enum _Way {
     own => _OwnForm(data: data),
     link => _LinkForm(data: data),
     holidays => _HolidaysForm(data: data),
+    household => _HouseholdForm(data: data),
   };
 }
 
@@ -364,6 +366,83 @@ class _HolidaysFormState extends _AddFormState<_HolidaysForm> {
       ),
     ];
   }
+}
+
+/// Asks someone at home for a calendar. They choose which one.
+class _HouseholdForm extends StatefulWidget {
+  const _HouseholdForm({required this.data});
+
+  final CalendarData data;
+
+  @override
+  State<_HouseholdForm> createState() => _HouseholdFormState();
+}
+
+class _HouseholdFormState extends State<_HouseholdForm> {
+  /// Null until home has answered.
+  List<Person>? _household;
+
+  /// The ids of those who were asked just now.
+  final _askedIds = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final me = await callHome(context, widget.data.api.me);
+    if (me != null && mounted) setState(() => _household = me.household);
+  }
+
+  Future<void> _ask(Person person) async {
+    final isAsked = await callHome(context, () async {
+      await widget.data.api.askToShare(person.id);
+      return true;
+    });
+    if (isAsked != null && mounted) setState(() => _askedIds.add(person.id));
+  }
+
+  /// What the person already has from someone, in words.
+  String _detailsOf(Person person) {
+    if (_askedIds.contains(person.id)) return 'Asked. The calendar comes when they share it.';
+    final names = [
+      for (final calendar in widget.data.otherCalendars)
+        if (calendar.owner.id == person.id) calendar.name,
+    ];
+    return names.isEmpty ? 'Shares nothing with you yet' : 'In your list: ${names.join(', ')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final household = _household;
+    if (household == null) return const SizedBox.shrink();
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        if (household.isEmpty)
+          const Text('Nobody else at home has signed in yet.')
+        else
+          EditorCard(rows: [for (final person in household) _buildPerson(person)]),
+      ],
+    );
+  }
+
+  Widget _buildPerson(Person person) => EditorRow(
+    icon: Icons.person_outline,
+    trailing: TextButton(
+      onPressed: _askedIds.contains(person.id) ? null : () => _ask(person),
+      child: const Text('Ask'),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [Text(person.name), SmallText(_detailsOf(person))],
+      ),
+    ),
+  );
 }
 
 /// The first colour that no other calendar has, so that they can be told apart.

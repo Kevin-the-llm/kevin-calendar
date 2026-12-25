@@ -65,12 +65,14 @@ class Subscriber:
             self._write(user_id, calendar.id, found_calendar, read_source)
         return self.calendars.get(user_id, calendar.id)
 
-    def refresh(self, user_id, calendar_id):
+    def refresh(self, calendar_id):
         """Reads a subscription's source again. A problem is noted, not raised."""
         with self._is_reading:
-            source = self.subscriptions.find_source(calendar_id)
-            if source is None:
+            subscription = self.subscriptions.find(calendar_id)
+            if subscription is None:
                 raise NotFound()
+            # Whoever asked may not see every event, and those would seem to be gone.
+            owner_id, source = subscription
             try:
                 found_calendar, source = self._read(source)
             except FeedProblem as problem:
@@ -79,7 +81,7 @@ class Subscriber:
             if found_calendar is None:
                 self.subscriptions.note_success(calendar_id, source)
                 return
-            self._write(user_id, calendar_id, found_calendar, source)
+            self._write(owner_id, calendar_id, found_calendar, source)
 
     def _read(self, source):
         """Returns (FoundCalendar, the source as it is now). The first one is None
@@ -128,11 +130,11 @@ class Subscriber:
 
     def refresh_due(self):
         """Reads every subscription that it is time for."""
-        for calendar_id, owner_id in self.subscriptions.list_due():
+        for calendar_id in self.subscriptions.list_due():
             if self._is_stopping.is_set():
                 return
             try:
-                self.refresh(owner_id, calendar_id)
+                self.refresh(calendar_id)
             except NotFound:
                 continue  # It was deleted meanwhile.
             except Exception as error:  # One broken feed must not stop the others.

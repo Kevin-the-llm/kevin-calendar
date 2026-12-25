@@ -6,6 +6,7 @@ import 'days.dart';
 import 'demo_events.dart';
 import 'demo_files.dart';
 import 'demo_series.dart';
+import 'demo_shares.dart';
 import 'demo_subscriptions.dart';
 import 'event_draft.dart';
 import 'home_http.dart';
@@ -38,11 +39,17 @@ class FakeCalendarApi implements CalendarApi {
     if (isAway) throw const NotHome();
   }
 
+  final _shares = DemoShares();
+
+  /// The tests set these to see what the app asks the person.
+  bool offersFamily = false;
+  List<ShareRequest> shareRequests = const [];
+
   @override
-  Future<Me> me() async => const Me(
-    user: Person(id: 'u_alex@example.com', name: 'Alex'),
-    household: [Person(id: 'u_sam@example.com', name: 'Sam')],
-  );
+  Future<Me> me() async {
+    _checkHome();
+    return Me(user: demoMe, household: demoHousehold, offersFamily: offersFamily);
+  }
 
   @override
   Future<Connection> connection() async =>
@@ -64,6 +71,7 @@ class FakeCalendarApi implements CalendarApi {
       reset: true,
       settings: _settings,
       calendars: _calendars.values.toList(),
+      shareRequests: shareRequests,
     );
   }
 
@@ -81,7 +89,41 @@ class FakeCalendarApi implements CalendarApi {
       position: _calendars.length,
       reminders: const [30],
     );
+    if (fields['for_household'] == true) _shares.change(calendar.id, everyoneId, Role.write);
     return _calendars[calendar.id] = calendar;
+  }
+
+  @override
+  Future<Shares> shares(String calendarId) async {
+    _checkHome();
+    return _shares.of(calendarId);
+  }
+
+  @override
+  Future<Shares> changeShare(String calendarId, String personId, Role? role) async {
+    _checkHome();
+    if (personId == demoMe.id && _calendars[calendarId]!.role != Role.owner) {
+      _calendars.remove(calendarId);
+      return const Shares([]);
+    }
+    shareRequests = [
+      for (final request in shareRequests)
+        if (request.person.id != personId) request,
+    ];
+    return _shares.change(calendarId, personId, role);
+  }
+
+  /// Nobody is there to answer.
+  @override
+  Future<void> askToShare(String personId) async => _checkHome();
+
+  @override
+  Future<void> declineShareRequest(String requestId) async {
+    _checkHome();
+    shareRequests = [
+      for (final request in shareRequests)
+        if (request.id != requestId) request,
+    ];
   }
 
   @override
@@ -259,6 +301,7 @@ class FakeCalendarApi implements CalendarApi {
     seriesId: seriesId,
     recurrenceId: event.rrule == null ? event.recurrenceId : event.start,
     reminders: event.reminders,
+    detailsHidden: event.detailsHidden,
   );
 
   DateTime _toMoment(String clockTime, String? timeZone) {

@@ -56,17 +56,18 @@ class SubscriptionCard extends StatelessWidget {
             mark: Icon(Icons.warning_amber, size: 20, color: context.palette.dangerInk),
             child: Padding(padding: const EdgeInsets.symmetric(vertical: 12), child: Text(problem)),
           ),
-        SettingChoice<int>(
-          name: 'Read it',
-          value: subscription.refreshHours,
-          choices: {
-            ..._refreshChoices,
-            if (!_refreshChoices.containsKey(subscription.refreshHours))
-              subscription.refreshHours: 'Every ${subscription.refreshHours} hours',
-          },
-          onChanged: (hours) =>
-              callHome(context, () => data.changeCalendar(calendar, {'refresh_hours': hours})),
-        ),
+        if (calendar.role.canManage)
+          SettingChoice<int>(
+            name: 'Read it',
+            value: subscription.refreshHours,
+            choices: {
+              ..._refreshChoices,
+              if (!_refreshChoices.containsKey(subscription.refreshHours))
+                subscription.refreshHours: 'Every ${subscription.refreshHours} hours',
+            },
+            onChanged: (hours) =>
+                callHome(context, () => data.changeCalendar(calendar, {'refresh_hours': hours})),
+          ),
         _RefreshRow(data: data, calendar: calendar),
       ],
     );

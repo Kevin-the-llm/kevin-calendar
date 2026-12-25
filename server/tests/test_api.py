@@ -50,7 +50,7 @@ class LoginTest(ApiTestCase):
 class MeTest(ApiTestCase):
     def test_the_household_is_the_others_who_have_signed_in(self):
         _status, body = self.service.call("GET", "/v1/me")
-        self.assertEqual(body, {"user": {"id": ALEX.id, "name": "Alex"}, "household": []})
+        self.assertEqual(body, {"user": {"id": ALEX.id, "name": "Alex"}, "household": [], "offers_family": True})
         self.service.call("GET", "/v1/me", token="sam")
         _status, body = self.service.call("GET", "/v1/me")
         self.assertEqual(body["household"], [{"id": SAM.id, "name": "Sam"}])

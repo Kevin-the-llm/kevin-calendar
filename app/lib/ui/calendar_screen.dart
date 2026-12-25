@@ -18,6 +18,7 @@ import 'event_block.dart';
 import 'event_changes.dart';
 import 'event_details.dart';
 import 'event_editor.dart';
+import 'household_banner.dart';
 import 'keyboard_shortcuts.dart';
 import 'look.dart';
 import 'month_grid.dart';
@@ -96,6 +97,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
     final refusals = widget.data.takeRefusals();
     if (refusals.isNotEmpty) {
       showMessage(context, 'A change could not be saved. ${refusals.join(' ')}');
+    }
+    for (final calendar in widget.data.takeNewlyShared()) {
+      showMessage(context, '${calendar.owner.name} shared ${calendar.name} with you');
     }
     final conflict = widget.data.conflict;
     if (conflict != null && !_isAsking) unawaited(_askAbout(conflict));
@@ -354,7 +358,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
     children: [
       if (widget.pageRinger case final pageRinger?) ReminderBanner(ringer: pageRinger),
       if (widget.data.cantReachHome)
-        NotHomeBanner(waitingCount: widget.data.waitingCount, onRetry: widget.data.refresh),
+        NotHomeBanner(waitingCount: widget.data.waitingCount, onRetry: widget.data.refresh)
+      else
+        HouseholdBanner(data: widget.data),
       Expanded(child: _buildDays(view, isWide: isWide)),
     ],
   );

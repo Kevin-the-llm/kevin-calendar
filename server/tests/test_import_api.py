@@ -75,7 +75,7 @@ class GoogleImportTest(ImportTestCase):
         self.assertEqual(report["skipped"], 1)
         self.assertEqual(report["notes"], [{
             "title": "Away", "day": "2027-03-01", "skipped": True,
-            "text": "You deleted it from this calendar."}])
+            "text": "It was deleted from this calendar."}])
 
     def test_the_words_are_found_and_not_readable_in_the_store(self):
         self.import_file(self.content)

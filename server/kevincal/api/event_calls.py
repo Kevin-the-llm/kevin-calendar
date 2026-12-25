@@ -3,6 +3,7 @@
 import dataclasses
 import datetime
 
+from ..access import hide_details, sees_details
 from ..store.events import ChangedElsewhere, DeletedElsewhere, WholeSeriesOnly
 from . import validate
 from .errors import ApiError
@@ -101,7 +102,9 @@ def restore_event(request):
 
 def write_event(request, event):
     """Returns an Event of the API, as the person who asks sees it."""
-    answer = dataclasses.asdict(event)
+    role = request.services.calendars.role_for(request.person.id, event.calendar_id)
+    answer = dataclasses.asdict(hide_details(role, event))
+    answer["details_hidden"] = not sees_details(role, event)
     del answer["exdates"]
     del answer["rdates"]
     answer["reminders"] = request.services.events.reminders.get(request.person.id, event)

@@ -2,9 +2,11 @@
 
 import dataclasses
 
+from ..access import ROLES_THAT_MANAGE
 from ..store.calendars import LastCalendar
 from . import validate
 from .errors import bad_request
+from .share_calls import list_household
 
 
 def get_calendars(request):
@@ -16,15 +18,24 @@ def get_calendars(request):
 
 def post_calendar(request):
     """POST /v1/calendars"""
-    checks = {**validate.CALENDAR_CHECKS, "colour": validate.MY_CALENDAR_CHECKS["colour"]}
+    checks = {
+        **validate.CALENDAR_CHECKS,
+        "colour": validate.MY_CALENDAR_CHECKS["colour"],
+        "for_household": validate.switch,
+    }
     fields = validate.checked_fields(request.read_json(), checks, required=("name", "colour"))
     settings = request.services.people.settings(request.person.id)
-    calendar = request.services.calendars.create(
-        request.person.id,
-        name=fields["name"],
-        description=fields.get("description", ""),
-        time_zone=fields.get("time_zone", settings.time_zone),
-        colour=fields["colour"])
+    with request.services.database.transaction():
+        calendar = request.services.calendars.create(
+            request.person.id,
+            name=fields["name"],
+            description=fields.get("description", ""),
+            time_zone=fields.get("time_zone", settings.time_zone),
+            colour=fields["colour"])
+        if fields.get("for_household"):
+            household_ids = [person.id for person in list_household(request)]
+            request.services.shares.set_for_everyone(
+                request.person.id, calendar.id, household_ids, role="write")
     return 201, dataclasses.asdict(calendar)
 
 
@@ -35,7 +46,7 @@ def patch_calendar(request):
     refresh_hours = validate.checked_fields(body, validate.SUBSCRIPTION_CHECKS).get("refresh_hours")
     calendar_id = request.path_values["id"]
     with request.services.database.transaction():
-        request.services.calendars.require_owner(request.person.id, calendar_id)
+        request.services.calendars.require_role(request.person.id, calendar_id, ROLES_THAT_MANAGE)
         if refresh_hours is not None:
             request.services.subscriptions.set_refresh_hours(calendar_id, refresh_hours)
         calendar = request.services.calendars.change(request.person.id, calendar_id, changes)

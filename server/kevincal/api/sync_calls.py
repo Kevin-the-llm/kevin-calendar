@@ -9,6 +9,7 @@ from . import validate
 from .auth import LoginCheckDown
 from .errors import ApiError
 from .event_calls import write_event
+from .share_calls import describe_share_requests
 
 LONGEST_RANGE_IN_DAYS = 1200
 MOST_LIVE_CONNECTIONS_PER_PERSON = 10
@@ -40,6 +41,7 @@ def get_sync(request):
             "calendars": [
                 dataclasses.asdict(calendar)
                 for calendar in services.calendars.list(user_id, settings.time_zone)],
+            "share_requests": describe_share_requests(request),
             "event_ids": changed_ids,
             "events": [
                 write_event(request, event)

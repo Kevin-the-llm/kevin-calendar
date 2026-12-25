@@ -179,4 +179,20 @@ MIGRATIONS = [
         made_at INTEGER NOT NULL
     );
     """,
+    """
+    -- The role for people who sign in for the first time later, or null.
+    ALTER TABLE calendars ADD COLUMN everyone_role TEXT;
+
+    -- Who asks whom to share a calendar.
+    CREATE TABLE share_requests (
+        id TEXT PRIMARY KEY,
+        asked_by TEXT NOT NULL,
+        asked_of TEXT NOT NULL,
+        asked_at INTEGER NOT NULL,
+        UNIQUE (asked_by, asked_of)
+    );
+
+    -- 1 when the person's apps have to start their copy again.
+    ALTER TABLE changes ADD COLUMN starts_again INTEGER NOT NULL DEFAULT 0;
+    """,
 ]
