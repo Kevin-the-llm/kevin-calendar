@@ -85,6 +85,7 @@ void main() {
 
     await startApp();
     expect(titles(), ['Long walk', 'Buy stamps']);
+    expect(find('Buy stamps').isWaiting, isTrue);
     expect(data.waitingCount, 3);
 
     await comeHome();

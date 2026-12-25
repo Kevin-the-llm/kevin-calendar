@@ -34,7 +34,7 @@ class PendingChange {
       scope: covers == null
           ? null
           : EventScope(RepeatScope.values.byName(covers), json['recurrence_id'] as String),
-      shown: shown == null ? null : Instance.fromJson(shown),
+      shown: shown == null ? null : Instance.fromJson(shown).waiting(),
       shift: Duration(minutes: json['shift_minutes'] as int),
       wasSent: json['was_sent'] as bool,
       restoresFirst: json['restores_first'] as bool,
