@@ -5,7 +5,7 @@ A call function takes the request and returns (status, JSON body).
 
 import dataclasses
 
-from . import calendar_calls, event_calls, file_calls, sync_calls, validate, zone_calls
+from . import calendar_calls, event_calls, feed_calls, file_calls, sync_calls, validate, zone_calls
 from .connection import describe_connection
 
 
@@ -48,6 +48,7 @@ def put_settings(request):
 
 
 HEALTH_PATH = "/v1/health"
+PATHS_WITHOUT_LOGIN = (HEALTH_PATH, feed_calls.FEED_PATH)
 
 # (method, path template, call function)
 ROUTES = [
@@ -58,6 +59,7 @@ ROUTES = [
     ("PUT", "/v1/settings", put_settings),
     *calendar_calls.ROUTES,
     *event_calls.ROUTES,
+    *feed_calls.ROUTES,
     *file_calls.ROUTES,
     *sync_calls.ROUTES,
     *zone_calls.ROUTES,

@@ -30,8 +30,15 @@ def post_calendar(request):
 
 def patch_calendar(request):
     """PATCH /v1/calendars/{id}"""
-    changes = validate.checked_fields(request.read_json(), validate.CALENDAR_CHECKS)
-    calendar = request.services.calendars.change(request.person.id, request.path_values["id"], changes)
+    body = request.read_json()
+    changes = validate.checked_fields(body, validate.CALENDAR_CHECKS)
+    refresh_hours = validate.checked_fields(body, validate.SUBSCRIPTION_CHECKS).get("refresh_hours")
+    calendar_id = request.path_values["id"]
+    with request.services.database.transaction():
+        request.services.calendars.require_owner(request.person.id, calendar_id)
+        if refresh_hours is not None:
+            request.services.subscriptions.set_refresh_hours(calendar_id, refresh_hours)
+        calendar = request.services.calendars.change(request.person.id, calendar_id, changes)
     return 200, dataclasses.asdict(calendar)
 
 

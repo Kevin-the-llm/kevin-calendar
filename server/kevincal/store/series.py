@@ -93,6 +93,7 @@ class SeriesStore:
         require_unchanged(series_row, occurrence, changed, base_revision)
         if changed == occurrence and not needs_own_event:
             return occurrence
+        self.events.calendars.require_writable(user_id, series.calendar_id)
         changed_occurrence = dataclasses.replace(
             changed, id=str(uuid.uuid4()), revision=1, rrule=None, exdates=(), rdates=(),
             series_id=series.id, recurrence_id=recurrence_id)
@@ -119,7 +120,8 @@ class SeriesStore:
             return series
         if series.revision > base_revision:
             raise ChangedElsewhere(series)
-        self.events.require_calendar(user_id, changed.calendar_id)
+        self.events.calendars.require_writable(user_id, series.calendar_id)
+        self.events.calendars.require_writable(user_id, changed.calendar_id)
         rule = changed.rrule
         # "10 times" is about the whole series, also when it moves to another weekday.
         if has_same_count(rule, series.rrule):

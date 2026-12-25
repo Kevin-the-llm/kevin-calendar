@@ -7,6 +7,7 @@ import threading
 from kevincal.api.auth import LoginCheckDown, user_id_for
 from kevincal.api.connection import DEFAULT_VPN_NETWORKS, parse_networks
 from kevincal.api.server import Services, make_api_server
+from kevincal.feeds.subscriber import Subscriber
 from kevincal.housekeeping import Housekeeping
 from kevincal.metrics import Registry
 from kevincal.models import Person
@@ -17,9 +18,11 @@ from kevincal.store.crypto import Keyring
 from kevincal.store.database import Database
 from kevincal.store.events import EventStore
 from kevincal.store.exporter import Exporter
+from kevincal.store.feed_tokens import FeedTokenStore
 from kevincal.store.importer import Importer
 from kevincal.store.people import PeopleStore
 from kevincal.store.series import SeriesStore
+from kevincal.store.subscriptions import SubscriptionStore
 
 STORE_KEY = bytes(range(32))
 ALEX = Person(user_id_for("alex@example.com"), "Alex")
@@ -62,6 +65,9 @@ class ServiceForTests:
         changes = ChangeStore(self.database)
         calendars = CalendarStore(self.database, changes)
         events = EventStore(self.database, changes, calendars)
+        importer = Importer(self.database, calendars, events)
+        subscriptions = SubscriptionStore(self.database, changes)
+        metrics = Registry()
         self.services = Services(
             auth=self.auth,
             database=self.database,
@@ -69,11 +75,14 @@ class ServiceForTests:
             calendars=calendars,
             events=events,
             series=SeriesStore(self.database, events),
-            importer=Importer(self.database, calendars, events),
+            importer=importer,
             exporter=Exporter(self.database, calendars, events),
+            subscriptions=subscriptions,
+            subscriber=Subscriber(calendars, subscriptions, importer, fetcher=None, metrics=metrics),
+            feed_tokens=FeedTokenStore(self.database, changes, calendars),
             changes=changes,
             answers=AnswerStore(self.database),
-            metrics=Registry(),
+            metrics=metrics,
             vpn_networks=parse_networks(DEFAULT_VPN_NETWORKS))
         self.server = make_api_server(self.services, "127.0.0.1", 0)
         # A short poll, so each test stops its server at once.

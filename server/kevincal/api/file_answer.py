@@ -3,6 +3,8 @@
 import dataclasses
 import urllib.parse
 
+CALENDAR_TYPE = "text/calendar; charset=utf-8"
+
 
 @dataclasses.dataclass
 class FileAnswer:

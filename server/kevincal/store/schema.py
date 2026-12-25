@@ -159,4 +159,24 @@ MIGRATIONS = [
     );
     CREATE INDEX event_origins_by_uid ON event_origins (uid_key);
     """,
+    """
+    -- For a calendar of the kind "subscription". The times are in seconds. problem
+    -- is a word for why the last try failed. data is sealed: the address, or the
+    -- country of the holidays, and the version of the file that was read last.
+    CREATE TABLE subscriptions (
+        calendar_id TEXT PRIMARY KEY REFERENCES calendars (id) ON DELETE CASCADE,
+        refresh_hours INTEGER NOT NULL,
+        tried_at INTEGER,
+        refreshed_at INTEGER,
+        problem TEXT,
+        data BLOB NOT NULL
+    );
+
+    -- Secret addresses. Only a hash is kept, so the file doesn't give them away.
+    CREATE TABLE feed_tokens (
+        calendar_id TEXT PRIMARY KEY REFERENCES calendars (id) ON DELETE CASCADE,
+        token_hash TEXT NOT NULL UNIQUE,
+        made_at INTEGER NOT NULL
+    );
+    """,
 ]

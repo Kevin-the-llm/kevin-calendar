@@ -40,6 +40,7 @@ class EventStore:
 
     def __init__(self, database, changes, calendars):
         self.database = database
+        self.changes = changes
         self.calendars = calendars
         self.reminders = ReminderStore(database, changes)
         self.words = SearchIndex(database)
@@ -85,7 +86,7 @@ class EventStore:
         with self.database.transaction():
             if self.database.row("SELECT 1 FROM events WHERE id = ?", (event.id,)):
                 return self.read(self.find_row(user_id, event.id)), False
-            self.require_calendar(user_id, event.calendar_id)
+            self.calendars.require_writable(user_id, event.calendar_id)
             self.write(event, field_revisions={})
         return event, True
 
@@ -110,7 +111,8 @@ class EventStore:
         next_version = self.make_next_version(row, changed_event)
         if next_version is None:
             return self.read(row)
-        self.require_calendar(user_id, changed_event.calendar_id)
+        self.calendars.require_writable(user_id, row["calendar_id"])
+        self.calendars.require_writable(user_id, changed_event.calendar_id)
         next_event, field_revisions = next_version
         self.write(next_event, field_revisions)
         return next_event
@@ -134,14 +136,33 @@ class EventStore:
             row = self.find_row(user_id, event_id)
             if row["deleted_at"] is not None:
                 return
+            self.calendars.require_writable(user_id, row["calendar_id"])
             self.database.execute(
                 "UPDATE events SET deleted_at = ? WHERE id = ?", (int(time.time()), event_id))
             self.write_instances(self.read(row))
+
+    def remove(self, event_id):
+        """Removes an event of a subscription for good, with its occurrences."""
+        with self.database.transaction():
+            self.changes.add_events(event_id)
+            self.database.execute("DELETE FROM events WHERE id = ?", (event_id,))
+
+    def remove_other_occurrences(self, series_id, recurrence_ids):
+        """Removes the changed occurrences of a series but these. Returns whether
+        there were any. Call write_instances() after it."""
+        condition = "series_id = ? AND recurrence_id NOT IN (SELECT value FROM json_each(?))"
+        values = (series_id, json.dumps(recurrence_ids))
+        if self.database.row(f"SELECT 1 FROM events WHERE {condition}", values) is None:
+            return False
+        self.changes.add_events(series_id)
+        self.database.execute(f"DELETE FROM events WHERE {condition}", values)
+        return True
 
     def restore(self, user_id, event_id):
         """Undoes a delete."""
         with self.database.transaction():
             event = self.read(self.find_row(user_id, event_id))
+            self.calendars.require_writable(user_id, event.calendar_id)
             self.database.execute("UPDATE events SET deleted_at = NULL WHERE id = ?", (event_id,))
             self.write_instances(event)
         return event
@@ -156,11 +177,6 @@ class EventStore:
         if row is None or self.calendars.role_for(user_id, row["calendar_id"]) is None:
             raise NotFound()
         return row
-
-    def require_calendar(self, user_id, calendar_id):
-        """Raises NotFound unless the person has the calendar."""
-        if self.calendars.role_for(user_id, calendar_id) is None:
-            raise NotFound()
 
     def write(self, event, field_revisions):
         """Saves an event over the one it replaces, and when it happens."""

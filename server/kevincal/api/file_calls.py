@@ -10,14 +10,12 @@ import zipfile
 from ..ical.files import UnreadableFile, open_file
 from . import validate
 from .errors import ApiError, bad_request
-from .file_answer import FileAnswer
+from .file_answer import CALENDAR_TYPE, FileAnswer
 
 MOST_FILE_BYTES = 10 * 1024 * 1024
 
 # Base64 makes a file a third larger.
 MOST_BODY_BYTES = 14 * 1024 * 1024
-
-CALENDAR_TYPE = "text/calendar; charset=utf-8"
 
 # These mean something in the name of a file.
 UNSAFE_IN_NAMES = re.compile(r'[\x00-\x1f/\\:*?"<>|]')

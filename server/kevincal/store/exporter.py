@@ -15,16 +15,20 @@ class Exporter:
         self.calendars = calendars
         self.events = events
 
-    def write(self, user_id, calendar_id):
+    def write(self, user_id, calendar_id, with_reminders=True):
         """Returns (calendar, the bytes of its file) as this person sees it."""
         calendar = self.calendars.get(user_id, calendar_id)
         file_events = self._list_events(user_id, calendar)
+        if not with_reminders:
+            file_events = [dataclasses.replace(it, reminders=None) for it in file_events]
         return calendar, write_calendar(calendar, file_events, datetime.datetime.now(datetime.UTC))
 
     def write_owned(self, user_id, time_zone):
-        """Goes through what write() returns for each calendar the person owns."""
+        """Goes through what write() returns for each calendar the person owns.
+
+        A subscription is not theirs: it can be added again by its address."""
         for calendar in self.calendars.list(user_id, time_zone):
-            if calendar.role == "owner":
+            if calendar.role == "owner" and calendar.kind == "own":
                 yield self.write(user_id, calendar.id)
 
     def _list_events(self, user_id, calendar):

@@ -18,6 +18,8 @@ METRICS = {
     "kevincal_client_pq_total": (
         "counter", ("post_quantum",),
         "API requests by whether the client's TLS group was post-quantum."),
+    "kevincal_feed_reads_total": (
+        "counter", ("result",), "Tries to read a subscription: ok, or the kind of problem."),
     "kevincal_store_bytes": (
         "gauge", (), "Size of the store on disk."),
 }

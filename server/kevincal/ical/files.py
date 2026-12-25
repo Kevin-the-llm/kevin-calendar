@@ -40,13 +40,13 @@ def open_file(content, file_name):
     """Returns the calendars in the bytes of a file, in order."""
     if not content.startswith(ZIP_START):
         try:
-            return [_read_calendar(content, file_name)]
+            return [read_calendar(content, file_name)]
         except NotACalendar:
             raise UnreadableFile("This is not a calendar file. Choose an .ics file or a ZIP of them.") from None
     calendars = []
     for name, member_content in _unpack(content):
         try:
-            calendars.append(_read_calendar(member_content, name))
+            calendars.append(read_calendar(member_content, name))
         except NotACalendar:
             continue
     if not calendars:
@@ -75,8 +75,10 @@ def _unpack(content):
         raise problem from None
 
 
-def _read_calendar(content, file_name):
-    """Returns the FoundCalendar in the bytes of an .ics file."""
+def read_calendar(content, file_name=""):
+    """Returns the FoundCalendar in the bytes of an .ics file. Raises NotACalendar.
+
+    One without a name of its own gets that of the file."""
     file = split_file(content.decode("utf-8-sig", errors="replace"))
     found = first_by_name(read_lines(file.lines))
     name = _first_text(found, ("X-WR-CALNAME", "NAME")) or _name_of_file(file_name)
