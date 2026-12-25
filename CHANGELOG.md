@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.6.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.5.0...v0.6.0) (2026-12-25)
+
+
+### Features
+
+* add, change and delete events ([#17](https://github.com/Kevin-the-llm/kevin-calendar/issues/17)) ([70c839e](https://github.com/Kevin-the-llm/kevin-calendar/commit/70c839ec280d8e13a1a7d49985d5227dc2570f7d))
+
 ## [0.5.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.4.0...v0.5.0) (2026-12-25)
 
 
