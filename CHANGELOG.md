@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.17.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.16.0...v0.17.0) (2026-12-25)
+
+
+### Features
+
+* ask Kevin about your days, and let him fill in events ([#48](https://github.com/Kevin-the-llm/kevin-calendar/issues/48)) ([8fa412f](https://github.com/Kevin-the-llm/kevin-calendar/commit/8fa412f6a63ca6f55b0b18deb9dc2ee3a4d5be71))
+
 ## [0.16.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.15.0...v0.16.0) (2026-12-25)
 
 
