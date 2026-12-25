@@ -155,6 +155,7 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/Calendar"}
         "400": {$ref: "#/components/responses/Bad"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/Missing"}
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
@@ -170,6 +171,7 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/Done"}
         "400": {$ref: "#/components/responses/Bad"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/Missing"}
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
@@ -194,6 +196,91 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/Calendar"}
         "400": {$ref: "#/components/responses/Bad"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/calendars/{id}/shares:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      summary: Who in the household has a calendar, and what each may do.
+      description: Only for people with the role owner or manage.
+      responses:
+        "200":
+          description: The people.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Shares"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+    put:
+      summary: Let someone in the household see or change a calendar, or stop that.
+      description: >
+        The calendar comes into their list at once, and leaves it again when the
+        role is null. The owner stays the owner. Anyone can take themselves off a
+        calendar. All else is only for people with the role owner or manage.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ShareChange"}
+      responses:
+        "200":
+          description: Saved. Everyone who has it now. Empty for someone who took themselves off.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Shares"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/share-requests:
+    post:
+      summary: Ask someone in the household to share a calendar.
+      description: >
+        They see it in share_requests of /v1/sync until they share one or say no.
+        Asking twice is the same as asking once.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [user_id]
+              properties:
+                user_id: {type: string}
+      responses:
+        "200":
+          description: Asked.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Done"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/share-requests/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    delete:
+      summary: Say no to a request. The person who asked is not told.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Gone.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Done"}
         "404": {$ref: "#/components/responses/Missing"}
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
@@ -734,12 +821,12 @@ components:
           example: {error: not found}
     NotAllowed:
       description: >
-        The calendar is a subscription, so nobody can change its events or give out
-        an address for it. The body's code is read_only.
+        The person can see this, but not do it. The body's code is not_allowed, or
+        read_only for a subscription.
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
-          example: {error: Nobody can change this calendar here. It comes from somewhere else., code: read_only}
+          example: {error: You can see this calendar but not change it., code: not_allowed}
     LoginCheckDown:
       description: >
         The service couldn't ask LibreChat whose login this is (LibreChat is
@@ -786,6 +873,64 @@ components:
             The other people who may use this server and have signed in at
             least once.
           items: {$ref: "#/components/schemas/Person"}
+        offers_family:
+          type: boolean
+          description: >
+            Whether to offer to make a calendar for everyone at home. Only the
+            first person who signed in gets it, until there is one or they
+            decline it in their settings.
+
+    Role:
+      type: string
+      description: >
+        What a person may do with a calendar. freebusy sees when something is on,
+        but not what. read sees all but private events. write also changes events.
+        manage also sees private events, changes the calendar and shares it. Only
+        the owner can delete it or give out its secret address.
+      enum: [owner, manage, write, read, freebusy]
+
+    Shares:
+      type: object
+      required: [shares, everyone]
+      properties:
+        shares:
+          type: array
+          description: Everyone who has the calendar, the owner first.
+          items:
+            type: object
+            required: [person, role]
+            properties:
+              person: {$ref: "#/components/schemas/Person"}
+              role: {$ref: "#/components/schemas/Role"}
+        everyone:
+          type: string
+          nullable: true
+          description: The role for people who sign in for the first time later, or null for none.
+          enum: [manage, write, read, freebusy, null]
+
+    ShareChange:
+      type: object
+      required: [user_id, role]
+      properties:
+        user_id:
+          type: string
+          description: >
+            Someone in the household. everyone stands for all of them, those who
+            sign in for the first time later too.
+        role:
+          type: string
+          nullable: true
+          description: Null takes them off. A subscription can only have read and freebusy.
+          enum: [manage, write, read, freebusy, null]
+
+    ShareRequest:
+      type: object
+      required: [id, person]
+      properties:
+        id: {type: string}
+        person:
+          description: Who asks.
+          allOf: [{$ref: "#/components/schemas/Person"}]
 
     Connection:
       type: object
@@ -834,6 +979,7 @@ components:
         show_week_numbers: {type: boolean}
         show_declined_events: {type: boolean}
         dim_past_events: {type: boolean}
+        declined_family: {type: boolean, description: Ends the offer in offers_family of /v1/me.}
         theme: {type: string, enum: [system, light, dark]}
 
     Done:
@@ -870,10 +1016,8 @@ components:
             own is for a calendar that people fill in here. Nobody can change the
             events of a subscription. Treat an unknown kind as own.
           enum: [own, subscription]
-        role:
-          type: string
-          description: What the person may do with it. Treat an unknown role as read.
-          enum: [owner]
+        role: {$ref: "#/components/schemas/Role"}
+        owner: {$ref: "#/components/schemas/Person"}
         colour: {$ref: "#/components/schemas/Colour"}
         shown: {type: boolean}
         position: {type: integer, description: Its place in the person's list.}
@@ -1012,6 +1156,10 @@ components:
           required: [name, colour]
           properties:
             colour: {$ref: "#/components/schemas/Colour"}
+            for_household:
+              type: boolean
+              description: >
+                Shares it with everyone at home, now and later, with the role write.
 
     MyCalendarChange:
       type: object
@@ -1106,6 +1254,7 @@ components:
             id: {type: string}
             revision: {type: integer, description: Goes up with every change.}
             status: {type: string, enum: [confirmed, tentative, cancelled]}
+            details_hidden: {$ref: "#/components/schemas/DetailsHidden"}
             series_id:
               type: string
               nullable: true
@@ -1118,6 +1267,13 @@ components:
               description: >
                 The start that this occurrence had in its series, written like
                 start. Null for any other event.
+
+    DetailsHidden:
+      type: boolean
+      description: >
+        True when the person may only see when it is: a private event, or a
+        calendar with the role freebusy. Its title is Busy or Free then, and what
+        else it says is left out. Such an event can't be changed.
 
     Conflict:
       type: object
@@ -1205,7 +1361,9 @@ components:
         cursor: {type: string, description: For the next call.}
         reset:
           type: boolean
-          description: True when the app has to start its copy again.
+          description: >
+            True when the app has to start its copy again. A calendar that is
+            shared or taken away, or a new role in it, does that too.
         settings: {$ref: "#/components/schemas/Settings"}
         calendars:
           type: array
@@ -1213,6 +1371,10 @@ components:
             All of the person's calendars. What the app keeps of any other
             calendar has to go.
           items: {$ref: "#/components/schemas/Calendar"}
+        share_requests:
+          type: array
+          description: Who asks this person to share a calendar.
+          items: {$ref: "#/components/schemas/ShareRequest"}
         event_ids:
           type: array
           description: >
@@ -1275,6 +1437,7 @@ components:
           example: "2026-12-25T14:30:00Z"
         status: {type: string, enum: [confirmed, tentative, cancelled]}
         busy: {type: boolean}
+        details_hidden: {$ref: "#/components/schemas/DetailsHidden"}
         series_id:
           type: string
           nullable: true
