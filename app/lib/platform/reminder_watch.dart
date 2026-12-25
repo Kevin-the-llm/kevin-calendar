@@ -28,7 +28,7 @@ class PlannedReminder {
     required this.at,
     required this.eventId,
     required this.start,
-    required this.end,
+    required this.overAt,
     required this.title,
     required this.text,
   });
@@ -36,7 +36,13 @@ class PlannedReminder {
   final String key;
   final DateTime at;
   final String eventId;
-  final DateTime start, end;
+
+  /// The start as the app has it, to find the event again. An all-day event
+  /// has a day there, not a moment.
+  final DateTime start;
+
+  /// The moment from which it is too late to remind the person.
+  final DateTime overAt;
   final String title;
   final String text;
 
@@ -45,7 +51,7 @@ class PlannedReminder {
     'at': at.millisecondsSinceEpoch,
     'event_id': eventId,
     'start': start.millisecondsSinceEpoch,
-    'end': end.millisecondsSinceEpoch,
+    'over_at': overAt.millisecondsSinceEpoch,
     'title': title,
     'text': text,
   };
@@ -105,7 +111,7 @@ class ReminderWatch {
       at: reminder.at,
       eventId: entry.instance.eventId,
       start: entry.instance.start,
-      end: entry.instance.end,
+      overAt: reminder.overAt,
       title: entry.title,
       text: reminderText(entry, data.dayAt(reminder.at), TimeWords.of(data.settings.timeFormat)),
     );

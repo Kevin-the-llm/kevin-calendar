@@ -94,7 +94,7 @@ void main() {
         at: at,
         eventId: 'dentist',
         start: at,
-        end: at,
+        overAt: at.add(const Duration(hours: 1)),
         title: 'Dentist',
         text: 'Today, 1:35 pm',
       ),

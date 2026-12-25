@@ -71,6 +71,14 @@ void main() {
     ]);
   });
 
+  test('an all-day event is over at midnight on the own clock', () {
+    final day = _makeEntry(DateTime.utc(2026, 1, 5), allDay: true);
+    expect(remindersOf(day, _paris).single.overAt, DateTime.utc(2026, 1, 5, 23));
+
+    final lunch = _makeEntry(DateTime.utc(2026, 1, 5, 12));
+    expect(remindersOf(lunch, _paris).single.overAt, DateTime.utc(2026, 1, 5, 13));
+  });
+
   test('a reminder in words', () {
     String words(int minutes, {bool allDay = false}) =>
         reminderWords(minutes, _timeWords, allDay: allDay);

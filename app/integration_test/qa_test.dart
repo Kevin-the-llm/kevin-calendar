@@ -221,7 +221,7 @@ Future<void> _ringOnThePhone(WidgetTester tester) async {
       at: soon,
       eventId: 'qa',
       start: soon,
-      end: soon,
+      overAt: soon.add(const Duration(hours: 1)),
       title: 'Dentist',
       text: 'Today',
     ),
