@@ -204,6 +204,17 @@ Future<void> _hideACalendar(WidgetTester tester) async {
   await _waitFor(tester, find.text('Call Grandma'));
 }
 
+/// Makes a calendar, and deletes it again.
+Future<void> _addAndDeleteACalendar(WidgetTester tester) async {
+  await _openPanel(tester);
+  await _tapWhenShown(tester, find.text('Add calendar'));
+  await _type(tester, find.byType(TextField), 'Garden');
+  await _tapWhenShown(tester, find.text('Add'));
+  await _tapWhenShown(tester, find.text('Delete calendar'));
+  await _tapWhenShown(tester, find.text('Delete'));
+  await _waitUntilGone(tester, find.text('Delete calendar'));
+}
+
 /// Picks the dark theme in settings and goes back to the calendar.
 Future<void> _chooseDarkTheme(WidgetTester tester) async {
   await _tapWhenShown(tester, _settingsButton());
@@ -218,7 +229,8 @@ Future<void> _chooseDarkTheme(WidgetTester tester) async {
 bool _hasDrawer() => find.byType(PhoneTopBar).evaluate().isNotEmpty;
 
 Future<void> _openPanel(WidgetTester tester) async {
-  if (_hasDrawer()) await _tapWhenShown(tester, find.byTooltip('Menu'));
+  final isClosed = find.text('My calendars').evaluate().isEmpty;
+  if (_hasDrawer() && isClosed) await _tapWhenShown(tester, find.byTooltip('Menu'));
   await _waitFor(tester, find.text('My calendars'));
 }
 
@@ -243,6 +255,7 @@ void main() {
     await _repeatAnEvent(tester);
     await _seeEveryView(tester);
     await _hideACalendar(tester);
+    await _addAndDeleteACalendar(tester);
     await _chooseDarkTheme(tester);
   }, timeout: const Timeout(Duration(minutes: 10)));
 }

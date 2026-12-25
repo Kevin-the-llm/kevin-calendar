@@ -78,8 +78,9 @@ class ColourChoice {
   final String? colour;
 }
 
-/// Asks for an event's colour. Returns null when the person goes back.
-Future<ColourChoice?> pickColour(BuildContext context, String? chosen, String calendarColour) {
+/// Asks for a colour. Returns null when the person goes back. An event can also
+/// go back to its [calendarColour]. A calendar itself has none.
+Future<ColourChoice?> pickColour(BuildContext context, String? chosen, {String? calendarColour}) {
   return showDialog<ColourChoice>(
     context: context,
     builder: (context) => AlertDialog(
@@ -100,10 +101,11 @@ Future<ColourChoice?> pickColour(BuildContext context, String? chosen, String ca
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(const ColourChoice(null)),
-          child: Text('Calendar colour (${colourWord(calendarColour).toLowerCase()})'),
-        ),
+        if (calendarColour != null)
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(const ColourChoice(null)),
+            child: Text('Calendar colour (${colourWord(calendarColour).toLowerCase()})'),
+          ),
       ],
     ),
   );
@@ -132,6 +134,72 @@ class ColourDot extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Asks for some words. Returns null when the person goes back.
+Future<String?> askText(
+  BuildContext context, {
+  required String title,
+  required String text,
+  required String action,
+  bool isLong = false,
+}) => showDialog<String>(
+  context: context,
+  builder: (_) => _TextQuestion(title: title, text: text, action: action, isLong: isLong),
+);
+
+class _TextQuestion extends StatefulWidget {
+  const _TextQuestion({
+    required this.title,
+    required this.text,
+    required this.action,
+    required this.isLong,
+  });
+
+  final String title;
+
+  /// What the field starts with.
+  final String text;
+
+  /// The words on the button.
+  final String action;
+  final bool isLong;
+
+  @override
+  State<_TextQuestion> createState() => _TextQuestionState();
+}
+
+class _TextQuestionState extends State<_TextQuestion> {
+  late final _controller = TextEditingController(text: widget.text);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _answer() => Navigator.of(context).pop(_controller.text.trim());
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    backgroundColor: context.palette.bg,
+    title: Text(widget.title),
+    content: SizedBox(
+      width: 320,
+      child: TextField(
+        controller: _controller,
+        autofocus: true,
+        minLines: 1,
+        maxLines: widget.isLong ? 6 : 1,
+        textCapitalization: TextCapitalization.sentences,
+        onSubmitted: widget.isLong ? null : (_) => _answer(),
+      ),
+    ),
+    actions: [
+      TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+      TextButton(onPressed: _answer, child: Text(widget.action)),
+    ],
+  );
 }
 
 /// Asks a question with two answers. Going back means [no].

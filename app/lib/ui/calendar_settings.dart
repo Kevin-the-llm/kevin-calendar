@@ -1,0 +1,157 @@
+// The settings of one calendar, and how to make a new one.
+import 'package:material_ui/material_ui.dart';
+
+import '../data/calendar_data.dart';
+import '../data/models.dart';
+import 'dates.dart';
+import 'editor_rows.dart';
+import 'event_colours.dart';
+import 'look.dart';
+import 'pickers.dart';
+import 'setting_rows.dart';
+import 'widgets.dart';
+import 'zone_picker.dart';
+
+/// Asks for a name, makes the calendar and opens its settings.
+Future<void> addCalendar(BuildContext context, CalendarData data) async {
+  final name = await askText(context, title: 'New calendar', text: '', action: 'Add');
+  if (name == null || name.isEmpty || !context.mounted) return;
+  final colour = _pickUnusedColour(data.calendars);
+  final calendar = await callHome(context, () => data.createCalendar(name, colour));
+  if (calendar == null || !context.mounted) return;
+  await openCalendarSettings(context, data, calendar);
+}
+
+/// The first colour that no other calendar has, so that they can be told apart.
+String _pickUnusedColour(List<Calendar> calendars) {
+  final usedColours = {for (final calendar in calendars) calendar.colour};
+  for (final colour in lightEventColours.keys) {
+    if (!usedColours.contains(colour)) return colour;
+  }
+  return lightEventColours.keys.first;
+}
+
+Future<void> openCalendarSettings(BuildContext context, CalendarData data, Calendar calendar) =>
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => CalendarSettingsScreen(data: data, calendarId: calendar.id),
+      ),
+    );
+
+/// One calendar's settings. Each change is saved as it is made.
+class CalendarSettingsScreen extends StatelessWidget {
+  const CalendarSettingsScreen({super.key, required this.data, required this.calendarId});
+
+  final CalendarData data;
+  final String calendarId;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: data,
+    builder: (context, _) {
+      final calendar = data.findCalendar(calendarId);
+      return Scaffold(
+        appBar: AppBar(title: Text(calendar?.name ?? 'Calendar')),
+        body: SafeArea(
+          child: calendar == null
+              ? const Center(child: Text('This calendar was deleted.'))
+              : _buildSettings(context, calendar),
+        ),
+      );
+    },
+  );
+
+  Widget _buildSettings(BuildContext context, Calendar calendar) => Center(
+    child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 640),
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          EditorCard(
+            rows: [
+              SettingRow(
+                name: 'Name',
+                value: calendar.name,
+                onTap: () => _changeName(context, calendar),
+              ),
+              EditorRow(
+                onTap: () => _changeColour(context, calendar),
+                hasMarkSpace: false,
+                trailing: ColourMark(colour: calendar.colour),
+                child: const Text('Colour'),
+              ),
+              SettingRow(
+                name: 'Description',
+                value: calendar.description.isEmpty ? 'None' : calendar.description,
+                onTap: () => _changeDescription(context, calendar),
+              ),
+              SettingRow(
+                name: 'Time zone',
+                value: zoneWords(calendar.timeZone),
+                onTap: () => _changeZone(context, calendar),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton(
+              style: OutlinedButton.styleFrom(foregroundColor: context.palette.dangerInk),
+              onPressed: () => _delete(context, calendar),
+              child: const Text('Delete calendar'),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Future<void> _change(BuildContext context, Calendar calendar, String name, Object value) =>
+      callHome(context, () => data.changeCalendar(calendar, {name: value}));
+
+  Future<void> _changeName(BuildContext context, Calendar calendar) async {
+    final name = await askText(context, title: 'Name', text: calendar.name, action: 'Save');
+    if (name == null || name.isEmpty || !context.mounted) return;
+    await _change(context, calendar, 'name', name);
+  }
+
+  Future<void> _changeDescription(BuildContext context, Calendar calendar) async {
+    final description = await askText(
+      context,
+      title: 'Description',
+      text: calendar.description,
+      action: 'Save',
+      isLong: true,
+    );
+    if (description == null || !context.mounted) return;
+    await _change(context, calendar, 'description', description);
+  }
+
+  Future<void> _changeZone(BuildContext context, Calendar calendar) async {
+    final zone = await pickZone(context, data, data.today);
+    if (zone == null || !context.mounted) return;
+    await _change(context, calendar, 'time_zone', zone);
+  }
+
+  Future<void> _changeColour(BuildContext context, Calendar calendar) async {
+    final choice = await pickColour(context, calendar.colour);
+    if (choice == null || !context.mounted) return;
+    await callHome(context, () => data.changeMyCalendar(calendar, {'colour': choice.colour}));
+  }
+
+  Future<void> _delete(BuildContext context, Calendar calendar) async {
+    final deletes = await askYesOrNo(
+      context,
+      question: 'Delete ${calendar.name} with all its events? This can not be undone.',
+      yes: 'Delete',
+      no: 'Keep it',
+    );
+    if (!deletes || !context.mounted) return;
+    final navigator = Navigator.of(context);
+    final isDeleted = await callHome(context, () async {
+      await data.deleteCalendar(calendar);
+      return true;
+    });
+    if (isDeleted != null) navigator.pop();
+  }
+}

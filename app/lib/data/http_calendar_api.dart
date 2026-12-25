@@ -56,6 +56,18 @@ class HttpCalendarApi implements CalendarApi {
   );
 
   @override
+  Future<Calendar> createCalendar(Map<String, Object?> fields) =>
+      _call('POST', '/v1/calendars', Calendar.fromJson, body: fields);
+
+  @override
+  Future<Calendar> changeCalendar(String calendarId, Map<String, Object?> changes) =>
+      _call('PATCH', '/v1/calendars/$calendarId', Calendar.fromJson, body: changes);
+
+  @override
+  Future<void> deleteCalendar(String calendarId) =>
+      _call('DELETE', '/v1/calendars/$calendarId', (_) {});
+
+  @override
   Future<Calendar> changeMyCalendar(String calendarId, Map<String, Object?> changes) =>
       _call('PUT', '/v1/calendars/$calendarId/mine', Calendar.fromJson, body: changes);
 

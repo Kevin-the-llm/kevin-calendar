@@ -403,12 +403,7 @@ class _EventEditorState extends State<EventEditor> {
     if (rule != null) setState(() => _draft.rrule = rule.write());
   }
 
-  Calendar? get _calendar {
-    for (final calendar in widget.data.calendars) {
-      if (calendar.id == _draft.calendarId) return calendar;
-    }
-    return null;
-  }
+  Calendar? get _calendar => widget.data.findCalendar(_draft.calendarId);
 
   Widget _buildCalendar() => EditorChoice<String>(
     mark: ColourMark(colour: _calendar?.colour ?? 'grey'),
@@ -424,7 +419,11 @@ class _EventEditorState extends State<EventEditor> {
       icon: Icons.palette_outlined,
       label: 'Colour',
       onTap: () async {
-        final choice = await pickColour(context, _draft.colour, _calendar?.colour ?? 'grey');
+        final choice = await pickColour(
+          context,
+          _draft.colour,
+          calendarColour: _calendar?.colour ?? 'grey',
+        );
         if (choice != null) setState(() => _draft.colour = choice.colour);
       },
       trailing: colour == null ? null : ColourMark(colour: colour),

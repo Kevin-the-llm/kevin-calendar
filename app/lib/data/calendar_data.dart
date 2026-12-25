@@ -545,6 +545,14 @@ class CalendarData extends ChangeNotifier {
     return oldMoment.add(clockTime.difference(readDayOrClockTime(oldTime)));
   }
 
+  /// Null when the person doesn't have it any more.
+  Calendar? findCalendar(String calendarId) {
+    for (final calendar in calendars) {
+      if (calendar.id == calendarId) return calendar;
+    }
+    return null;
+  }
+
   /// Where a new event goes unless the person picks another calendar.
   Calendar? get defaultCalendar {
     for (final calendar in calendars) {
@@ -554,9 +562,42 @@ class CalendarData extends ChangeNotifier {
   }
 
   Future<void> setShown(Calendar calendar, bool shown) => _callHome(() async {
-    final changed = await api.changeMyCalendar(calendar.id, {'shown': shown});
-    calendars = [for (final it in calendars) it.id == changed.id ? changed : it];
+    _replaceCalendar(await api.changeMyCalendar(calendar.id, {'shown': shown}));
   });
+
+  void _replaceCalendar(Calendar changed) {
+    calendars = [for (final it in calendars) it.id == changed.id ? changed : it];
+  }
+
+  /// Makes a calendar. This and the next three throw when home can't be reached
+  /// or refuses, so the screen that asked can say so.
+  Future<Calendar> createCalendar(String name, String colour) async {
+    final calendar = await api.createCalendar({'name': name, 'colour': colour});
+    await refresh();
+    return calendar;
+  }
+
+  /// Changes a calendar for everyone who has it, by the API's names.
+  Future<void> changeCalendar(Calendar calendar, Map<String, Object?> changes) async {
+    _replaceCalendar(await api.changeCalendar(calendar.id, changes));
+    _notify();
+  }
+
+  /// Changes how a calendar looks and reminds in the person's own list.
+  Future<void> changeMyCalendar(Calendar calendar, Map<String, Object?> changes) async {
+    _replaceCalendar(await api.changeMyCalendar(calendar.id, changes));
+    _notify();
+  }
+
+  Future<void> deleteCalendar(Calendar calendar) async {
+    await api.deleteCalendar(calendar.id);
+    calendars = [
+      for (final it in calendars)
+        if (it.id != calendar.id) it,
+    ];
+    _notify();
+    await refresh();
+  }
 
   /// What happens from [firstDay] until before [dayAfter], in calendars that
   /// are ticked. The earliest is first, and the longest of those.

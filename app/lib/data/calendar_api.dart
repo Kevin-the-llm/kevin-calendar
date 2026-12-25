@@ -62,6 +62,15 @@ abstract class CalendarApi {
   /// of the settings.
   Future<Settings> changeSettings(Map<String, Object?> changes);
 
+  /// Makes a calendar of the person's own. The names in [fields] are the API's.
+  Future<Calendar> createCalendar(Map<String, Object?> fields);
+
+  /// Changes a calendar for everyone who has it.
+  Future<Calendar> changeCalendar(String calendarId, Map<String, Object?> changes);
+
+  /// Deletes a calendar with everything in it.
+  Future<void> deleteCalendar(String calendarId);
+
   /// Changes how a calendar looks in this person's list. The names in
   /// [changes] are the API's.
   Future<Calendar> changeMyCalendar(String calendarId, Map<String, Object?> changes);

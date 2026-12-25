@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/calendar_api.dart';
 import '../data/calendar_data.dart';
 import '../data/models.dart';
+import 'calendar_settings.dart';
 import 'event_colours.dart';
 import 'look.dart';
 
@@ -34,6 +35,17 @@ class SidePanel extends StatelessWidget {
                     calendar: calendar,
                     onChanged: (shown) => data.setShown(calendar, shown),
                   ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      onPressed: () => addCalendar(context, data),
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text('Add calendar'),
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

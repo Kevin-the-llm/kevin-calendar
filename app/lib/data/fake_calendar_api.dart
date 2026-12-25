@@ -4,6 +4,7 @@ import 'calendar_api.dart';
 import 'days.dart';
 import 'demo_events.dart';
 import 'demo_series.dart';
+import 'event_draft.dart';
 import 'home_http.dart';
 import 'live_connection.dart';
 import 'models.dart';
@@ -64,6 +65,34 @@ class FakeCalendarApi implements CalendarApi {
 
   @override
   OpenLive? get openLive => null;
+
+  @override
+  Future<Calendar> createCalendar(Map<String, Object?> fields) async {
+    _checkHome();
+    final calendar = Calendar(
+      id: 'c_${newEventId()}',
+      name: fields['name']! as String,
+      colour: fields['colour']! as String,
+      timeZone: _settings.timeZone,
+      position: _calendars.length,
+      reminders: const [30],
+    );
+    return _calendars[calendar.id] = calendar;
+  }
+
+  @override
+  Future<Calendar> changeCalendar(String calendarId, Map<String, Object?> changes) =>
+      changeMyCalendar(calendarId, changes);
+
+  @override
+  Future<void> deleteCalendar(String calendarId) async {
+    _checkHome();
+    if (_calendars.length == 1) {
+      throw const CalendarRefused('You need at least one calendar. Make another one first.');
+    }
+    _calendars.remove(calendarId);
+    _events.removeWhere((_, event) => event.calendarId == calendarId);
+  }
 
   @override
   Future<Calendar> changeMyCalendar(String calendarId, Map<String, Object?> changes) async {
