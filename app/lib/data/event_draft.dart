@@ -18,6 +18,7 @@ class EventDraft {
     this.colour,
     this.busy = true,
     this.visibility = 'default',
+    this.rrule,
   });
 
   /// [ownTimeZone] is for an all-day event that becomes a timed one.
@@ -36,6 +37,7 @@ class EventDraft {
       colour: event.colour,
       busy: event.busy,
       visibility: event.visibility,
+      rrule: event.rrule,
     );
   }
 
@@ -57,6 +59,9 @@ class EventDraft {
   String? colour;
   bool busy;
   String visibility;
+
+  /// How it repeats, as the API writes it, or null.
+  String? rrule;
 
   /// Moves the start. The end moves along, so the length stays.
   void moveStart(DateTime newStart) {
@@ -109,15 +114,17 @@ class EventDraft {
     colour: colour,
     busy: busy,
     visibility: visibility,
+    rrule: rrule,
   );
 
   /// The fields that differ from [event], by their API names.
   Map<String, Object?> changesFrom(Event event) {
+    // The service looks after these.
+    const notTyped = {'revision', 'status', 'series_id', 'recurrence_id'};
     final before = event.toJson();
     final changes = <String, Object?>{};
     toEvent(event.id).toJson().forEach((name, value) {
-      final isTyped = name != 'revision' && name != 'status';
-      if (isTyped && before[name] != value) changes[name] = value;
+      if (!notTyped.contains(name) && before[name] != value) changes[name] = value;
     });
     return changes;
   }
