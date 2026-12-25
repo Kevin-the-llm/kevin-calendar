@@ -7,7 +7,7 @@ info:
   version: "0.1.0"
   description: >
     What a PERSON can see and do with their calendars. Every call except
-    /v1/health carries the person's Kevin login (Authorization: Bearer
+    /v1/health and /feeds carries the person's Kevin login (Authorization: Bearer
     <chat token>); the service asks LibreChat (GET /api/user) whose login it
     is. A missing, expired or unknown login gets 401.
 
@@ -304,6 +304,7 @@ paths:
                   - $ref: "#/components/schemas/ImportPreview"
                   - $ref: "#/components/schemas/ImportReport"
         "400": {$ref: "#/components/responses/Bad"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/Missing"}
         "413":
           description: The file is larger than 10 MB. The message is safe to show.
@@ -338,6 +339,112 @@ paths:
             text/calendar:
               schema: {type: string}
         "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/calendars/{id}/feed:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Make the calendar's secret address, or a new one in place of the old one.
+      description: >
+        Another calendar app can show the calendar with it. The old address stops
+        working. The service keeps only a hash, so this answer is the only one
+        with the address in it. It takes no Idempotency-Key, because the service
+        keeps the answers of the calls that do.
+      responses:
+        "200":
+          description: The address.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SecretAddress"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+    delete:
+      summary: Remove the secret address. It stops working at once.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Removed, or there was none.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Done"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /feeds/{token}.ics:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema: {type: string}
+    get:
+      summary: A calendar as an iCalendar file, for other calendar apps.
+      description: No login. The token in the address is the key.
+      security: []
+      responses:
+        "200":
+          description: The file, with all details but without anyone's reminders.
+          content:
+            text/calendar:
+              schema: {type: string}
+        "404": {$ref: "#/components/responses/Missing"}
+
+  /v1/subscriptions:
+    post:
+      summary: Show a calendar from an address, or the holidays of a country.
+      description: >
+        The service reads the address before it answers, which can take 20
+        seconds. When that doesn't work, no calendar is made and the 400 says why.
+        After that it reads the address again by itself.
+
+
+        Nobody can change the events in such a calendar: that gets 403. To stop,
+        delete the calendar.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/NewSubscription"}
+      responses:
+        "201":
+          description: Made. It is last in the person's list.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Calendar"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/subscriptions/{id}/refresh:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Read a subscription's address now. The id is that of the calendar.
+      responses:
+        "200":
+          description: The calendar. Its subscription has a problem if that didn't work.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Calendar"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/holidays:
+    get:
+      summary: The countries whose holidays the service knows.
+      responses:
+        "200":
+          description: The countries, by name.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/HolidayCountries"}
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
@@ -429,6 +536,7 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/Event"}
         "400": {$ref: "#/components/responses/Bad"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/Missing"}
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
@@ -487,6 +595,7 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/Event"}
         "400": {$ref: "#/components/responses/Bad"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/Missing"}
         "409":
           description: Changed or deleted elsewhere. The body has the event as it is now.
@@ -511,6 +620,7 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Done"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/Missing"}
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
@@ -530,6 +640,7 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Event"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/Missing"}
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
@@ -621,6 +732,14 @@ components:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
           example: {error: not found}
+    NotAllowed:
+      description: >
+        The calendar is a subscription, so nobody can change its events or give out
+        an address for it. The body's code is read_only.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: Nobody can change this calendar here. It comes from somewhere else., code: read_only}
     LoginCheckDown:
       description: >
         The service couldn't ask LibreChat whose login this is (LibreChat is
@@ -747,8 +866,10 @@ components:
         time_zone: {type: string, example: Europe/Paris}
         kind:
           type: string
-          description: Treat an unknown kind as own.
-          enum: [own]
+          description: >
+            own is for a calendar that people fill in here. Nobody can change the
+            events of a subscription. Treat an unknown kind as own.
+          enum: [own, subscription]
         role:
           type: string
           description: What the person may do with it. Treat an unknown role as read.
@@ -762,6 +883,91 @@ components:
         reminders_all_day:
           description: The same for its all-day events.
           allOf: [{$ref: "#/components/schemas/Reminders"}]
+        subscription: {$ref: "#/components/schemas/Subscription"}
+        has_secret_address:
+          type: boolean
+          description: Whether other apps can read it at a secret address.
+
+    Subscription:
+      description: Where a calendar's events come from. Null for an own calendar.
+      type: object
+      nullable: true
+      required: [source, refresh_hours, refreshed_at, problem]
+      properties:
+        source:
+          type: string
+          description: The host of its address, or the country of its holidays. The whole address can be a secret.
+          example: calendar.google.com
+        refresh_hours: {type: integer, minimum: 1, maximum: 168}
+        refreshed_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When its address was last read well.
+        problem:
+          type: string
+          nullable: true
+          description: Why the last try didn't work, in plain words. Null when it did.
+
+    NewSubscription:
+      description: Either url or holidays.
+      type: object
+      required: [colour]
+      properties:
+        url:
+          type: string
+          maxLength: 2000
+          description: Starts with https:// or webcal://.
+        holidays:
+          type: object
+          required: [country]
+          properties:
+            country: {type: string, example: FR}
+            region: {type: string, nullable: true, description: Adds the days that only this region has.}
+            language: {type: string, nullable: true, description: The country's own when it is left out.}
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The calendar's own name when it is left out.
+        colour: {$ref: "#/components/schemas/Colour"}
+
+    HolidayCountries:
+      type: object
+      required: [countries]
+      properties:
+        countries:
+          type: array
+          items:
+            type: object
+            required: [code, name, languages, regions]
+            properties:
+              code: {type: string, example: FR}
+              name: {type: string, example: France}
+              languages:
+                type: array
+                description: The country's own first. Empty when there is no choice.
+                items: {$ref: "#/components/schemas/CodeAndName"}
+              regions:
+                type: array
+                description: The parts of the country with holidays of their own.
+                items: {$ref: "#/components/schemas/CodeAndName"}
+
+    CodeAndName:
+      type: object
+      required: [code, name]
+      properties:
+        code: {type: string}
+        name: {type: string}
+
+    SecretAddress:
+      type: object
+      required: [path]
+      properties:
+        path:
+          type: string
+          description: Comes after the address of the service. Whoever has it can read the calendar.
+          example: /feeds/Zk3vX0b2.ics
 
     Reminders:
       type: array
@@ -792,6 +998,11 @@ components:
         name: {type: string, minLength: 1, maxLength: 200}
         description: {type: string, maxLength: 8000}
         time_zone: {type: string}
+        refresh_hours:
+          type: integer
+          minimum: 1
+          maximum: 168
+          description: How often the address of a subscription is read. Only for those.
 
     NewCalendar:
       description: The time zone is the person's own when it is left out.
