@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.10.0...v0.11.0) (2026-12-25)
+
+
+### Features
+
+* change events away from home ([#29](https://github.com/Kevin-the-llm/kevin-calendar/issues/29)) ([379704b](https://github.com/Kevin-the-llm/kevin-calendar/commit/379704b3985ff85870767648cb000eabc7b60835))
+
 ## [0.10.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.9.0...v0.10.0) (2026-12-25)
 
 
