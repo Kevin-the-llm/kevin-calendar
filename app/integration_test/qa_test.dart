@@ -139,6 +139,23 @@ Future<void> _renameAnEvent(WidgetTester tester) async {
   await _waitFor(tester, find.text('Post cards'));
 }
 
+/// Makes an event that happens every day, and deletes all of it.
+Future<void> _repeatAnEvent(WidgetTester tester) async {
+  await _tapWhenShown(tester, _createButton());
+  await _waitFor(tester, find.text('New event'));
+  await _type(tester, find.widgetWithText(TextField, 'Title'), 'Water plants');
+  await _tapWhenShown(tester, find.text('All day'));
+  await _tapWhenShown(tester, find.text("Doesn't repeat"));
+  await _tapWhenShown(tester, find.widgetWithText(MenuItemButton, 'Every day'));
+  await _save(tester);
+  await _tapWhenShown(tester, find.text('Water plants').first);
+  await _waitFor(tester, find.text('Every day'));
+  await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.delete_outline));
+  await _tapWhenShown(tester, find.text('All events'));
+  await _tapWhenShown(tester, find.text('Delete'));
+  await _waitUntilGone(tester, find.text('Water plants'));
+}
+
 /// Looks at each view, and goes back to the one that the app starts with.
 Future<void> _seeEveryView(WidgetTester tester) async {
   await _pickView(tester, 'Month');
@@ -223,6 +240,7 @@ void main() {
     await _readAnEvent(tester);
     await _createAndDeleteAnEvent(tester);
     await _renameAnEvent(tester);
+    await _repeatAnEvent(tester);
     await _seeEveryView(tester);
     await _hideACalendar(tester);
     await _chooseDarkTheme(tester);

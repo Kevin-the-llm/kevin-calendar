@@ -1,15 +1,19 @@
 // The page where a person fills in an event, new or not.
 import 'package:material_ui/material_ui.dart';
 
+import '../data/calendar_api.dart';
 import '../data/calendar_data.dart';
 import '../data/days.dart';
 import '../data/event_draft.dart';
 import '../data/models.dart';
+import '../data/repeat_rule.dart';
 import 'dates.dart';
 import 'editor_rows.dart';
 import 'event_colours.dart';
 import 'look.dart';
 import 'pickers.dart';
+import 'repeat_picker.dart';
+import 'repeat_words.dart';
 import 'widgets.dart';
 import 'zone_picker.dart';
 
@@ -29,18 +33,31 @@ DateTime nextHalfHour(CalendarData data, DateTime day) {
   return day.add(Duration(minutes: (sinceMidnight ~/ 30 + 1) * 30));
 }
 
-/// Opens the editor. [event] is null for a new event.
-Future<void> openEditor(BuildContext context, CalendarData data, EventDraft draft, {Event? event}) {
+/// Opens the editor. [event] is null for a new event. [instance] is where the
+/// person opened it from.
+Future<void> openEditor(
+  BuildContext context,
+  CalendarData data,
+  EventDraft draft, {
+  Event? event,
+  Instance? instance,
+}) {
   return Navigator.of(context).push(
     MaterialPageRoute<void>(
       fullscreenDialog: true,
-      builder: (_) => EventEditor(data: data, draft: draft, event: event),
+      builder: (_) => EventEditor(data: data, draft: draft, event: event, instance: instance),
     ),
   );
 }
 
 class EventEditor extends StatefulWidget {
-  const EventEditor({super.key, required this.data, required this.draft, this.event});
+  const EventEditor({
+    super.key,
+    required this.data,
+    required this.draft,
+    this.event,
+    this.instance,
+  });
 
   final CalendarData data;
 
@@ -49,6 +66,9 @@ class EventEditor extends StatefulWidget {
 
   /// The event as it was saved, or null for a new one.
   final Event? event;
+
+  /// Which time of a repeating event the person opened.
+  final Instance? instance;
 
   @override
   State<EventEditor> createState() => _EventEditorState();
@@ -97,8 +117,10 @@ class _EventEditorState extends State<EventEditor> {
       showMessage(context, problem);
       return;
     }
+    final covers = await _askScope();
+    if (covers == null || !mounted) return;
     setState(() => _isSaving = true);
-    final saved = await callHome(context, _send);
+    final saved = await callHome(context, () => _send(covers));
     if (!mounted) return;
     if (saved == null) {
       setState(() => _isSaving = false);
@@ -108,11 +130,34 @@ class _EventEditorState extends State<EventEditor> {
     Navigator.of(context).pop();
   }
 
-  Future<Event> _send() async {
+  Future<Event> _send(RepeatScope covers) async {
     final event = widget.event;
     if (event == null) return widget.data.createEvent(_draft.toEvent(_newId));
     final changes = _draft.changesFrom(event);
-    return changes.isEmpty ? event : widget.data.changeEvent(event, changes);
+    if (changes.isEmpty) return event;
+    return widget.data.changeEvent(event, changes, instance: widget.instance, covers: covers);
+  }
+
+  /// Asks what the change covers when the event repeats. Returns null when the
+  /// person goes back.
+  Future<RepeatScope?> _askScope() async {
+    final event = widget.event;
+    if (event == null || widget.instance?.seriesId == null) return RepeatScope.one;
+    final changes = _draft.changesFrom(event).keys.toSet();
+    if (changes.isEmpty) return RepeatScope.one;
+    // One event can't repeat by itself, or leave the calendar of its series.
+    final isForSeries = changes.contains('rrule') || changes.contains('calendar_id');
+    final isOnlyColour = changes.length == 1 && changes.contains('colour');
+    return askRepeatScope(
+      context,
+      title: 'Change repeating event',
+      action: 'Save',
+      choices: [
+        if (!isForSeries) RepeatScope.one,
+        if (!isOnlyColour) RepeatScope.following,
+        RepeatScope.all,
+      ],
+    );
   }
 
   /// Turns "All day" on or off. An all-day event has no times to go back to.
@@ -202,6 +247,8 @@ class _EventEditorState extends State<EventEditor> {
       if (_draft.allDay || dayOf(_draft.end) != dayOf(_draft.start)) _buildEndDay(),
       EditorSwitch(label: 'All day', value: _draft.allDay, onChanged: _setAllDay),
       if (!_draft.allDay) ..._buildZones(),
+      // An occurrence that was changed by itself has no rule of its own.
+      if (widget.event?.seriesId == null) _buildRepeat(),
       EditorText(icon: Icons.place_outlined, hint: 'Add a place', controller: _location),
       _buildCalendar(),
       EditorText(
@@ -311,6 +358,42 @@ class _EventEditorState extends State<EventEditor> {
     final zone = await pickZone(context, widget.data, _draft.end);
     if (zone == null) return;
     setState(() => _draft.endTimeZone = zone == _draft.timeZone ? null : zone);
+  }
+
+  Widget _buildRepeat() {
+    final rrule = _draft.rrule;
+    return MenuAnchor(
+      menuChildren: [
+        MenuItemButton(
+          onPressed: () => setState(() => _draft.rrule = null),
+          child: const Text("Doesn't repeat"),
+        ),
+        for (final rule in listCommonRules(_draft.start))
+          MenuItemButton(
+            onPressed: () => setState(() => _draft.rrule = rule.write()),
+            // The words wrap when they are wider than a phone.
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width - 80),
+              child: Text(repeatWords(rule.write(), _draft.start)),
+            ),
+          ),
+        MenuItemButton(onPressed: _pickOwnRule, child: const Text('Custom…')),
+      ],
+      builder: (context, menu, _) => EditorRow(
+        icon: Icons.repeat,
+        label: 'Repeat',
+        onTap: () => menu.isOpen ? menu.close() : menu.open(),
+        trailing: const EditorIcon(Icons.keyboard_arrow_down),
+        child: Text(rrule == null ? "Doesn't repeat" : repeatWords(rrule, _draft.start)),
+      ),
+    );
+  }
+
+  Future<void> _pickOwnRule() async {
+    final rrule = _draft.rrule;
+    final oldRule = rrule == null ? null : RepeatRule.read(rrule);
+    final rule = await pickRepeatRule(context, widget.data, _draft.start, oldRule);
+    if (rule != null) setState(() => _draft.rrule = rule.write());
   }
 
   Calendar? get _calendar {

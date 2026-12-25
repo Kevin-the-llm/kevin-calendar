@@ -44,27 +44,39 @@ class HttpCalendarApi implements CalendarApi {
   );
 
   @override
-  Future<Event> event(String eventId) => _call('GET', '/v1/events/$eventId', Event.fromJson);
+  Future<Event> event(String eventId, {String? recurrenceId}) =>
+      _call('GET', '/v1/events/$eventId${_occurrence(recurrenceId)}', Event.fromJson);
 
   @override
   Future<Event> createEvent(Event event) =>
       _call('POST', '/v1/events', Event.fromJson, body: event.toJson());
 
   @override
-  Future<Event> changeEvent(String eventId, int baseRevision, Map<String, Object?> changes) =>
-      _call(
-        'PATCH',
-        '/v1/events/$eventId',
-        Event.fromJson,
-        body: {...changes, 'base_revision': baseRevision},
-      );
+  Future<Event> changeEvent(
+    String eventId,
+    int baseRevision,
+    Map<String, Object?> changes, {
+    EventScope? scope,
+  }) => _call(
+    'PATCH',
+    '/v1/events/$eventId${_scope(scope)}',
+    Event.fromJson,
+    body: {...changes, 'base_revision': baseRevision},
+  );
 
   @override
-  Future<void> deleteEvent(String eventId) => _call('DELETE', '/v1/events/$eventId', (_) {});
+  Future<void> deleteEvent(String eventId, {EventScope? scope}) =>
+      _call('DELETE', '/v1/events/$eventId${_scope(scope)}', (_) {});
 
   @override
-  Future<Event> restoreEvent(String eventId) =>
-      _call('POST', '/v1/events/$eventId/restore', Event.fromJson);
+  Future<Event> restoreEvent(String eventId, {String? recurrenceId}) =>
+      _call('POST', '/v1/events/$eventId/restore${_occurrence(recurrenceId)}', Event.fromJson);
+
+  /// The query that names an occurrence, or nothing.
+  String _occurrence(String? recurrenceId) => recurrenceId == null ? '' : '?at=$recurrenceId';
+
+  String _scope(EventScope? scope) =>
+      scope == null ? '' : '?scope=${scope.covers.apiName}&at=${scope.recurrenceId}';
 
   @override
   Future<List<Zone>> zones(DateTime day) => _call(

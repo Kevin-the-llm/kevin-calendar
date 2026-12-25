@@ -184,14 +184,16 @@ class EditorText extends StatelessWidget {
 class EditorChoice<T> extends StatelessWidget {
   const EditorChoice({
     super.key,
-    required this.mark,
+    this.mark,
     required this.label,
     required this.value,
     required this.choices,
     required this.onChanged,
+    this.hasMarkSpace = true,
   });
 
-  final Widget mark;
+  final Widget? mark;
+  final bool hasMarkSpace;
   final String label;
   final T value;
   final Map<T, String> choices;
@@ -209,6 +211,7 @@ class EditorChoice<T> extends StatelessWidget {
     ],
     builder: (context, menu, _) => EditorRow(
       mark: mark,
+      hasMarkSpace: hasMarkSpace,
       label: label,
       onTap: () => menu.isOpen ? menu.close() : menu.open(),
       trailing: const EditorIcon(Icons.keyboard_arrow_down),

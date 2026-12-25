@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'days.dart';
 import 'models.dart';
+import 'repeat_rule.dart';
 
 /// An event while the person fills it in. Nothing is saved from here.
 class EventDraft {
@@ -63,8 +64,13 @@ class EventDraft {
   /// How it repeats, as the API writes it, or null.
   String? rrule;
 
-  /// Moves the start. The end moves along, so the length stays.
+  /// Moves the start. The end moves along, so the length stays, and "every
+  /// Monday" becomes "every Tuesday" with it.
   void moveStart(DateTime newStart) {
+    final rrule = this.rrule;
+    if (rrule != null && dayOf(newStart) != dayOf(start)) {
+      this.rrule = RepeatRule.read(rrule)?.movedWith(start, newStart).write() ?? rrule;
+    }
     end = end.add(newStart.difference(start));
     start = newStart;
   }
@@ -96,6 +102,10 @@ class EventDraft {
     if (allDay && dayOf(end).isBefore(dayOf(start))) return 'It ends before it starts.';
     // With two zones only the service can tell.
     if (!allDay && endTimeZone == null && end.isBefore(start)) return 'It ends before it starts.';
+    final until = rrule == null ? null : RepeatRule.read(rrule!)?.until;
+    if (until != null && until.isBefore(dayOf(start))) {
+      return 'It stops repeating before it starts.';
+    }
     return null;
   }
 

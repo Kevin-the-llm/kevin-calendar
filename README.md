@@ -6,7 +6,7 @@ server.
 
 **Status:** just started. You can sign in with your Kevin login, or try the demo
 without a server. It shows your days, weeks, months or year, and you can add,
-change and delete events. Events don't repeat yet.
+change and delete events. Events can repeat.
 
 The repo comes from
 [repo-template](https://github.com/kevin-the-llm/repo-template). An admin runs

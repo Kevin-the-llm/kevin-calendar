@@ -37,7 +37,10 @@ String shortMonthName(DateTime day) => monthName(day).substring(0, 3);
 String monthAndYear(DateTime day) => '${monthName(day)} ${day.year}';
 
 /// Like "Friday".
-String weekdayName(DateTime day) => _weekdayNames[day.weekday - 1];
+String weekdayName(DateTime day) => weekdayOf(day.weekday);
+
+/// The name of a weekday from 1 for Monday to 7 for Sunday.
+String weekdayOf(int weekday) => _weekdayNames[weekday - 1];
 
 /// Like "FRI".
 String shortWeekdayName(DateTime day) => weekdayName(day).substring(0, 3).toUpperCase();

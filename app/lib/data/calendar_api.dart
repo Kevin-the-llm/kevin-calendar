@@ -22,6 +22,28 @@ class EventConflict extends CalendarRefused {
   final bool isDeleted;
 }
 
+/// What a change to a repeating event covers.
+enum RepeatScope {
+  one('this'),
+  following('following'),
+  all('all');
+
+  const RepeatScope(this.apiName);
+
+  final String apiName;
+}
+
+/// The occurrence of a repeating event that a person changes, and what else
+/// changes with it.
+class EventScope {
+  const EventScope(this.covers, this.recurrenceId);
+
+  final RepeatScope covers;
+
+  /// The occurrence, by the recurrenceId of its [Instance].
+  final String recurrenceId;
+}
+
 /// One method per call in shared/api/openapi.yaml. Each can throw
 /// [SignInAgain], [CalendarRefused] or NotHome. Days are at 00:00 UTC.
 abstract class CalendarApi {
@@ -46,19 +68,27 @@ abstract class CalendarApi {
   /// What happens from [firstDay] until before [dayAfter], at most 400 days.
   Future<List<Instance>> instances(DateTime firstDay, DateTime dayAfter);
 
-  Future<Event> event(String eventId);
+  /// An event. With [recurrenceId], a repeating one has the start and end of
+  /// that occurrence.
+  Future<Event> event(String eventId, {String? recurrenceId});
 
   /// Saves a new event under the id that the app made for it.
   Future<Event> createEvent(Event event);
 
   /// Changes the fields named in [changes], by their API names. The person was
-  /// looking at [baseRevision]. Throws [EventConflict].
-  Future<Event> changeEvent(String eventId, int baseRevision, Map<String, Object?> changes);
+  /// looking at [baseRevision]. A repeating event needs a [scope]. Throws
+  /// [EventConflict].
+  Future<Event> changeEvent(
+    String eventId,
+    int baseRevision,
+    Map<String, Object?> changes, {
+    EventScope? scope,
+  });
 
-  Future<void> deleteEvent(String eventId);
+  Future<void> deleteEvent(String eventId, {EventScope? scope});
 
-  /// Undoes a delete.
-  Future<Event> restoreEvent(String eventId);
+  /// Undoes a delete, of one occurrence when [recurrenceId] is given.
+  Future<Event> restoreEvent(String eventId, {String? recurrenceId});
 
   /// Every time zone, with its offset on [day].
   Future<List<Zone>> zones(DateTime day);
