@@ -1,0 +1,19 @@
+{
+  "shares": [
+    {
+      "person": {
+        "id": "u_alex@example.com",
+        "name": "Alex"
+      },
+      "role": "owner"
+    },
+    {
+      "person": {
+        "id": "u_sam@example.com",
+        "name": "Sam"
+      },
+      "role": "write"
+    }
+  ],
+  "everyone": "write"
+}
