@@ -70,6 +70,16 @@ jobs:
       - name: Install Flutter 3.50
         run: scripts/install-flutter.sh >> "$GITHUB_PATH"
 
+      # Every run would get them again otherwise, until Maven Central refuses.
+      - name: Keep Gradle's downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /root/.gradle/caches/modules-2
+            /root/.gradle/wrapper
+          key: gradle-${{ hashFiles('app/pubspec.lock', 'app/android/*.kts', 'app/android/app/*.kts', 'app/android/gradle/wrapper/*.properties') }}
+          restore-keys: gradle-
+
       - name: Build the debug APK
         run: scripts/build-debug-apk.sh
 

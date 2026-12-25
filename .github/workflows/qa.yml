@@ -24,6 +24,16 @@ jobs:
       - name: Install Flutter 3.50
         run: scripts/install-flutter.sh "$HOME/flutter" >> "$GITHUB_PATH"
 
+      # Every run would get them again otherwise, until Maven Central refuses.
+      - name: Keep Gradle's downloads
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('app/pubspec.lock', 'app/android/*.kts', 'app/android/app/*.kts', 'app/android/gradle/wrapper/*.properties') }}
+          restore-keys: gradle-
+
       # Without KVM the test phone is too slow to use.
       - name: Let the test phone use KVM
         run: sudo chmod 666 /dev/kvm
