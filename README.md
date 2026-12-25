@@ -82,8 +82,9 @@ on the real model.
 
 The settings have "Send debug logs", and after a crash the app asks once. The
 person sees every line before it goes. The app's log says what the app did, with
-statuses and stack traces, and leaves out the words of calendar events. The server keeps the 50 newest reports as JSON
-files, and asks Kevin what went wrong. To read them:
+statuses and stack traces, and leaves out the words of calendar events. The server
+keeps the 50 newest reports as JSON files, and asks Kevin what went wrong. To read
+them:
 
     kubectl -n kevin exec deploy/<calendar deployment> -- ls /data/debug-reports
 

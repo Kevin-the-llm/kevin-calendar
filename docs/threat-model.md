@@ -33,8 +33,9 @@ are not kept.
 
 ## Debug reports
 
-The app's log holds event names, statuses and stack traces. A person sees every line
-before it goes, and it goes to the home server only. The note they type is kept with
+The app's log says what the app did, like `call path=/v1/sync status=200`, with stack
+traces. It leaves out the words of calendar events. A person sees every line before it
+goes, and it goes to the home server only. The note they type is kept with
 it as they wrote it, in a readable file, so it should not hold secrets. The server
 keeps the 50 newest reports.
 
