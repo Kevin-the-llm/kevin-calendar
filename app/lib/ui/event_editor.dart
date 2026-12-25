@@ -208,12 +208,13 @@ class _EventEditorState extends State<EventEditor> {
   /// Turns "All day" on or off. An all-day event has no times to go back to.
   void _setAllDay(bool allDay) {
     final hasTimes = _draft.start != dayOf(_draft.start) || _draft.end != dayOf(_draft.end);
-    if (!allDay && !hasTimes) {
-      final length = Duration(minutes: widget.data.settings.eventLengthMinutes);
-      _draft.takeTimesFrom(nextHalfHour(widget.data, widget.data.today), length);
-    }
     setState(() {
-      _draft.allDay = allDay;
+      if (!allDay && !hasTimes) {
+        final length = Duration(minutes: widget.data.settings.eventLengthMinutes);
+        _draft.takeTimesFrom(nextHalfHour(widget.data, widget.data.today), length);
+      } else {
+        _draft.setAllDay(allDay);
+      }
       // They mean something else now.
       _draft.reminders = null;
       _help?.unsure.removeAll([DraftPart.start, DraftPart.end]);

@@ -30,6 +30,33 @@ void main() {
     expect(_draftOf(_trip).changesFrom(_trip), isEmpty);
   });
 
+  // The end of an event from 11 pm on the 25th, and the day after its last day.
+  const dayAfterEachEnd = {
+    '2026-12-25T23:30': '2026-12-26',
+    '2026-12-26T00:00': '2026-12-26',
+    '2026-12-26T01:00': '2026-12-26',
+    '2026-12-27T00:00': '2026-12-27',
+    '2026-12-27T01:00': '2026-12-28',
+  };
+  for (final MapEntry(key: end, value: dayAfter) in dayAfterEachEnd.entries) {
+    test('an event until $end becomes all-day, and back', () {
+      final draft = EventDraft(
+        calendarId: 'c_family',
+        start: DateTime.utc(2026, 12, 25, 23),
+        end: readDayOrClockTime(end),
+        timeZone: 'Europe/Paris',
+      );
+
+      draft.setAllDay(true);
+      expect(draft.toEvent('party').start, '2026-12-25');
+      expect(draft.toEvent('party').end, dayAfter);
+
+      draft.setAllDay(false);
+      expect(draft.toEvent('party').start, '2026-12-25T23:00');
+      expect(draft.toEvent('party').end, end);
+    });
+  }
+
   test('reminders only count as changed when they are', () {
     final reminded = Event.fromJson({
       ..._lunch.toJson(),
@@ -169,7 +196,7 @@ void main() {
     final allDay = draft.toEvent('lunch');
     expect((allDay.start, allDay.end, allDay.timeZone), ('2026-12-26', '2026-12-27', null));
 
-    draft.allDay = false;
+    draft.setAllDay(false);
     expect(draft.changesFrom(_lunch), isEmpty);
   });
 
