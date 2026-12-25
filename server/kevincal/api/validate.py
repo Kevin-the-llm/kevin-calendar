@@ -166,6 +166,8 @@ CALENDAR_CHECKS = {
     "time_zone": time_zone,
 }
 
+SUBSCRIPTION_CHECKS = {"refresh_hours": number_between(1, 7 * 24)}
+
 MOST_REMINDERS = 5
 MINUTES_IN_A_DAY = 24 * 60
 

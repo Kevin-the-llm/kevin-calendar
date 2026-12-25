@@ -35,6 +35,15 @@ class ImportReport:
             self.notes.append({"title": title, "day": day, "skipped": skipped, "text": text})
 
 
+@dataclasses.dataclass(frozen=True)
+class _Target:
+    """The calendar that events go to, and what reads their times."""
+
+    calendar_id: str
+    reader: EventReader
+    is_subscription: bool
+
+
 class Importer:
     """Writes the events of FoundCalendars, through the EventStore."""
 
@@ -49,43 +58,73 @@ class Importer:
 
         targets holds (FoundCalendar, calendar id). start_at is how many events
         earlier calls have done."""
-        stop_at = self.clock() + SECONDS_PER_CALL
+        for _found_calendar, calendar_id in targets:
+            self.calendars.require_writable(user_id, calendar_id)
+        report, _event_ids = self._run(user_id, targets, start_at, SECONDS_PER_CALL, is_subscription=False)
+        return report
+
+    def replace(self, user_id, calendar_id, found_calendar, seconds):
+        """Makes a subscription the same as the file that it comes from.
+
+        Returns whether it got to the end in so many seconds. If not, the next try
+        is quick about the events that are there already."""
+        report, event_ids = self._run(
+            user_id, [(found_calendar, calendar_id)], 0, seconds, is_subscription=True)
+        if report.done < report.total:
+            return False
+        rows = self.database.rows(
+            "SELECT id FROM events WHERE calendar_id = ? AND series_id IS NULL", (calendar_id,))
+        for row in rows:
+            if row["id"] not in event_ids:
+                self.events.remove(row["id"])
+        return True
+
+    def _run(self, user_id, targets, start_at, seconds, is_subscription):
+        """Imports for so many seconds. Returns an ImportReport and the ids of the
+        events that are both in the file and in the calendar now."""
+        stop_at = self.clock() + seconds
         steps = []
         for found_calendar, calendar_id in targets:
             calendar = self.calendars.get(user_id, calendar_id)
             reader = EventReader(found_calendar.make_zone_finder(calendar.time_zone))
+            target = _Target(calendar_id, reader, is_subscription)
             for blocks in found_calendar.groups:
-                steps.append((reader, calendar_id, blocks))
+                steps.append((target, blocks))
         report = ImportReport(done=min(start_at, len(steps)), total=len(steps))
-        for reader, calendar_id, blocks in steps[start_at:]:
-            self._import_group(user_id, reader, calendar_id, blocks, report)
+        event_ids = set()
+        for target, blocks in steps[start_at:]:
+            event_ids.add(self._import_group(user_id, target, blocks, report))
             report.done += 1
             if self.clock() > stop_at:
                 break
-        return report
+        return report, event_ids
 
-    def _import_group(self, user_id, reader, calendar_id, blocks, report):
-        """Imports an event with its changed occurrences, or says why not."""
+    def _import_group(self, user_id, target, blocks, report):
+        """Imports an event with its changed occurrences, or notes why not.
+
+        Returns its id, or None."""
         main_block, occurrence_blocks = _find_main(blocks)
         uid = _make_uid(main_block)
         content_key = self.events.origins.make_content_key(_content_of(blocks))
         try:
             with self.database.transaction():
-                old_row, old_content_key = self.events.origins.find_event(calendar_id, uid) or (None, None)
+                # The calendar can be gone since the event before this one.
+                self.calendars.get(user_id, target.calendar_id)
+                old_row, old_content_key = self.events.origins.find_event(target.calendar_id, uid) or (None, None)
                 if old_row is not None and old_row["deleted_at"] is not None:
                     raise CannotRead("You deleted it from this calendar.")
                 if old_content_key == content_key:
                     report.unchanged += 1
-                    return
-                group = _read_group(reader, main_block, occurrence_blocks)
-                is_changed = self._write_group(user_id, calendar_id, old_row, group)
+                    return old_row["id"]
+                group = _read_group(target.reader, main_block, occurrence_blocks)
+                is_changed = self._write_group(user_id, target, old_row, group)
                 self.events.origins.write(
                     group.event_id, uid, content_key, group.main.extra, exported_uid=find_uid(main_block))
         except CannotRead as problem:
             report.skipped += 1
-            title, day = _describe(reader, main_block)
+            title, day = _describe(target.reader, main_block)
             report.add_note(title, day, str(problem), skipped=True)
-            return
+            return None
         if old_row is None:
             report.added += 1
         elif is_changed:
@@ -94,24 +133,30 @@ class Importer:
             report.unchanged += 1
         for note in group.notes:
             report.add_note(group.main.event.title, group.main.event.start[:10], note)
+        return group.event_id
 
-    def _write_group(self, user_id, calendar_id, old_row, group):
+    def _write_group(self, user_id, target, old_row, group):
         """Saves the event and its changed occurrences. Returns whether anything
         is different now."""
         group.event_id = old_row["id"] if old_row else str(uuid.uuid4())
-        event = dataclasses.replace(group.main.event, id=group.event_id, calendar_id=calendar_id)
+        event = dataclasses.replace(group.main.event, id=group.event_id, calendar_id=target.calendar_id)
         is_changed = self._save(old_row, event)
-        self._set_reminders(user_id, event.id, group.main.reminders, is_new=old_row is None)
+        if target.is_subscription:
+            recurrence_ids = [occurrence.recurrence_id for occurrence in group.occurrences]
+            is_changed |= self.events.remove_other_occurrences(event.id, recurrence_ids)
+        else:
+            self._set_reminders(user_id, event.id, group.main.reminders, is_new=old_row is None)
         for occurrence in group.occurrences:
             row = self.database.row(
                 "SELECT * FROM events WHERE series_id = ? AND recurrence_id = ?",
                 (event.id, occurrence.recurrence_id))
             occurrence_event = dataclasses.replace(
-                occurrence.event, id=row["id"] if row else str(uuid.uuid4()), calendar_id=calendar_id,
+                occurrence.event, id=row["id"] if row else str(uuid.uuid4()), calendar_id=target.calendar_id,
                 series_id=event.id, recurrence_id=occurrence.recurrence_id)
             if self._save(row, occurrence_event):
                 is_changed = True
-            self._set_reminders(user_id, occurrence_event.id, occurrence.reminders, is_new=row is None)
+            if not target.is_subscription:
+                self._set_reminders(user_id, occurrence_event.id, occurrence.reminders, is_new=row is None)
             self.events.origins.write(
                 occurrence_event.id, occurrence_event.id, "", occurrence.extra)
         if is_changed:
@@ -132,7 +177,8 @@ class Importer:
         return True
 
     def _set_reminders(self, user_id, event_id, reminders, is_new):
-        """Gives the person the reminders of the file."""
+        """Gives the person the reminders of the file. Those of a subscription are
+        its publisher's, so they never get here."""
         if reminders is None and is_new:
             return
         self.events.reminders.set(user_id, event_id, reminders)

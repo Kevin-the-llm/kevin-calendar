@@ -82,7 +82,7 @@ class CalendarImport extends ChangeNotifier {
   }
 
   /// The calendars that events can go into.
-  Iterable<Calendar> get ownCalendars => data.calendars.where((it) => it.role == 'owner');
+  Iterable<Calendar> get ownCalendars => data.changeableCalendars;
 
   void choose(int index, ImportTarget target) {
     targets = [...targets]..[index] = target;

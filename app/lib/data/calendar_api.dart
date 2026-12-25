@@ -69,6 +69,22 @@ abstract class CalendarApi {
   /// Changes a calendar for everyone who has it.
   Future<Calendar> changeCalendar(String calendarId, Map<String, Object?> changes);
 
+  /// Makes a calendar that gets its events from an address, or from a country's
+  /// holidays. The names in [fields] are the API's.
+  Future<Calendar> subscribe(Map<String, Object?> fields);
+
+  /// Reads the address of a subscription now.
+  Future<Calendar> refreshSubscription(String calendarId);
+
+  /// The countries whose holidays [subscribe] takes.
+  Future<List<HolidayCountry>> holidayCountries();
+
+  /// Makes an address at which other calendar apps can read a calendar. An older
+  /// one stops working. Only this answer has it.
+  Future<String> makeSecretAddress(String calendarId);
+
+  Future<void> removeSecretAddress(String calendarId);
+
   /// Deletes a calendar with everything in it.
   Future<void> deleteCalendar(String calendarId);
 

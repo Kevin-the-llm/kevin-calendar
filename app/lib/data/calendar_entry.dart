@@ -19,6 +19,8 @@ class CalendarEntry {
 
   String get title => instance.title.isEmpty ? '(No title)' : instance.title;
 
+  bool get canChange => calendar.canChangeEvents;
+
   String get colour => instance.colour ?? calendar.colour;
 
   /// Drawn in the row above the hours: a whole day or longer.

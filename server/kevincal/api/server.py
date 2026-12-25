@@ -12,31 +12,42 @@ import traceback
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+from ..feeds.subscriber import Subscriber
 from ..logjson import hide_id, log
 from ..metrics import Registry
 from ..store.answers import AnswerStore
-from ..store.calendars import CalendarStore, NotFound
+from ..store.calendars import CalendarStore, NotFound, ReadOnlyCalendar
 from ..store.changes import ChangeStore
 from ..store.database import Database
 from ..store.events import EventStore
 from ..store.exporter import Exporter
+from ..store.feed_tokens import FeedTokenStore
 from ..store.importer import Importer
 from ..store.series import SeriesStore
 from ..store.people import PeopleStore
-from . import file_calls, validate
+from ..store.subscriptions import SubscriptionStore
+from . import feed_calls, file_calls, validate
 from .auth import LibreChatAuth, LoginCheckDown
-from .calls import HEALTH_PATH, ROUTES
+from .calls import PATHS_WITHOUT_LOGIN, ROUTES
 from .connection import is_post_quantum
-from .errors import ApiError, bad_request, login_check_down, not_found, sign_in_again
+from .errors import ApiError, bad_request, login_check_down, not_found, read_only, sign_in_again
 from .file_answer import FileAnswer
 from .routing import compile_routes, find_route
 from .sync_calls import LIVE_PATH, LiveConnections
 
 MAX_JSON_BYTES = 2 * 1024 * 1024
 
-# These are not remembered. A file is too large for that, and does nothing when it
-# is brought in again.
-CALLS_WITHOUT_KEY = (file_calls.post_import,)
+# The calls that ignore an Idempotency-Key. Their answers are not kept.
+CALLS_WITHOUT_KEY = (
+    # A file is too large to compare, and does nothing when it comes again.
+    file_calls.post_import,
+    # The answer has a secret in it.
+    feed_calls.post_feed,
+    # Nobody else could write while these wait for another server.
+    feed_calls.post_subscription,
+    feed_calls.refresh_subscription,
+)
+
 MAX_CONNECTIONS = 200
 SLOW_CLIENT_SECONDS = 60
 CLIENT_LEFT = 499
@@ -57,6 +68,9 @@ class Services:
     series: SeriesStore
     importer: Importer
     exporter: Exporter
+    subscriptions: SubscriptionStore
+    subscriber: Subscriber
+    feed_tokens: FeedTokenStore
     changes: ChangeStore
     answers: AnswerStore
     metrics: Registry
@@ -145,7 +159,7 @@ class ApiRequest(BaseHTTPRequestHandler):
         try:
             if route is None:
                 raise _no_such_call(allowed_methods)
-            if route.template != HEALTH_PATH:
+            if route.template not in PATHS_WITHOUT_LOGIN:
                 self._sign_in()
             if route.template == LIVE_PATH:
                 route.answer(self)
@@ -155,6 +169,8 @@ class ApiRequest(BaseHTTPRequestHandler):
             self.send_error_json(error)
         except NotFound:
             self.send_error_json(not_found())
+        except ReadOnlyCalendar:
+            self.send_error_json(read_only())
         except (BrokenPipeError, ConnectionResetError):
             raise
         except Exception as error:  # Any bug must still get an answer.

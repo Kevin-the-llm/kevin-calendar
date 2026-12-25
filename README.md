@@ -35,15 +35,18 @@ Every setting is an environment variable.
 | `KEVINCAL_CHAT_URL` | LibreChat, to check logins. `https://`, or `http://` to a Service inside the cluster |
 | `KEVINCAL_OWNERS` | Whole email addresses allowed to use the calendar, comma-separated. Empty lets nobody in |
 | `KEVINCAL_STORE_KEY` | The store's encryption key. Make one with `python -m kevincal.store.crypto` |
-| `KEVINCAL_CA_FILE` | Optional: a CA file for LibreChat, if its certificate is not public |
+| `KEVINCAL_CA_FILE` | Optional: a CA file for LibreChat and allowed hosts, if their certificates are not public |
+| `KEVINCAL_HOST_ALLOWLIST` | Optional: hosts at home that a subscription may read, comma-separated. All others must be on the public internet |
 | `KEVINCAL_DB` | The store's file, default `/data/kevincal.db` |
 | `KEVINCAL_TZ` | The time zone of people who never picked one, default `TZ`, then UTC |
 | `KEVINCAL_VPN_NETS` | Your VPN's client networks, so the app can say how it connected |
 | `KEVINCAL_LOG_KEY` | Optional: the key that hides ids in the logs, so they match across restarts |
 | `KEVINCAL_PORT`, `KEVINCAL_METRICS_PORT` | The API (8080) and Prometheus `/metrics` (9100). `/metrics` has no login: never publish 9100 |
 
-The web app and the API share one host. The ingress sends `/v1/` to the service
-and everything else to the web image. The web image passes sign-in calls at
+The web app and the API share one host. The ingress sends `/v1/` and `/feeds/` to
+the service and everything else to the web image. A path under `/feeds/` is a
+secret, so keep those out of the ingress's log. Calendar files to import need a
+body size of 14 MB. The web image passes sign-in calls at
 `/kevin/api/auth/` to LibreChat at `KEVIN_CHAT_URL` (default
 `http://librechat:3080`), so the login cookie belongs to the calendar's host. It
 writes its nginx config at start, so `/etc/nginx/conf.d` must be writable.

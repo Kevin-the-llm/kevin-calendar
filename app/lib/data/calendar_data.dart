@@ -113,8 +113,11 @@ class CalendarData extends ChangeNotifier {
 
   DateTime get now => _now().toUtc();
 
+  /// The time on the person's clock at a UTC moment.
+  DateTime clockTimeAt(DateTime moment) => _zoneClock?.clockTimeAt(moment) ?? moment;
+
   /// The day on the person's clock at a UTC moment.
-  DateTime dayAt(DateTime moment) => dayOf(_zoneClock?.clockTimeAt(moment) ?? moment);
+  DateTime dayAt(DateTime moment) => dayOf(clockTimeAt(moment));
 
   /// Shows the phone's own copy, and then what is new at home. Without
   /// [listens] it doesn't wait for more, until [resume].
@@ -638,11 +641,14 @@ class CalendarData extends ChangeNotifier {
 
   /// Where a new event goes unless the person picks another calendar.
   Calendar? get defaultCalendar {
-    for (final calendar in calendars) {
-      if (calendar.role == 'owner' && calendar.shown) return calendar;
+    for (final calendar in changeableCalendars) {
+      if (calendar.shown) return calendar;
     }
-    return calendars.isEmpty ? null : calendars.first;
+    return changeableCalendars.firstOrNull;
   }
+
+  /// The calendars that events can go into.
+  Iterable<Calendar> get changeableCalendars => calendars.where((it) => it.canChangeEvents);
 
   Future<void> setShown(Calendar calendar, bool shown) => _callHome(() async {
     _replaceCalendar(await api.changeMyCalendar(calendar.id, {'shown': shown}));
@@ -652,7 +658,7 @@ class CalendarData extends ChangeNotifier {
     calendars = [for (final it in calendars) it.id == changed.id ? changed : it];
   }
 
-  /// Makes a calendar. This and the next three throw when home can't be reached
+  /// Makes a calendar. This and the next ones throw when home can't be reached
   /// or refuses, so the screen that asked can say so.
   Future<Calendar> createCalendar(
     String name,
@@ -668,6 +674,32 @@ class CalendarData extends ChangeNotifier {
     });
     await refresh();
     return calendar;
+  }
+
+  /// Makes a calendar that gets its events from somewhere else.
+  Future<Calendar> subscribe(Map<String, Object?> fields) async {
+    final calendar = await api.subscribe(fields);
+    await refresh();
+    return calendar;
+  }
+
+  /// Reads a subscription again now.
+  Future<Calendar> refreshSubscription(Calendar calendar) async {
+    final refreshed = await api.refreshSubscription(calendar.id);
+    await refresh();
+    return refreshed;
+  }
+
+  /// Makes a new secret address for a calendar and returns it.
+  Future<String> makeSecretAddress(Calendar calendar) async {
+    final address = await api.makeSecretAddress(calendar.id);
+    await refresh();
+    return address;
+  }
+
+  Future<void> removeSecretAddress(Calendar calendar) async {
+    await api.removeSecretAddress(calendar.id);
+    await refresh();
   }
 
   /// Changes a calendar for everyone who has it, by the API's names.

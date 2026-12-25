@@ -4,13 +4,18 @@ import json
 import secrets
 
 from ..models import Calendar
+from .subscriptions import describe_subscription
 
 FIRST_CALENDAR_NAME = "Personal"
 FIRST_CALENDAR_COLOUR = "indigo"
 
 SELECT_CALENDARS = (
-    "SELECT calendars.id, kind, time_zone, data, role, colour, shown, position, reminders, reminders_all_day "
-    "FROM calendars JOIN calendar_users ON calendar_id = calendars.id "
+    "SELECT calendars.id, kind, time_zone, calendars.data, role, colour, shown, position, reminders, "
+    "reminders_all_day, refresh_hours, refreshed_at, problem, subscriptions.data AS subscription_data, "
+    "feed_tokens.calendar_id IS NOT NULL AS has_secret_address "
+    "FROM calendars JOIN calendar_users ON calendar_users.calendar_id = calendars.id "
+    "LEFT JOIN subscriptions ON subscriptions.calendar_id = calendars.id "
+    "LEFT JOIN feed_tokens ON feed_tokens.calendar_id = calendars.id "
     "WHERE user_id = ? ")
 
 
@@ -20,6 +25,10 @@ class NotFound(Exception):
 
 class LastCalendar(Exception):
     """A person must keep one calendar of their own."""
+
+
+class ReadOnlyCalendar(Exception):
+    """The events come from somewhere else, so nobody can change them here."""
 
 
 class CalendarStore:
@@ -43,6 +52,16 @@ class CalendarStore:
         if self.role_for(user_id, calendar_id) != "owner":
             raise NotFound()
 
+    def require_writable(self, user_id, calendar_id):
+        """Raises an error unless the person may change the events in a calendar."""
+        row = self.database.row(
+            "SELECT kind FROM calendars JOIN calendar_users ON calendar_id = id "
+            "WHERE user_id = ? AND id = ?", (user_id, calendar_id))
+        if row is None:
+            raise NotFound()
+        if row["kind"] == "subscription":
+            raise ReadOnlyCalendar()
+
     def list(self, user_id, time_zone):
         """Returns the person's calendars. Someone without one gets their first."""
         with self.database.transaction():
@@ -58,13 +77,13 @@ class CalendarStore:
             raise NotFound()
         return self._read(row)
 
-    def create(self, user_id, name, description, time_zone, colour):
+    def create(self, user_id, name, description, time_zone, colour, kind="own"):
         """Makes a calendar at the end of the person's list."""
         calendar_id = "c_" + secrets.token_hex(12)
         with self.database.transaction():
             self.database.execute(
-                "INSERT INTO calendars (id, owner_id, kind, time_zone, data) VALUES (?, ?, 'own', ?, ?)",
-                (calendar_id, user_id, time_zone, self._seal_words(calendar_id, name, description)))
+                "INSERT INTO calendars (id, owner_id, kind, time_zone, data) VALUES (?, ?, ?, ?, ?)",
+                (calendar_id, user_id, kind, time_zone, self._seal_words(calendar_id, name, description)))
             self.database.execute(
                 "INSERT INTO calendar_users (calendar_id, user_id, role, colour, shown, position) "
                 "VALUES (?, ?, 'owner', ?, 1, ?)",
@@ -107,7 +126,8 @@ class CalendarStore:
         """Deletes a calendar with everything in it."""
         with self.database.transaction():
             self.require_owner(user_id, calendar_id)
-            if self._count_owned(user_id) == 1:
+            is_own = self.get(user_id, calendar_id).kind == "own"
+            if is_own and self._count_owned(user_id) == 1:
                 raise LastCalendar()
             members = self.database.rows(
                 "SELECT user_id FROM calendar_users WHERE calendar_id = ?", (calendar_id,))
@@ -147,7 +167,9 @@ class CalendarStore:
             shown=bool(row["shown"]),
             position=row["position"],
             reminders=json.loads(row["reminders"]),
-            reminders_all_day=json.loads(row["reminders_all_day"]))
+            reminders_all_day=json.loads(row["reminders_all_day"]),
+            subscription=describe_subscription(self.database, row),
+            has_secret_address=bool(row["has_secret_address"]))
 
 
 def _data_place(calendar_id):

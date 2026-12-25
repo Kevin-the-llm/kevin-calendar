@@ -388,7 +388,7 @@ class _DayColumn extends StatelessWidget {
     final laneWidth = (columnWidth - 9) / placed.laneCount;
     final top = heightOf(placed.start) + 1;
     final height = heightOf(placed.end) - 2 - top;
-    final hasEdges = height >= _lowestWithEdges;
+    final hasEdges = placed.entry.canChange && height >= _lowestWithEdges;
     // An event over midnight has one edge on each day.
     final hasTopEdge = hasEdges && placed.entry.startsOn(day);
     final hasBottomEdge = hasEdges && !placed.entry.end.isAfter(addDays(day, 1));
@@ -401,6 +401,7 @@ class _DayColumn extends StatelessWidget {
       height: height,
       child: DragArea(
         onStart: (inBlock, onScreen, {required byFinger}) {
+          if (!placed.entry.canChange) return;
           var part = DragPart.whole;
           // A finger is too wide for the edges. It gets handles instead.
           if (!byFinger && hasTopEdge && inBlock.dy < _edgeHeight) part = DragPart.start;

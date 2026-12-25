@@ -104,6 +104,83 @@ class Settings {
   };
 }
 
+/// Where the events of a calendar come from, when they are not made here.
+class Subscription {
+  const Subscription({
+    required this.source,
+    required this.refreshHours,
+    this.refreshedAt,
+    this.problem,
+  });
+
+  factory Subscription.fromJson(Map<String, Object?> json) {
+    final refreshedAt = json['refreshed_at'] as String?;
+    return Subscription(
+      source: json['source'] as String,
+      refreshHours: json['refresh_hours'] as int,
+      refreshedAt: refreshedAt == null ? null : DateTime.parse(refreshedAt),
+      problem: json['problem'] as String?,
+    );
+  }
+
+  /// The host of its address, or the country of its holidays.
+  final String source;
+
+  /// Home reads it again after so many hours.
+  final int refreshHours;
+
+  /// A UTC moment. Null until all of it is in.
+  final DateTime? refreshedAt;
+
+  /// Why the last try didn't work, written for the person. Null when it did.
+  final String? problem;
+
+  Map<String, Object?> toJson() => {
+    'source': source,
+    'refresh_hours': refreshHours,
+    'refreshed_at': refreshedAt == null ? null : writeMoment(refreshedAt!),
+    'problem': problem,
+  };
+}
+
+/// A country with public holidays that home knows.
+class HolidayCountry {
+  const HolidayCountry({
+    required this.code,
+    required this.name,
+    this.languages = const [],
+    this.regions = const [],
+  });
+
+  factory HolidayCountry.fromJson(Map<String, Object?> json) => HolidayCountry(
+    code: json['code'] as String,
+    name: json['name'] as String,
+    languages: readList(json['languages'], CodeAndName.fromJson),
+    regions: readList(json['regions'], CodeAndName.fromJson),
+  );
+
+  final String code;
+  final String name;
+
+  /// What the holidays can be written in, the country's own first. Empty when
+  /// there is no choice.
+  final List<CodeAndName> languages;
+
+  /// The parts of the country that have holidays of their own.
+  final List<CodeAndName> regions;
+}
+
+/// A code of the API, and its name for a person.
+class CodeAndName {
+  const CodeAndName(this.code, this.name);
+
+  factory CodeAndName.fromJson(Map<String, Object?> json) =>
+      CodeAndName(json['code'] as String, json['name'] as String);
+
+  final String code;
+  final String name;
+}
+
 /// A calendar as this person sees it.
 class Calendar {
   const Calendar({
@@ -118,6 +195,8 @@ class Calendar {
     this.position = 0,
     this.reminders = const [],
     this.allDayReminders = const [],
+    this.subscription,
+    this.hasSecretAddress = false,
   });
 
   factory Calendar.fromJson(Map<String, Object?> json) => Calendar(
@@ -132,7 +211,13 @@ class Calendar {
     position: json['position'] as int,
     reminders: _readMinutes(json['reminders']) ?? const [],
     allDayReminders: _readMinutes(json['reminders_all_day']) ?? const [],
+    subscription: _readSubscription(json['subscription']),
+    // A copy on the phone can be from before there were any.
+    hasSecretAddress: json['has_secret_address'] as bool? ?? false,
   );
+
+  static Subscription? _readSubscription(Object? json) =>
+      json == null ? null : Subscription.fromJson(json as Map<String, Object?>);
 
   final String id;
   final String name;
@@ -150,6 +235,15 @@ class Calendar {
   /// says otherwise. An all-day event starts at midnight.
   final List<int> reminders, allDayReminders;
 
+  /// Null for a calendar that people fill in here.
+  final Subscription? subscription;
+
+  /// Whether other apps can read it at a secret address.
+  final bool hasSecretAddress;
+
+  /// Whether the person can change its events.
+  bool get canChangeEvents => subscription == null;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'name': name,
@@ -162,6 +256,8 @@ class Calendar {
     'position': position,
     'reminders': reminders,
     'reminders_all_day': allDayReminders,
+    'subscription': subscription?.toJson(),
+    'has_secret_address': hasSecretAddress,
   };
 }
 

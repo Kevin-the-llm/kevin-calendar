@@ -25,6 +25,11 @@ def not_found():
     return ApiError(404, "not found")
 
 
+def read_only():
+    """The calendar comes from somewhere else, so it can't be changed here."""
+    return ApiError(403, "Nobody can change this calendar here. It comes from somewhere else.", code="read_only")
+
+
 def sign_in_again():
     """The login is missing, expired or not one of the owners'."""
     return ApiError(401, "sign in again")

@@ -20,7 +20,8 @@ class _DraggedEntry {
   late DateTime grabbedDay = days.first;
 }
 
-/// Lets [child], the block of [entry], be dragged onto a [DropDays].
+/// Lets [child], the block of [entry], be dragged onto a [DropDays], unless the
+/// person can't change it.
 class DayDraggable extends StatelessWidget {
   const DayDraggable({super.key, required this.entry, required this.days, required this.child});
 
@@ -32,6 +33,7 @@ class DayDraggable extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!entry.canChange) return child;
     final dragged = _DraggedEntry(entry, days);
     final feedback = _DraggedLabel(entry: entry);
     final paleChild = Opacity(opacity: 0.4, child: child);

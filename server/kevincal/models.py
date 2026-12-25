@@ -45,6 +45,10 @@ class Calendar:
     reminders: list
     reminders_all_day: list
 
+    # Where the events of a subscription come from, or None.
+    subscription: dict | None = None
+    has_secret_address: bool = False
+
 
 @dataclasses.dataclass(frozen=True)
 class Event:

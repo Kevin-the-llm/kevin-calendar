@@ -3,9 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import '../data/calendar_api.dart';
 import '../data/calendar_data.dart';
 import '../data/models.dart';
-import 'calendar_settings.dart';
+import 'add_calendar.dart';
 import 'event_colours.dart';
 import 'look.dart';
+import 'subscription_card.dart';
 
 /// The panel on the left on a wide screen, and the drawer on a phone.
 class SidePanel extends StatelessWidget {
@@ -21,42 +22,52 @@ class SidePanel extends StatelessWidget {
     final top = this.top;
     return ListenableBuilder(
       listenable: data,
-      builder: (context, _) => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.symmetric(vertical: 20),
-              children: [
-                if (top != null) ...[top, const SizedBox(height: 22)],
-                const PanelHeading('My calendars'),
-                for (final calendar in data.calendars)
-                  _CalendarRow(
-                    calendar: calendar,
-                    onChanged: (shown) => data.setShown(calendar, shown),
-                  ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: TextButton.icon(
-                      onPressed: () => addCalendar(context, data),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Add calendar'),
+      builder: (context, _) {
+        final otherCalendars = data.calendars.where((it) => !it.canChangeEvents);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                children: [
+                  if (top != null) ...[top, const SizedBox(height: 22)],
+                  const PanelHeading('My calendars'),
+                  for (final calendar in data.changeableCalendars) _buildRow(context, calendar),
+                  if (otherCalendars.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    const PanelHeading('Other calendars'),
+                    for (final calendar in otherCalendars) _buildRow(context, calendar),
+                  ],
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton.icon(
+                        onPressed: () => addCalendar(context, data),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: const Text('Add calendar'),
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-            child: ConnectionRow(api: data.api),
-          ),
-        ],
-      ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+              child: ConnectionRow(api: data.api),
+            ),
+          ],
+        );
+      },
     );
   }
+
+  Widget _buildRow(BuildContext context, Calendar calendar) => _CalendarRow(
+    calendar: calendar,
+    onChanged: (shown) => data.setShown(calendar, shown),
+    onProblem: () => showSubscriptionProblem(context, data, calendar),
+  );
 }
 
 /// A small title over a part of the panel.
@@ -80,13 +91,30 @@ class PanelHeading extends StatelessWidget {
 
 /// A calendar with a tick box in its colour.
 class _CalendarRow extends StatelessWidget {
-  const _CalendarRow({required this.calendar, required this.onChanged});
+  const _CalendarRow({required this.calendar, required this.onChanged, required this.onProblem});
 
   final Calendar calendar;
   final ValueChanged<bool> onChanged;
 
+  /// Called when the person taps the warning.
+  final VoidCallback onProblem;
+
   @override
   Widget build(BuildContext context) {
+    if (calendar.subscription?.problem == null) return _buildTickBox(context);
+    return Row(
+      children: [
+        Expanded(child: _buildTickBox(context)),
+        IconButton(
+          tooltip: "${calendar.name} can't be read",
+          icon: Icon(Icons.warning_amber, size: 18, color: context.palette.dangerInk),
+          onPressed: onProblem,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildTickBox(BuildContext context) {
     final colours = eventColours(context, calendar.colour);
     return MergeSemantics(
       child: Semantics(

@@ -7,6 +7,8 @@ import threading
 from .api.auth import LibreChatAuth, open_without_redirects, parse_owners
 from .api.connection import DEFAULT_VPN_NETWORKS, parse_networks
 from .api.server import Services, make_api_server, make_metrics_server
+from .feeds.fetcher import FeedFetcher, make_tls_context, parse_allowed_hosts
+from .feeds.subscriber import Subscriber
 from .housekeeping import Housekeeping
 from .logjson import log
 from .metrics import Registry
@@ -17,9 +19,11 @@ from .store.crypto import Keyring
 from .store.database import Database
 from .store.events import EventStore
 from .store.exporter import Exporter
+from .store.feed_tokens import FeedTokenStore
 from .store.importer import Importer
 from .store.people import PeopleStore
 from .store.series import SeriesStore
+from .store.subscriptions import SubscriptionStore
 from .times import known_time_zones
 
 DEFAULT_DATABASE = "/data/kevincal.db"
@@ -43,6 +47,13 @@ def make_auth(environment):
     return LibreChatAuth(chat_url, owners, open_without_redirects(ca_file))
 
 
+def make_fetcher(environment):
+    """Makes what reads the addresses of subscriptions."""
+    return FeedFetcher(
+        make_tls_context(environment.get("KEVINCAL_CA_FILE") or None),
+        parse_allowed_hosts(environment.get("KEVINCAL_HOST_ALLOWLIST", "")))
+
+
 def make_services(environment):
     """Makes everything the calls use, from the environment's settings."""
     auth = make_auth(environment)
@@ -52,6 +63,9 @@ def make_services(environment):
     changes = ChangeStore(database)
     calendars = CalendarStore(database, changes)
     events = EventStore(database, changes, calendars)
+    importer = Importer(database, calendars, events)
+    subscriptions = SubscriptionStore(database, changes)
+    metrics = Registry()
     return Services(
         auth=auth,
         database=database,
@@ -59,11 +73,14 @@ def make_services(environment):
         calendars=calendars,
         events=events,
         series=SeriesStore(database, events),
-        importer=Importer(database, calendars, events),
+        importer=importer,
         exporter=Exporter(database, calendars, events),
+        subscriptions=subscriptions,
+        subscriber=Subscriber(calendars, subscriptions, importer, make_fetcher(environment), metrics),
+        feed_tokens=FeedTokenStore(database, changes, calendars),
         changes=changes,
         answers=AnswerStore(database),
-        metrics=Registry(),
+        metrics=metrics,
         vpn_networks=parse_networks(environment.get("KEVINCAL_VPN_NETS", DEFAULT_VPN_NETWORKS)))
 
 
@@ -78,6 +95,7 @@ def main():
 
     housekeeping = Housekeeping(services.events, services.changes, services.answers)
     housekeeping.start()
+    services.subscriber.start()
 
     def stop(_signal_number, _frame):
         # shutdown() waits for serve_forever(), which runs on this thread.
@@ -88,6 +106,7 @@ def main():
     log("started", port=api_server.server_port)
     api_server.serve_forever()
     metrics_server.shutdown()
+    services.subscriber.stop()
     housekeeping.stop()
     services.database.close()
     log("stopped")

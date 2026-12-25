@@ -9,6 +9,7 @@ void main() {
   Future<void> addGarden(WidgetTester tester) async {
     await openDemo(tester, computerSize);
     await tapOn(tester, find.text('Add calendar'));
+    if (find.byType(TabBar).evaluate().isEmpty) await tapOn(tester, find.text('New calendar'));
     await tester.enterText(find.byType(TextField), 'Garden');
     await tapOn(tester, find.text('Add'));
     expect(find.byType(CalendarSettingsScreen), findsOneWidget);

@@ -12,3 +12,6 @@ tzdata==2026.6
 # Splits and folds the lines of iCalendar files, knows Outlook's zone names, and
 # writes time zones for other apps.
 icalendar==7.3.3
+
+# Works out the public holidays of countries, so no one else is asked for them.
+holidays==0.111

@@ -24,11 +24,12 @@ ZONES_UNTIL = datetime.date(2045, 1, 1)
 
 @dataclasses.dataclass
 class FileEvent:
-    """An event as it goes into a file. reminders are the ones that ring."""
+    """An event as it goes into a file. reminders are the ones that ring, or None
+    to say nothing about them."""
 
     event: Event
     uid: str
-    reminders: list
+    reminders: list | None
     has_own_reminders: bool
     extra: list
     series: Event | None = None
@@ -110,7 +111,8 @@ def _write_event(file_event, now):
         # The person gave the event a rule of their own since.
         if event.rrule is None or not is_old_rule:
             lines.append(text)
-    lines += write_alarms(file_event.reminders, file_event.has_own_reminders, write_text(event.title))
+    if file_event.reminders is not None:
+        lines += write_alarms(file_event.reminders, file_event.has_own_reminders, write_text(event.title))
     lines.append("END:VEVENT")
     return lines
 

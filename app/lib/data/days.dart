@@ -47,6 +47,9 @@ int daysBetween(DateTime firstDay, DateTime dayAfter) => dayAfter.difference(fir
 /// A day as the API writes it, like 2026-12-25.
 String writeDay(DateTime day) => day.toIso8601String().substring(0, 10);
 
+/// A moment as the API writes it, like 2026-12-25T13:00:00Z.
+String writeMoment(DateTime moment) => '${moment.toUtc().toIso8601String().substring(0, 19)}Z';
+
 /// A clock time as the API writes it, like 2026-12-25T14:00.
 String writeClockTime(DateTime clockTime) => clockTime.toIso8601String().substring(0, 16);
 

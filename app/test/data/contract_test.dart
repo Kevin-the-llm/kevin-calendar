@@ -77,6 +77,17 @@ void main() {
     }
   });
 
+  test('HolidayCountries reads its example', () {
+    final countries = _readExample('HolidayCountries')['countries'] as List;
+    final [france, japan] = [
+      for (final country in countries) HolidayCountry.fromJson(country as Map<String, Object?>),
+    ];
+
+    expect((france.code, france.name, france.languages.first.name), ('FR', 'France', 'Français'));
+    expect(france.regions.first.code, '6AE');
+    expect([...japan.languages, ...japan.regions], isEmpty);
+  });
+
   test('Event keeps every field of its example', () {
     final example = _readExample('Event');
 

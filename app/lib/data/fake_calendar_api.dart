@@ -6,6 +6,7 @@ import 'days.dart';
 import 'demo_events.dart';
 import 'demo_files.dart';
 import 'demo_series.dart';
+import 'demo_subscriptions.dart';
 import 'event_draft.dart';
 import 'home_http.dart';
 import 'live_connection.dart';
@@ -118,8 +119,63 @@ class FakeCalendarApi implements CalendarApi {
       throw const CalendarRefused('The demo can only export one calendar at a time.');
 
   @override
-  Future<Calendar> changeCalendar(String calendarId, Map<String, Object?> changes) =>
-      changeMyCalendar(calendarId, changes);
+  Future<Calendar> changeCalendar(String calendarId, Map<String, Object?> changes) {
+    final refreshHours = changes['refresh_hours'];
+    if (refreshHours == null) return changeMyCalendar(calendarId, changes);
+    final subscription = _calendars[calendarId]!.subscription!.toJson();
+    return changeMyCalendar(calendarId, {
+      'subscription': {...subscription, 'refresh_hours': refreshHours},
+    });
+  }
+
+  /// Reads nothing: the demo makes up what is in the calendar.
+  @override
+  Future<Calendar> subscribe(Map<String, Object?> fields) async {
+    _checkHome();
+    final demoSubscription = DemoSubscription.read(fields);
+    final calendar = Calendar(
+      id: 'c_${newEventId()}',
+      name: fields['name'] as String? ?? demoSubscription.name,
+      colour: fields['colour']! as String,
+      timeZone: _settings.timeZone,
+      kind: 'subscription',
+      position: _calendars.length,
+      subscription: Subscription(
+        source: demoSubscription.source,
+        refreshHours: 24,
+        refreshedAt: _now().toUtc(),
+      ),
+    );
+    for (final event in demoSubscription.makeEvents(calendar.id, _now().toLocal())) {
+      _events[event.id] = event;
+    }
+    return _calendars[calendar.id] = calendar;
+  }
+
+  @override
+  Future<Calendar> refreshSubscription(String calendarId) async {
+    _checkHome();
+    final subscription = _calendars[calendarId]!.subscription!.toJson();
+    return changeMyCalendar(calendarId, {
+      'subscription': {...subscription, 'problem': null},
+    });
+  }
+
+  @override
+  Future<List<HolidayCountry>> holidayCountries() async {
+    _checkHome();
+    return demoHolidayCountries;
+  }
+
+  @override
+  Future<String> makeSecretAddress(String calendarId) async {
+    await changeMyCalendar(calendarId, {'has_secret_address': true});
+    return 'https://calendar.example.com/feeds/${newEventId()}.ics';
+  }
+
+  @override
+  Future<void> removeSecretAddress(String calendarId) =>
+      changeMyCalendar(calendarId, {'has_secret_address': false});
 
   @override
   Future<void> deleteCalendar(String calendarId) async {
