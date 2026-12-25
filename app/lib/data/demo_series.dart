@@ -66,13 +66,33 @@ class DemoSeries {
         );
       case RepeatScope.following:
         if (scope.recurrenceId == series.start) return _changeAll(series, scope, changed);
+        final rule = _ruleForTheRest(series, scope.recurrenceId, changed.rrule);
         _endBefore(series, scope.recurrenceId);
-        final laterSeries = _save(_with(changed, {'id': newEventId(), 'revision': 1}));
+        final laterSeries = _save(
+          _with(changed, {'id': newEventId(), 'revision': 1, 'rrule': rule}),
+        );
         _moveMissing(series, laterSeries, scope.recurrenceId);
         return laterSeries;
       case RepeatScope.all:
         return _changeAll(series, scope, changed);
     }
+  }
+
+  /// The [newRule] of the events from [recurrenceId] on. "10 times" is about the
+  /// whole series, so those that were before are taken off.
+  String? _ruleForTheRest(Event series, String recurrenceId, String? newRule) {
+    final oldRule = RepeatRule.read(series.rrule!)!;
+    final count = oldRule.count;
+    if (newRule == null || count == null) return newRule;
+    if (RepeatRule.read(newRule)?.count != count) return newRule;
+    final start = readDayOrClockTime(series.start);
+    final splitsAt = readDayOrClockTime(recurrenceId);
+    final before = listDemoOccurrences(
+      oldRule,
+      start,
+      splitsAt,
+    ).where((it) => it.isBefore(splitsAt));
+    return newRule.replaceFirst('COUNT=$count', 'COUNT=${count - before.length}');
   }
 
   /// Moves the series by as much as the occurrence was moved.

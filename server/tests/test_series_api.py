@@ -102,6 +102,14 @@ class ScopeTest(SeriesTestCase):
             ("Sync", "01-04T08:00"), ("Sync", "01-11T08:00"),
             ("Late sync", "01-18T13:00"), ("Late sync", "01-25T13:00")])
 
+    def test_moving_the_following_to_another_weekday_keeps_the_number_of_times(self):
+        new_series = self.change(
+            "following", "2027-01-18T09:00", start="2027-01-19T09:00", end="2027-01-19T10:00",
+            rrule="FREQ=WEEKLY;BYDAY=TU;COUNT=4")
+        self.assertEqual(new_series["rrule"], "FREQ=WEEKLY;BYDAY=TU;COUNT=2")
+        self.assertEqual(self.list_occurrences(), [
+            ("Sync", "01-04T08:00"), ("Sync", "01-11T08:00"), ("Sync", "01-19T08:00"), ("Sync", "01-26T08:00")])
+
     def test_changed_and_deleted_occurrences_go_with_the_new_series(self):
         self.change("this", "2027-01-18T09:00", title="Long sync")
         self.delete("this", "2027-01-25T09:00")

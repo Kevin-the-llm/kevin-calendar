@@ -73,6 +73,12 @@ void main() {
     expect((await listInstances()).map((instance) => instance.seriesId).toSet(), hasLength(2));
   });
 
+  test('the following events do not happen more often after a change', () async {
+    await change(3, {'title': 'A'}, RepeatScope.following);
+
+    expect(await listDays(), '25 26 27 28A 29A');
+  });
+
   test('moving all events moves the changed one along', () async {
     await change(1, {'title': 'A'}, RepeatScope.one);
     await change(0, {'start': '2026-12-26', 'end': '2026-12-27'}, RepeatScope.all);

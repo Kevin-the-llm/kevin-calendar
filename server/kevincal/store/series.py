@@ -12,6 +12,7 @@ import uuid
 from ..repeats import (
     count_before,
     end_before,
+    has_same_count,
     is_by_rule,
     occurrence_of,
     read_time,
@@ -105,7 +106,8 @@ class SeriesStore:
             raise ChangedElsewhere(series)
         self.events.require_calendar(user_id, changed.calendar_id)
         rule = changed.rrule
-        if rule == series.rrule:
+        # "10 times" is about the whole series, also when it moves to another weekday.
+        if has_same_count(rule, series.rrule):
             rule = without_first(rule, count_before(series, recurrence_id))
         later_exdates = [exdate for exdate in series.exdates if exdate >= recurrence_id]
         shift = read_time(changed.start) - read_time(recurrence_id)
