@@ -115,22 +115,30 @@ class DragHandles extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           // Apart, so that both can be grabbed on a short event.
-          _buildHandle(context, DragPart.start, entry.start, columnWidth, 0.25),
-          _buildHandle(context, DragPart.end, entry.end, columnWidth, 0.75),
+          _buildHandle(context, DragPart.start, dayOf(entry.start), columnWidth, 0.25),
+          _buildHandle(context, DragPart.end, _lastDay(), columnWidth, 0.75),
         ],
       );
     },
   );
 
+  /// The day whose column holds the end. Midnight is the bottom of the day
+  /// before, not the top of the next one.
+  DateTime _lastDay() {
+    final endsAtMidnight = entry.end == dayOf(entry.end);
+    if (endsAtMidnight && entry.end.isAfter(entry.start)) return addDays(entry.end, -1);
+    return dayOf(entry.end);
+  }
+
   /// [across] is how far into the column it is, from 0 to 1.
   Widget _buildHandle(
     BuildContext context,
     DragPart part,
-    DateTime time,
+    DateTime day,
     double columnWidth,
     double across,
   ) {
-    final day = dayOf(time);
+    final time = part == DragPart.start ? entry.start : entry.end;
     final column = days.indexOf(day);
     if (column == -1) return const SizedBox.shrink();
     return Positioned(

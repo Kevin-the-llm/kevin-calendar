@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'look.dart';
 
-/// Calls [actions] when a person presses a key by itself, unless they type or
-/// another screen is on top.
+/// Calls [actions] when a person presses a key by itself, unless another screen
+/// is on top. While they type, only Esc counts.
 class KeyboardShortcuts extends StatefulWidget {
   const KeyboardShortcuts({
     super.key,
@@ -42,7 +42,8 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
   /// Returns true when the key did something, so the browser leaves it alone.
   bool _onKey(KeyEvent event) {
     final isOnTop = ModalRoute.of(context)?.isCurrent ?? true;
-    if (event is! KeyDownEvent || !isOnTop || _isTyping()) return false;
+    if (event is! KeyDownEvent || !isOnTop) return false;
+    if (_isTyping() && event.logicalKey != LogicalKeyboardKey.escape) return false;
     final keyboard = HardwareKeyboard.instance;
     final hasControl = keyboard.isControlPressed || keyboard.isMetaPressed;
     if (keyboard.isAltPressed) return false;

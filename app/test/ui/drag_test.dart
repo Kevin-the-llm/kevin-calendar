@@ -2,6 +2,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevincalendar/ui/day_drag.dart';
+import 'package:kevincalendar/ui/time_grid.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_for_tests.dart';
@@ -137,4 +138,34 @@ void main() {
 
     expect(_block('Walk', '2:00 to 4:30 pm'), findsOneWidget);
   });
+
+  testWidgets('the end of an event that ends at midnight has its handle', (tester) async {
+    await openDemo(tester, phoneSize);
+    await pickViewOnPhone(tester, 'Day');
+    await tester.drag(find.byType(TimeGrid), const Offset(0, -24 * _hour));
+    await tester.pumpAndSettle();
+
+    final hours = tester.getRect(find.byType(DropDays));
+    final elevenOClock = Offset(hours.center.dx, _bottomOfDay(tester) - _hour + 5);
+    final creating = await _holdFinger(tester, elevenOClock);
+    await creating.up();
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'Bake');
+    await tapOn(tester, find.text('Save'));
+
+    final block = tester.getRect(_block('Bake', '11:00'));
+    final picking = await _holdFinger(tester, block.center);
+    await picking.up();
+    await tester.pumpAndSettle();
+    await tester.dragFrom(
+      Offset(hours.left + hours.width * 0.75, block.bottom - 3),
+      const Offset(0, -_hour / 2),
+    );
+    await tester.pumpAndSettle();
+
+    expect(_block('Bake', '11:00 to 11:30 pm'), findsOneWidget);
+  });
 }
+
+/// Where midnight is on the screen, once the hours are scrolled to the end.
+double _bottomOfDay(WidgetTester tester) => tester.getRect(find.byType(TimeGrid)).bottom;

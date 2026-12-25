@@ -103,7 +103,9 @@ class _TimeGridState extends State<TimeGrid> {
     final length = Duration(minutes: widget.settings.eventLengthMinutes);
     setState(() {
       _picked = null;
-      _drag = entry == null ? TimeDrag.forNew(time, length) : TimeDrag.of(entry, part, time);
+      _drag = entry == null
+          ? TimeDrag.forNew(day, time, length)
+          : TimeDrag.of(entry, part, day, time);
     });
   }
 

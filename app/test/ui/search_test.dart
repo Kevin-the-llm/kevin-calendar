@@ -44,6 +44,17 @@ void main() {
     expect(find.byType(SettingsScreen), findsNothing);
   });
 
+  testWidgets('Esc closes the search while its field has the focus', (tester) async {
+    await openDemo(tester, computerSize);
+    await tapOn(tester, find.byTooltip('Search'));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+
+    expect(find.byType(SearchView), findsNothing);
+    expect(find.byType(TimeGrid), findsOneWidget);
+  });
+
   testWidgets('earlier events are under their own heading', (tester) async {
     await openDemo(tester, phoneSize);
     await _search(tester, 'football');

@@ -27,13 +27,14 @@ enum DragPart { whole, start, end }
 
 /// A drag that is going on, and the times that it would give.
 class TimeDrag {
-  /// Drags [entry], which was grabbed at the time [_grabbedAt].
-  TimeDrag.of(CalendarEntry this.entry, this.part, this._grabbedAt)
+  /// Drags [entry], which was grabbed at the time [_grabbedAt] in the column
+  /// of [_day].
+  TimeDrag.of(CalendarEntry this.entry, this.part, this._day, this._grabbedAt)
     : start = entry.start,
       end = entry.end;
 
   /// Makes room for a new event. It has [length] until the pointer moves.
-  TimeDrag.forNew(this._grabbedAt, Duration length)
+  TimeDrag.forNew(this._day, this._grabbedAt, Duration length)
     : entry = null,
       part = DragPart.end,
       start = _floor(_grabbedAt, newEventStepMinutes),
@@ -42,12 +43,15 @@ class TimeDrag {
   /// Null for a new event.
   final CalendarEntry? entry;
   final DragPart part;
+
+  /// Not always the day of [_grabbedAt], which is midnight at the bottom.
+  final DateTime _day;
   final DateTime _grabbedAt;
   DateTime start, end;
   bool hasMoved = false;
 
   /// The day that the pointer has to stay on. Only a whole event changes days.
-  DateTime? get onlyDay => part == DragPart.whole ? null : dayOf(_grabbedAt);
+  DateTime? get onlyDay => part == DragPart.whole ? null : _day;
 
   /// Follows the pointer to [time].
   void moveTo(DateTime time) {
@@ -75,7 +79,7 @@ class TimeDrag {
     hasMoved = true;
     start = step.isBefore(firstStep) ? step : firstStep;
     end = (step.isBefore(firstStep) ? firstStep : step).add(_step);
-    final nextDay = addDays(dayOf(_grabbedAt), 1);
+    final nextDay = addDays(_day, 1);
     if (end.isAfter(nextDay)) end = nextDay;
   }
 }
