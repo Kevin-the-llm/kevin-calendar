@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.7.0...v0.8.0) (2026-12-25)
+
+
+### Features
+
+* keep repeating events on the server ([#22](https://github.com/Kevin-the-llm/kevin-calendar/issues/22)) ([a6aa3d9](https://github.com/Kevin-the-llm/kevin-calendar/commit/a6aa3d9c48cadb5a69c9985a35df01ba77290c5c))
+
 ## [0.7.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.6.0...v0.7.0) (2026-12-25)
 
 
