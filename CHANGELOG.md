@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.10.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.9.0...v0.10.0) (2026-12-25)
+
+
+### Features
+
+* open at once, and show changes as they happen ([#27](https://github.com/Kevin-the-llm/kevin-calendar/issues/27)) ([4c50c50](https://github.com/Kevin-the-llm/kevin-calendar/commit/4c50c50d8f461234346501a23f58cf8fc462cc27))
+
 ## [0.9.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.8.0...v0.9.0) (2026-12-25)
 
 
