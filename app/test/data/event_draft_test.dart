@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kevincalendar/data/days.dart';
 import 'package:kevincalendar/data/event_draft.dart';
 import 'package:kevincalendar/data/models.dart';
 
@@ -65,6 +66,21 @@ void main() {
     draft.rrule = 'FREQ=DAILY';
     expect(draft.picksOtherRuleThan(standup), isTrue);
   });
+
+  for (final (rule, movesPart) in [
+    ('FREQ=WEEKLY;BYDAY=SA', false),
+    ('FREQ=WEEKLY;BYDAY=WE,SA', true),
+    ('FREQ=MONTHLY;BYDAY=4SA', true),
+    ('FREQ=MONTHLY;BYMONTHDAY=26', false),
+  ]) {
+    test('moving one of $rule moves ${movesPart ? 'part of' : 'all of'} the series', () {
+      final draft = _draftOf(Event.fromJson({..._lunch.toJson(), 'rrule': rule}));
+      expect(draft.movesPartOfSeries, isFalse);
+
+      draft.moveStart(addDays(draft.start, 1));
+      expect(draft.movesPartOfSeries, movesPart);
+    });
+  }
 
   test('moving the start keeps the length', () {
     final draft = _draftOf(_lunch)..moveStart(DateTime.utc(2026, 12, 27, 23));

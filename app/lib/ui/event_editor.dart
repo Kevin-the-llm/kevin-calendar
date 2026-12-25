@@ -157,7 +157,7 @@ class _EventEditorState extends State<EventEditor> {
       choices: [
         if (!isForSeries) RepeatScope.one,
         if (!isOnlyColour) RepeatScope.following,
-        RepeatScope.all,
+        if (!_draft.movesPartOfSeries) RepeatScope.all,
       ],
     );
   }

@@ -84,6 +84,16 @@ class EventDraft {
   /// moved along with the start doesn't count.
   bool picksOtherRuleThan(Event event) => _pickedRule != event.rrule;
 
+  /// Whether the event is now on another day of a rule like "every Monday and
+  /// Wednesday" or "the second Tuesday". The rest of the series can't move by as
+  /// many days: the Mondays stay, and the second Wednesday can be a week off.
+  bool get movesPartOfSeries {
+    final pickedRule = _pickedRule;
+    if (pickedRule == null || pickedRule == rrule) return false;
+    final rule = RepeatRule.read(pickedRule)!;
+    return rule.weekdays.length > 1 || rule.weekOfMonth != null;
+  }
+
   /// Moves the start. The end moves along, so the length stays.
   void moveStart(DateTime newStart) {
     end = end.add(newStart.difference(start));
