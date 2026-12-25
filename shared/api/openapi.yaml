@@ -256,6 +256,81 @@ paths:
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
+  /v1/import:
+    post:
+      summary: Bring in the events of an iCalendar file, or of the ZIP that Google exports.
+      description: >
+        First with dry_run=1, to see which calendars are inside. Then without it,
+        with a target for each calendar that should come in. The app makes new
+        calendars itself, before this call.
+
+
+        An event that the target already has, by its UID, is updated. Bringing in
+        the same file again changes nothing, and an event that the person deleted
+        stays deleted. Nobody gets an email.
+
+
+        A large file takes more than one call. When done is less than total, the
+        app sends the same body again with start_at set to done. No
+        Idempotency-Key is needed.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - name: dry_run
+          in: query
+          description: 1 to look inside only.
+          schema: {type: string, enum: ["0", "1"], default: "0"}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/ImportRequest"}
+      responses:
+        "200":
+          description: What is inside, or with targets what was done.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/ImportPreview"
+                  - $ref: "#/components/schemas/ImportReport"
+        "400": {$ref: "#/components/responses/Bad"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "413":
+          description: The file is too large. The message is safe to show.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/export.zip:
+    get:
+      summary: Every calendar that the person owns, as a ZIP of iCalendar files.
+      description: The layout is that of Google's export, so other calendar apps can read it.
+      responses:
+        "200":
+          description: The file. Content-Disposition has a name for it.
+          content:
+            application/zip:
+              schema: {type: string, format: binary}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/calendars/{id}/export.ics:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      summary: One calendar as an iCalendar file.
+      responses:
+        "200":
+          description: The file. Content-Disposition has a name for it.
+          content:
+            text/calendar:
+              schema: {type: string}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
   /v1/sync:
     get:
       summary: What changed since the last time.
@@ -830,6 +905,77 @@ components:
         error: {type: string}
         code: {type: string, enum: [changed_elsewhere, deleted_elsewhere]}
         event: {$ref: "#/components/schemas/Event"}
+
+    ImportRequest:
+      type: object
+      required: [file]
+      properties:
+        file:
+          type: string
+          format: byte
+          description: The .ics or .zip file in base64. At most 10 MB before that.
+        file_name:
+          type: string
+          maxLength: 200
+          description: Names the calendar in an .ics file that has no name inside.
+          example: work.ics
+        targets:
+          type: array
+          description: Which calendar each one goes to. One without a target stays out.
+          items:
+            type: object
+            required: [index, calendar_id]
+            properties:
+              index: {type: integer, description: Its place in the list of the preview.}
+              calendar_id: {type: string}
+        start_at:
+          type: integer
+          minimum: 0
+          default: 0
+          description: How many events earlier calls have done.
+
+    ImportPreview:
+      type: object
+      required: [calendars]
+      properties:
+        calendars:
+          type: array
+          items:
+            type: object
+            required: [name, description, time_zone, colour, event_count]
+            properties:
+              name: {type: string, description: "Its own name, or that of the file."}
+              description: {type: string}
+              time_zone: {type: string, nullable: true, description: Null when the file has none.}
+              colour:
+                nullable: true
+                type: string
+                description: The nearest one that the app has. Null when the file has none.
+                enum: [indigo, teal, plum, olive, brown, red, rust, green, blue, violet, rose, grey, null]
+              event_count: {type: integer, description: A repeating event counts once.}
+
+    ImportReport:
+      type: object
+      required: [done, total, added, updated, unchanged, skipped, notes]
+      properties:
+        done: {type: integer, description: "Where the next call starts. The same as total at the end."}
+        total: {type: integer}
+        added: {type: integer, description: "This and the next three count this call only."}
+        updated: {type: integer}
+        unchanged: {type: integer, description: The calendar already had these.}
+        skipped: {type: integer}
+        notes:
+          type: array
+          maxItems: 200
+          description: Why an event was skipped, or what is different about it now.
+          items:
+            type: object
+            required: [title, day, skipped, text]
+            properties:
+              title: {type: string}
+              day: {type: string, format: date, nullable: true}
+              skipped: {type: boolean}
+              text: {type: string, description: "Plain words, safe to show."}
 
     Changes:
       type: object

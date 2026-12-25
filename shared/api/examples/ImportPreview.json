@@ -1,0 +1,18 @@
+{
+  "calendars": [
+    {
+      "name": "Work",
+      "description": "",
+      "time_zone": "Europe/Paris",
+      "colour": null,
+      "event_count": 214
+    },
+    {
+      "name": "Family",
+      "description": "Birthdays and trips",
+      "time_zone": null,
+      "colour": "teal",
+      "event_count": 31
+    }
+  ]
+}
