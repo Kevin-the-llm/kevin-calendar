@@ -29,6 +29,8 @@ CALLS_WITHOUT_KEY = {
     # These keep nothing.
     ("/v1/kevin/quick-add", "post"),
     ("/v1/kevin/ask", "post"),
+    # A second copy of a report does no harm.
+    ("/v1/debug-reports", "post"),
 }
 
 

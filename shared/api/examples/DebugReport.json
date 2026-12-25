@@ -1,0 +1,14 @@
+{
+  "id": "dr_5f0c6a528a0e4a86",
+  "received_at": "2026-12-25T17:40:12Z",
+  "reason": "crash",
+  "app_version": "1.0.0",
+  "platform": "android 15",
+  "note": "It closed when I opened an event.",
+  "lines": [
+    "2026-12-25T17:39:58Z started version=1.0.0",
+    "2026-12-25T17:40:01Z crash where=dart kind=StateError",
+    "2026-12-25T17:40:01Z   #0 EventDetails.build (package:kevincalendar/ui/event_details.dart:171:7)"
+  ],
+  "analysis": "The screen of an event stopped at event_details.dart, line 171. Open the event again after an update of the app."
+}
