@@ -37,5 +37,11 @@
       }
     }
   ],
-  "bypass_actors": []
+  "bypass_actors": [
+    {
+      "actor_id": 6191379,
+      "actor_type": "Integration",
+      "bypass_mode": "pull_request"
+    }
+  ]
 }
