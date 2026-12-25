@@ -10,21 +10,21 @@ import 'channel.dart';
 const _mostStackLines = 30;
 
 /// Writes down each uncaught error from now on.
-void catchCrashes() {
+void catchErrors() {
   final showError = FlutterError.onError;
   FlutterError.onError = (details) {
-    noteCrash(AppLog.instance, 'flutter', details.exception, details.stack);
+    noteError(AppLog.instance, 'flutter', details.exception, details.stack);
     showError?.call(details);
   };
   PlatformDispatcher.instance.onError = (error, stack) {
-    noteCrash(AppLog.instance, 'dart', error, stack);
+    noteError(AppLog.instance, 'dart', error, stack);
     // Flutter still prints it.
     return false;
   };
 }
 
-Future<void> noteCrash(AppLog log, String where, Object error, StackTrace? stack) =>
-    log.addCrash(where, _describe(error), topOfStack('${stack ?? ''}'));
+Future<void> noteError(AppLog log, String where, Object error, StackTrace? stack) =>
+    log.addError(where, _describe(error), topOfStack('${stack ?? ''}'));
 
 /// An exception can hold what the app was reading, like the title of an event. The
 /// words of an error in the code itself are Dart's or ours.
@@ -48,7 +48,9 @@ Future<void> takeAndroidCrashes(AppLog log) async {
     return;
   }
   for (final note in notes ?? const <String>[]) {
-    final [kind, ...stackLines] = topOfStack(note);
-    await log.addCrash('android', kind, stackLines);
+    final lines = topOfStack(note);
+    // Empty when the phone was too full to write it down.
+    if (lines.isEmpty) continue;
+    await log.addCrash('android', lines.first, lines.skip(1));
   }
 }

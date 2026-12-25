@@ -16,7 +16,7 @@ SemanticsHandle? webSemantics;
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (kIsWeb) webSemantics = SemanticsBinding.instance.ensureSemantics();
-  catchCrashes();
+  catchErrors();
   if (onAndroid) {
     await AppLog.instance.keepIn(const AndroidSealedBox());
     await takeAndroidCrashes(AppLog.instance);

@@ -39,13 +39,27 @@ class AppLog {
     _keep(words.join(' '));
   }
 
-  /// Notes a crash, and saves at once: the app may be about to close.
-  Future<void> addCrash(String where, String kind, Iterable<String> stackLines) async {
-    add('crash', {'where': where, 'kind': kind});
+  /// Notes that the app stopped, so that the person is asked about it.
+  Future<void> addCrash(String where, String kind, Iterable<String> stackLines) {
+    hasNewCrash = true;
+    return _addProblem('crash', where, kind, stackLines);
+  }
+
+  /// Notes an error that nothing caught. The app usually goes on after it.
+  Future<void> addError(String where, String kind, Iterable<String> stackLines) =>
+      _addProblem('error', where, kind, stackLines);
+
+  /// Saves at once: the app may be about to close.
+  Future<void> _addProblem(
+    String event,
+    String where,
+    String kind,
+    Iterable<String> stackLines,
+  ) async {
+    add(event, {'where': where, 'kind': kind});
     for (final line in stackLines) {
       _keep('  $line');
     }
-    hasNewCrash = true;
     await save();
   }
 

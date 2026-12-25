@@ -11,7 +11,7 @@ import 'app_for_tests.dart';
 
 /// Shows a button that asks about a crash, like the app does at its start.
 Future<void> _openAfterCrash(WidgetTester tester) async {
-  await AppLog.instance.addCrash('dart', 'StateError', const []);
+  await AppLog.instance.addCrash('android', 'not responding', const []);
   addTearDown(AppLog.instance.forgetCrash);
   final data = CalendarData(FakeCalendarApi(), onSignInNeeded: () {});
   addTearDown(data.dispose);
@@ -35,7 +35,7 @@ void main() {
     await tapOn(tester, find.text('Look it over'));
 
     await tapOn(tester, find.textContaining('Show what will be sent'));
-    expect(find.textContaining('crash where=dart kind=StateError'), findsOneWidget);
+    expect(find.textContaining('crash where=android kind=not responding'), findsOneWidget);
     await tapOn(tester, find.text('Send'));
 
     expect(find.text('Kevin says'), findsOneWidget);
