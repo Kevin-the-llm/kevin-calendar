@@ -128,4 +128,20 @@ MIGRATIONS = [
         PRIMARY KEY (event_id, user_id)
     );
     """,
+    """
+    -- The search needs a number for each event.
+    CREATE TABLE event_numbers (
+        number INTEGER PRIMARY KEY,
+        event_id TEXT NOT NULL UNIQUE REFERENCES events (id) ON DELETE CASCADE
+    );
+
+    -- One set of blind tokens per event, under its number. detail=none keeps no
+    -- positions, and content='' no copy, so the text can't be put together again.
+    CREATE VIRTUAL TABLE event_words USING fts5 (
+        tokens, content='', contentless_delete=1, detail=none, tokenize='unicode61');
+
+    CREATE TRIGGER forget_event_words AFTER DELETE ON event_numbers BEGIN
+        DELETE FROM event_words WHERE rowid = OLD.number;
+    END;
+    """,
 ]

@@ -8,6 +8,7 @@ from ..models import Event
 from .calendars import NotFound
 from .instances import InstanceStore
 from .reminders import ReminderStore
+from .search import SearchIndex, is_match
 
 SEALED_FIELDS = ("title", "description", "location", "colour")
 
@@ -40,6 +41,7 @@ class EventStore:
         self.database = database
         self.calendars = calendars
         self.reminders = ReminderStore(database, changes)
+        self.words = SearchIndex(database)
         self.instances = InstanceStore(database, changes, self.read, self.reminders)
 
     def get(self, user_id, event_id):
@@ -57,6 +59,22 @@ class EventStore:
             "WHERE user_id = ? AND deleted_at IS NULL AND id IN (SELECT value FROM json_each(?))",
             (user_id, json.dumps(event_ids)))
         return [self.read(row) for row in rows]
+
+    def search(self, user_id, query, calendar_id=None):
+        """Returns the ids of the person's events that have every word of query."""
+        event_ids = []
+        for row in self.words.find_rows(user_id, query, calendar_id):
+            if is_match(self.read(row), query):
+                event_ids.append(row["id"])
+        return event_ids
+
+    def index_missing(self):
+        """Lets the search find events from before there was one. Returns how many."""
+        rows = self.words.list_missing()
+        for row in rows:
+            with self.database.transaction():
+                self.words.write(self.read(row))
+        return len(rows)
 
     def create(self, user_id, event):
         """Saves a new event. Returns (event, whether it is new).
@@ -163,6 +181,7 @@ class EventStore:
         self.database.execute(
             f"INSERT INTO events ({columns}) VALUES ({places}) ON CONFLICT (id) DO UPDATE SET {updates}",
             values)
+        self.words.write(event)
         self._write_instances(event)
 
     def read(self, row):
