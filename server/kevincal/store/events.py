@@ -35,10 +35,10 @@ class EventStore:
 
     Every method takes the person who asks, and answers for them only."""
 
-    def __init__(self, database, calendars):
+    def __init__(self, database, changes, calendars):
         self.database = database
         self.calendars = calendars
-        self.instances = InstanceStore(database, self.read)
+        self.instances = InstanceStore(database, changes, self.read)
 
     def get(self, user_id, event_id):
         """Returns an event that is not deleted."""
@@ -46,6 +46,15 @@ class EventStore:
         if row["deleted_at"] is not None:
             raise NotFound()
         return self.read(row)
+
+    def list_by_id(self, user_id, event_ids):
+        """Returns those of the events that the person may see and are not deleted."""
+        rows = self.database.rows(
+            "SELECT events.* FROM events "
+            "JOIN calendar_users ON calendar_users.calendar_id = events.calendar_id "
+            "WHERE user_id = ? AND deleted_at IS NULL AND id IN (SELECT value FROM json_each(?))",
+            (user_id, json.dumps(event_ids)))
+        return [self.read(row) for row in rows]
 
     def create(self, user_id, event):
         """Saves a new event. Returns (event, whether it is new).

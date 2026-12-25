@@ -10,8 +10,9 @@ from ..models import Person, Settings
 class PeopleStore:
     """Reads and writes the people and settings tables."""
 
-    def __init__(self, database, default_time_zone):
+    def __init__(self, database, changes, default_time_zone):
         self.database = database
+        self.changes = changes
         self.default_time_zone = default_time_zone
 
     def remember(self, person):
@@ -57,6 +58,7 @@ class PeopleStore:
             self.database.execute(
                 "INSERT OR REPLACE INTO settings (user_id, data) VALUES (?, ?)",
                 (user_id, json.dumps(saved)))
+            self.changes.add_person(user_id)
         return self.settings(user_id)
 
 

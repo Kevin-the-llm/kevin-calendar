@@ -3,7 +3,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/calendar_api.dart';
 import '../data/calendar_data.dart';
 import '../data/fake_calendar_api.dart';
 import '../platform/home.dart';
@@ -32,26 +31,37 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
   /// What the screens show now. Null shows sign-in.
   CalendarData? _data;
 
+  /// Null in the web app.
+  AppLifecycleListener? _lifecycle;
+
   @override
   void initState() {
     super.initState();
-    if (widget.isSignedIn) _data = _load(widget.home.api!);
+    if (widget.isSignedIn) _data = _loadHome();
+    // A browser tab goes on in the background, but a phone saves its battery.
+    if (kIsWeb) return;
+    _lifecycle = AppLifecycleListener(onHide: () => _data?.pause(), onShow: () => _data?.resume());
   }
 
   @override
   void dispose() {
+    _lifecycle?.dispose();
     _data?.dispose();
     super.dispose();
   }
 
-  CalendarData _load(CalendarApi api) => CalendarData(api, onSignInNeeded: _showSignIn)..start();
+  /// The person's own calendar.
+  CalendarData _loadHome() =>
+      CalendarData(widget.home.api!, onSignInNeeded: _showSignIn, cache: widget.home.cache)
+        ..start();
 
   Future<void> _signIn(String typedAddress, String email, String password) async {
     await widget.home.signIn(typedAddress, email, password);
-    if (mounted) setState(() => _data = _load(widget.home.api!));
+    if (mounted) setState(() => _data = _loadHome());
   }
 
-  void _startDemo() => setState(() => _data = _load(FakeCalendarApi()));
+  void _startDemo() =>
+      setState(() => _data = CalendarData(FakeCalendarApi(), onSignInNeeded: _showSignIn)..start());
 
   Future<void> _signOut() async {
     final isDemo = _data?.api is FakeCalendarApi;

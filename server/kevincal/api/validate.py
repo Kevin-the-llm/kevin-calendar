@@ -93,6 +93,8 @@ def settings_change(body):
 COLOURS = ("indigo", "teal", "plum", "olive", "brown", "red",
            "rust", "green", "blue", "violet", "rose", "grey")
 # Moments sort as text only while every year has four digits.
+LONGEST_KEY = 100
+
 FIRST_YEAR = 1900
 LAST_YEAR = 2200
 
@@ -303,6 +305,35 @@ def occurrence_query(query):
     if recurrence_id is None and scope != "all":
         raise bad_request("at is missing")
     return scope, recurrence_id
+
+
+def optional_cursor(query):
+    """Returns the cursor of a query as a number, or None without one."""
+    if "cursor" not in query:
+        return None
+    cursor = _one_value(query, "cursor")
+    if not is_seq(cursor):
+        raise bad_request("cursor is not valid")
+    return int(cursor)
+
+
+def last_event_id(header):
+    """Returns where a live connection goes on, or None for a new one."""
+    return int(header) if header and is_seq(header) else None
+
+
+def is_seq(text):
+    """Returns whether text is a number that fits in the change log."""
+    return text.isascii() and text.isdecimal() and len(text) <= 18
+
+
+def idempotency_key(header):
+    """Returns the key of a write, or None without one."""
+    if header is None:
+        return None
+    if not 1 <= len(header) <= LONGEST_KEY:
+        raise bad_request(f"Idempotency-Key must have 1 to {LONGEST_KEY} characters")
+    return header
 
 
 def query_value(query, name, check):

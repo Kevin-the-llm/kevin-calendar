@@ -1,55 +1,43 @@
 // What the calendar screens show: the settings, the calendars, and what happens
-// on the days that were looked at.
+// on the days around today and on those that were looked at.
+//
+// Home tells what changed since the last time, so that only that is loaded
+// again. A phone also keeps it all in a CalendarCache.
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import 'calendar_api.dart';
+import 'calendar_cache.dart';
+import 'calendar_entry.dart';
 import 'days.dart';
 import 'home_http.dart';
+import 'kept_months.dart';
+import 'live_connection.dart';
 import 'models.dart';
 import 'zone_clock.dart';
+
+export 'calendar_entry.dart';
 
 /// The service answers at most 400 days at once.
 const _mostMonthsPerCall = 12;
 
-/// One time that an event happens, in the person's own zone.
-class CalendarEntry {
-  const CalendarEntry({
-    required this.instance,
-    required this.calendar,
-    required this.start,
-    required this.end,
-  });
+/// The months that are always kept, around the one that today is in.
+const _monthsBack = 12;
+const _monthsAhead = 24;
 
-  final Instance instance;
-  final Calendar calendar;
-
-  /// Clock times, as in days.dart. For an all-day event they are days, and
-  /// [end] is the day after the last one.
-  final DateTime start, end;
-
-  String get title => instance.title.isEmpty ? '(No title)' : instance.title;
-
-  String get colour => instance.colour ?? calendar.colour;
-
-  /// Drawn in the row above the hours: a whole day or longer.
-  bool get isLong => instance.allDay || end.difference(start) >= oneDay;
-
-  bool startsOn(DateTime day) => dayOf(start) == day;
-
-  /// True when any part of it falls on [day].
-  bool isOn(DateTime day) {
-    final startsBeforeNextDay = start.isBefore(addDays(day, 1));
-    final hasNoLength = !end.isAfter(start);
-    return startsBeforeNextDay && (hasNoLength ? !start.isBefore(day) : end.isAfter(day));
-  }
-}
+/// Someone who changes one thing often changes the next right after it.
+const _waitForMoreChanges = Duration(seconds: 2);
 
 class CalendarData extends ChangeNotifier {
-  CalendarData(this.api, {required this.onSignInNeeded, DateTime Function()? now})
+  CalendarData(this.api, {required this.onSignInNeeded, this.cache, DateTime Function()? now})
     : _now = now ?? DateTime.now;
 
   final CalendarApi api;
   final VoidCallback onSignInNeeded;
+
+  /// The phone's own copy. Null in the web app and the demo.
+  final CalendarCache? cache;
   final DateTime Function() _now;
 
   Settings settings = const Settings();
@@ -65,16 +53,24 @@ class CalendarData extends ChangeNotifier {
   /// For the second row of hours, when the settings ask for one.
   ZoneClock? _secondaryZoneClock;
 
-  /// What happens in each month that was loaded, by its first day.
-  final _instancesByMonth = <DateTime, List<Instance>>{};
+  final _kept = KeptMonths();
+
+  /// What [_kept] has seen of the changes at home. Null until the first answer.
+  String? _cursor;
 
   /// The days that a screen shows now.
   DateTime? _firstDay, _dayAfter;
 
-  /// True once [start] has loaded everything.
-  bool _hasStarted = false;
+  /// The last thing that [_callHome] was asked to do.
+  Future<void> _lastCall = Future.value();
+
+  late final LiveConnection? _live = _makeLiveConnection();
+  Timer? _changeTimer;
 
   bool _isClosed = false;
+
+  /// False while nobody sees the app.
+  bool _isListening = true;
 
   /// The time on the person's clock.
   DateTime get clockNow {
@@ -86,21 +82,152 @@ class CalendarData extends ChangeNotifier {
 
   DateTime get today => dayOf(clockNow);
 
-  /// Loads everything that the shown days need. Also a new try after home could
-  /// not be reached.
-  Future<void> start() => _callHome(() async {
-    await _useSettings(await api.settings());
-    calendars = await api.calendars();
-    await _loadShownDays();
-    _hasStarted = true;
-  });
+  /// Shows the phone's own copy, and then what is new at home.
+  Future<void> start() async {
+    await _readCache();
+    await refresh();
+    if (_isListening && !_isClosed) _live?.start(_cursor);
+  }
+
+  /// Loads what changed at home. Also a new try after home could not be reached.
+  Future<void> refresh() async {
+    await _callHome(_loadChanges);
+    unawaited(_loadMonthsAroundToday());
+  }
+
+  LiveConnection? _makeLiveConnection() {
+    final openLive = api.openLive;
+    if (openLive == null) return null;
+    return LiveConnection(open: openLive, onOpen: _onLiveOpen, onChange: _onChangeAtHome);
+  }
+
+  void _onLiveOpen() {
+    if (cantReachHome) unawaited(refresh());
+  }
+
+  void _onChangeAtHome() {
+    _changeTimer?.cancel();
+    _changeTimer = Timer(_waitForMoreChanges, refresh);
+  }
+
+  /// Stops listening while nobody sees the app, which saves the battery.
+  void pause() {
+    _isListening = false;
+    _live?.stop();
+  }
+
+  /// Goes on after [pause].
+  Future<void> resume() async {
+    _isListening = true;
+    await refresh();
+    if (_isListening && !_isClosed) _live?.start(_cursor);
+  }
+
+  Future<void> _loadChanges() async {
+    final changes = await api.sync(_cursor, _firstKeptMonth, _monthAfterKept);
+    await _useSettings(changes.settings);
+    calendars = changes.calendars;
+    if (changes.reset) {
+      await _loadShownDays(again: true);
+      _kept.removeWhere((month) => !_isShown(month));
+      await cache?.forgetEvents();
+    } else {
+      _kept.replace(changes.eventIds, changes.instances);
+      // The answer says nothing about the months further away.
+      if (changes.eventIds.isNotEmpty) _kept.removeWhere((month) => !_isAroundToday(month));
+      await _loadShownDays();
+      await cache?.updateEvents(changes.eventIds, changes.events);
+    }
+    _cursor = changes.cursor;
+    await _writeCache();
+  }
+
+  DateTime get _firstKeptMonth => addMonths(today, -_monthsBack);
+
+  DateTime get _monthAfterKept => addMonths(today, _monthsAhead + 1);
+
+  bool _isAroundToday(DateTime month) =>
+      !month.isBefore(_firstKeptMonth) && month.isBefore(_monthAfterKept);
+
+  bool _isShown(DateTime month) {
+    final firstDay = _firstDay, dayAfter = _dayAfter;
+    if (firstDay == null || dayAfter == null) return false;
+    return !month.isBefore(monthOf(firstDay)) && month.isBefore(dayAfter);
+  }
+
+  /// Loads the rest of the months around today, some at a time, so that a
+  /// screen never has to wait for all of them.
+  Future<void> _loadMonthsAroundToday() async {
+    while (!_isClosed &&
+        !cantReachHome &&
+        _listMissing(_firstKeptMonth, _monthAfterKept).isNotEmpty) {
+      await _callHome(() async {
+        final missing = _listMissing(_firstKeptMonth, _monthAfterKept);
+        if (missing.isEmpty) return;
+        final monthAfter = _endOfCall(missing.first, addMonths(missing.last, 1));
+        _kept.put(missing.first, monthAfter, await api.instances(missing.first, monthAfter));
+        await _writeCache();
+      });
+    }
+  }
+
+  List<DateTime> _listMissing(DateTime firstDay, DateTime dayAfter) =>
+      listMonths(firstDay, dayAfter).where((month) => !_kept.has(month)).toList();
+
+  /// Shows what the phone kept, the months around today first.
+  Future<void> _readCache() async {
+    final cache = this.cache;
+    if (cache == null || _cursor != null) return;
+    final state = await cache.readState();
+    if (state == null || state.offsets.isEmpty) return;
+    settings = state.settings;
+    calendars = state.calendars;
+    _timeZone = settings.timeZone;
+    _zoneClock = ZoneClock(state.offsets);
+    if (state.secondaryOffsets.isNotEmpty) _secondaryZoneClock = ZoneClock(state.secondaryOffsets);
+    _cursor = state.cursor;
+    final months = state.months.where(_isAroundToday).toList();
+    final thisMonth = monthOf(today);
+    months.sort((first, second) {
+      final firstDistance = first.difference(thisMonth).abs();
+      return firstDistance.compareTo(second.difference(thisMonth).abs());
+    });
+    for (final (index, month) in months.indexed) {
+      final instances = await cache.readMonth(month);
+      if (instances != null) _kept.put(month, addMonths(month, 1), instances);
+      final isFirstScreenThere = index == 2;
+      if (isFirstScreenThere && !_isClosed) notifyListeners();
+    }
+    _kept.takeChanged();
+    if (!_isClosed) notifyListeners();
+  }
+
+  Future<void> _writeCache() async {
+    final cache = this.cache, cursor = _cursor, zoneClock = _zoneClock;
+    if (cache == null || cursor == null || zoneClock == null) return;
+    for (final month in _kept.takeChanged().where(_isAroundToday)) {
+      await cache.writeMonth(month, _kept.of(month));
+    }
+    await cache.writeState(
+      CacheState(
+        cursor: cursor,
+        settings: settings,
+        calendars: calendars,
+        offsets: zoneClock.offsets,
+        secondaryOffsets: _secondaryZoneClock?.offsets ?? const [],
+        months: _kept.months.where(_isAroundToday).toList(),
+      ),
+    );
+  }
 
   /// Saves the settings named in [changes], by their API names. Unlike the
   /// other calls it throws, so the settings screen can say what went wrong.
   Future<void> changeSettings(Map<String, Object?> changes) async {
     await _useSettings(await api.changeSettings(changes));
     await _loadShownDays();
+    await _writeCache();
     if (!_isClosed) notifyListeners();
+    unawaited(_loadMonthsAroundToday());
   }
 
   Future<void> _useSettings(Settings newSettings) async {
@@ -110,7 +237,7 @@ class CalendarData extends ChangeNotifier {
       _zoneClock = ZoneClock(offsets);
       _timeZone = timeZone;
       // The service lists days in the person's zone, so they moved.
-      _instancesByMonth.clear();
+      _kept.removeWhere((_) => true);
     }
     final secondaryTimeZone = newSettings.secondaryTimeZone;
     if (secondaryTimeZone == null) {
@@ -139,19 +266,21 @@ class CalendarData extends ChangeNotifier {
 
   /// Shows the days from [firstDay] until before [dayAfter], and loads what is
   /// missing.
-  Future<void> show(DateTime firstDay, DateTime dayAfter) {
+  Future<void> show(DateTime firstDay, DateTime dayAfter) async {
     _firstDay = firstDay;
     _dayAfter = dayAfter;
     // The first try failed, so the settings and calendars are missing too.
-    if (cantReachHome && !_hasStarted) return start();
+    if (cantReachHome && _cursor == null) return start();
+    if (_listMissing(firstDay, dayAfter).isEmpty) return;
     return _callHome(_loadShownDays);
   }
 
-  /// Loads the shown days again, after a change.
-  Future<void> refresh() => _callHome(() async {
-    calendars = await api.calendars();
-    await _loadShownDays(again: true);
-  });
+  /// One event in full, as the person opened it from [instance].
+  Future<Event> event(Instance instance) async {
+    // A changed occurrence is an event of its own, with its own times.
+    final isOfSeries = instance.eventId == instance.seriesId;
+    return api.event(instance.eventId, recurrenceId: isOfSeries ? instance.recurrenceId : null);
+  }
 
   /// Calls that change an event throw when they fail. The screen that made the
   /// change says why. The shown days are loaded again after each.
@@ -240,18 +369,13 @@ class CalendarData extends ChangeNotifier {
   List<CalendarEntry> entriesBetween(DateTime firstDay, DateTime dayAfter) {
     final calendarsById = {for (final calendar in calendars) calendar.id: calendar};
     final entries = <CalendarEntry>[];
-    // An event over the end of a month is in both months.
-    final seen = <(String, DateTime)>{};
-    for (final month in _monthsBetween(firstDay, dayAfter)) {
-      for (final instance in _instancesByMonth[month] ?? const <Instance>[]) {
-        final calendar = calendarsById[instance.calendarId];
-        if (calendar == null || !calendar.shown) continue;
-        if (!seen.add((instance.eventId, instance.start))) continue;
-        final entry = _makeEntry(instance, calendar);
-        if (_isBetween(entry, firstDay, dayAfter)) entries.add(entry);
-      }
+    for (final instance in _kept.between(firstDay, dayAfter)) {
+      final calendar = calendarsById[instance.calendarId];
+      if (calendar == null || !calendar.shown) continue;
+      final entry = _makeEntry(instance, calendar);
+      if (entry.isBetween(firstDay, dayAfter)) entries.add(entry);
     }
-    entries.sort(_compareEntries);
+    entries.sort(compareEntries);
     return entries;
   }
 
@@ -273,70 +397,37 @@ class CalendarData extends ChangeNotifier {
     );
   }
 
-  bool _isBetween(CalendarEntry entry, DateTime firstDay, DateTime dayAfter) {
-    if (!entry.start.isBefore(dayAfter)) return false;
-    return entry.end.isAfter(firstDay) || !entry.start.isBefore(firstDay);
-  }
-
-  int _compareEntries(CalendarEntry first, CalendarEntry second) {
-    final byStart = first.start.compareTo(second.start);
-    if (byStart != 0) return byStart;
-    if (first.isLong != second.isLong) return first.isLong ? -1 : 1;
-    final byEnd = second.end.compareTo(first.end);
-    if (byEnd != 0) return byEnd;
-    return first.instance.eventId.compareTo(second.instance.eventId);
-  }
-
   /// Loads the shown months that are missing, or all of them [again].
   Future<void> _loadShownDays({bool again = false}) async {
     final firstDay = _firstDay, dayAfter = _dayAfter;
     if (firstDay == null || dayAfter == null || _zoneClock == null) return;
-    final months = _monthsBetween(firstDay, dayAfter);
-    if (again) {
-      _instancesByMonth.removeWhere((month, _) => !months.contains(month));
-    } else {
-      months.removeWhere(_instancesByMonth.containsKey);
-    }
+    final months = again ? listMonths(firstDay, dayAfter) : _listMissing(firstDay, dayAfter);
     if (months.isEmpty) return;
     final monthAfterLast = addMonths(months.last, 1);
     var month = months.first;
     while (month.isBefore(monthAfterLast)) {
-      var monthAfter = addMonths(month, _mostMonthsPerCall);
-      if (monthAfter.isAfter(monthAfterLast)) monthAfter = monthAfterLast;
-      await _loadMonths(month, monthAfter);
+      final monthAfter = _endOfCall(month, monthAfterLast);
+      _kept.put(month, monthAfter, await api.instances(month, monthAfter));
       month = monthAfter;
     }
   }
 
-  Future<void> _loadMonths(DateTime firstMonth, DateTime monthAfter) async {
-    final instances = await api.instances(firstMonth, monthAfter);
-    for (final month in _monthsBetween(firstMonth, monthAfter)) {
-      _instancesByMonth[month] = _instancesIn(month, instances);
-    }
+  /// Where a call that starts at [month] has to stop.
+  DateTime _endOfCall(DateTime month, DateTime monthAfterLast) {
+    final furthest = addMonths(month, _mostMonthsPerCall);
+    return furthest.isAfter(monthAfterLast) ? monthAfterLast : furthest;
   }
 
-  List<Instance> _instancesIn(DateTime month, List<Instance> instances) {
-    final monthAfter = addMonths(month, 1);
-    final inMonth = <Instance>[];
-    for (final instance in instances) {
-      // A day more on both sides, because the instances are in UTC.
-      final startsTooLate = instance.start.isAfter(addDays(monthAfter, 1));
-      final endsTooEarly = instance.end.isBefore(addDays(month, -1));
-      if (!startsTooLate && !endsTooEarly) inMonth.add(instance);
-    }
-    return inMonth;
+  /// Makes calls after the ones before are done, so that an old answer never
+  /// replaces a newer one. Tells the screens what came of them.
+  Future<void> _callHome(Future<void> Function() call) {
+    // An error that nothing expected must not stop the calls after it.
+    final previousCall = _lastCall.catchError((Object _) {});
+    return _lastCall = previousCall.then((_) => _callHomeNow(call));
   }
 
-  List<DateTime> _monthsBetween(DateTime firstDay, DateTime dayAfter) {
-    final months = <DateTime>[];
-    for (var month = monthOf(firstDay); month.isBefore(dayAfter); month = addMonths(month, 1)) {
-      months.add(month);
-    }
-    return months;
-  }
-
-  /// Makes calls, and tells the screens what came of them.
-  Future<void> _callHome(Future<void> Function() call) async {
+  Future<void> _callHomeNow(Future<void> Function() call) async {
+    if (_isClosed) return;
     try {
       await call();
       cantReachHome = false;
@@ -353,6 +444,8 @@ class CalendarData extends ChangeNotifier {
   @override
   void dispose() {
     _isClosed = true;
+    _changeTimer?.cancel();
+    _live?.stop();
     super.dispose();
   }
 }

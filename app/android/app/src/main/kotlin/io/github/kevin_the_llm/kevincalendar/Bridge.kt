@@ -16,6 +16,7 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
     private val mainThread = Handler(Looper.getMainLooper())
     private val diskThread = Executors.newSingleThreadExecutor()
     private val vault = Vault(context)
+    private val sealedBox = SealedBox(context)
 
     init {
         MethodChannel(messenger, CHANNEL).setMethodCallHandler(this)
@@ -26,6 +27,15 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
             "readSecret" -> answerFromDisk(result) { vault.read(nameIn(call)) }
             "writeSecret" -> answerFromDisk(result) {
                 vault.write(nameIn(call), call.argument<String>("value"))
+                null
+            }
+            "readSealed" -> answerFromDisk(result) { sealedBox.read(nameIn(call)) }
+            "writeSealed" -> answerFromDisk(result) {
+                sealedBox.write(nameIn(call), call.argument<String>("text"))
+                null
+            }
+            "clearSealed" -> answerFromDisk(result) {
+                sealedBox.clear()
                 null
             }
             "readPhoneCas" -> answerFromDisk(result) { ServerCa.describe(context) }

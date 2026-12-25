@@ -1,4 +1,5 @@
 // The JSON of shared/api/openapi.yaml as Dart classes.
+import 'days.dart';
 
 class Person {
   const Person({required this.id, required this.name});
@@ -301,6 +302,72 @@ class Instance {
   /// The repeating event it belongs to, and which occurrence it is. Both are
   /// null when nothing repeats.
   final String? seriesId, recurrenceId;
+
+  Map<String, Object?> toJson() => {
+    'event_id': eventId,
+    'calendar_id': calendarId,
+    'title': title,
+    'location': location,
+    'colour': colour,
+    'all_day': allDay,
+    'start': _writeDayOrMoment(start, isDay: allDay),
+    'end': _writeDayOrMoment(end, isDay: allDay),
+    'status': status,
+    'busy': busy,
+    'series_id': seriesId,
+    'recurrence_id': recurrenceId,
+  };
+}
+
+String _writeDayOrMoment(DateTime time, {required bool isDay}) =>
+    isDay ? writeDay(time) : '${time.toIso8601String().substring(0, 19)}Z';
+
+/// Reads each item of a JSON list.
+List<T> readList<T>(Object? items, T Function(Map<String, Object?>) read) {
+  final list = <T>[];
+  for (final item in items as List) {
+    list.add(read(item as Map<String, Object?>));
+  }
+  return list;
+}
+
+/// What is new since the last time, for the app's own copy. See /v1/sync.
+class Changes {
+  const Changes({
+    required this.cursor,
+    required this.reset,
+    required this.settings,
+    required this.calendars,
+    this.eventIds = const {},
+    this.events = const [],
+    this.instances = const [],
+  });
+
+  factory Changes.fromJson(Map<String, Object?> json) => Changes(
+    cursor: json['cursor'] as String,
+    reset: json['reset'] as bool,
+    settings: Settings.fromJson(json['settings'] as Map<String, Object?>),
+    calendars: readList(json['calendars'], Calendar.fromJson),
+    eventIds: (json['event_ids'] as List).cast<String>().toSet(),
+    events: readList(json['events'], Event.fromJson),
+    instances: readList(json['instances'], Instance.fromJson),
+  );
+
+  final String cursor;
+
+  /// True when the app has to load all months again.
+  final bool reset;
+  final Settings settings;
+
+  /// All of the person's calendars.
+  final List<Calendar> calendars;
+
+  /// The events that changed, and those of them that are not deleted.
+  final Set<String> eventIds;
+  final List<Event> events;
+
+  /// When the changed events happen now.
+  final List<Instance> instances;
 }
 
 DateTime _readDayOrMoment(String text) {
@@ -319,6 +386,11 @@ class ZoneOffset {
 
   final DateTime from;
   final int minutes;
+
+  Map<String, Object?> toJson() => {
+    'from': _writeDayOrMoment(from, isDay: false),
+    'offset_minutes': minutes,
+  };
 }
 
 /// A time zone and how far it is ahead of UTC on some day.

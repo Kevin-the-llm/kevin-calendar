@@ -51,6 +51,36 @@ class WebHomeHttp implements HomeHttp {
     }
   }
 
+  @override
+  Future<HomeStream> stream(Uri url, {Map<String, String> headers = const {}}) async {
+    final abort = web.AbortController();
+    // Only until the headers are there. After that LiveConnection watches.
+    final timer = Timer(const Duration(seconds: 30), () => abort.abort());
+    final options = web.RequestInit(
+      headers: _makeHeaders(headers, hasBody: false),
+      credentials: 'same-origin',
+      redirect: 'error',
+      signal: abort.signal,
+    );
+    try {
+      final response = await web.window.fetch(url.toString().toJS, options).toDart;
+      return makeHomeStream(response.status, _readBytes(response), onClose: () => abort.abort());
+    } catch (_) {
+      throw const NotHome();
+    } finally {
+      timer.cancel();
+    }
+  }
+
+  Stream<List<int>> _readBytes(web.Response response) async* {
+    final reader = response.body!.getReader() as web.ReadableStreamDefaultReader;
+    while (true) {
+      final chunk = await reader.read().toDart;
+      if (chunk.done) return;
+      yield (chunk.value! as JSUint8Array).toDart;
+    }
+  }
+
   web.Headers _makeHeaders(Map<String, String> headers, {required bool hasBody}) {
     final webHeaders = web.Headers();
     headers.forEach((name, value) => webHeaders.set(name, value));

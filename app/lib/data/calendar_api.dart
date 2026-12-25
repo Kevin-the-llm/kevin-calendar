@@ -1,5 +1,6 @@
 // The seam between the screens and the data. HttpCalendarApi talks to the
 // calendar service. FakeCalendarApi powers the demo and the tests.
+import 'live_connection.dart';
 import 'models.dart';
 
 /// The login expired. Show the sign-in screen.
@@ -53,17 +54,21 @@ abstract class CalendarApi {
   /// How the app reaches home.
   Future<Connection> connection();
 
-  Future<Settings> settings();
-
   /// Changes the settings named in [changes], by their API names. Returns all
   /// of the settings.
   Future<Settings> changeSettings(Map<String, Object?> changes);
 
-  Future<List<Calendar>> calendars();
-
   /// Changes how a calendar looks in this person's list. The names in
   /// [changes] are the API's.
   Future<Calendar> changeMyCalendar(String calendarId, Map<String, Object?> changes);
+
+  /// What changed since [cursor], for a copy that goes from [firstDay] until
+  /// before [dayAfter]. At most 1200 days.
+  Future<Changes> sync(String? cursor, DateTime firstDay, DateTime dayAfter);
+
+  /// Opens the connection that says when something changed since [cursor]. Null
+  /// when nothing ever changes elsewhere, as in the demo.
+  OpenLive? get openLive;
 
   /// What happens from [firstDay] until before [dayAfter], at most 400 days.
   Future<List<Instance>> instances(DateTime firstDay, DateTime dayAfter);

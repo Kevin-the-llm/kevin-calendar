@@ -89,4 +89,30 @@ MIGRATIONS = [
     -- The start that this instance has by the rule of its series.
     ALTER TABLE instances ADD COLUMN occurrence TEXT;
     """,
+    """
+    -- What changed, in order. A row is for one person, or for everyone who has
+    -- the calendar. AUTOINCREMENT never uses a number twice. No references: a
+    -- change outlives what it is about.
+    CREATE TABLE changes (
+        seq INTEGER PRIMARY KEY AUTOINCREMENT,
+        changed_at INTEGER NOT NULL,
+        user_id TEXT,
+        calendar_id TEXT,
+        event_id TEXT
+    );
+    CREATE INDEX changes_by_person ON changes (user_id, seq);
+    CREATE INDEX changes_by_calendar ON changes (calendar_id, seq);
+
+    -- The answers to writes, by their Idempotency-Key.
+    CREATE TABLE answers (
+        user_id TEXT NOT NULL,
+        key TEXT NOT NULL,
+        call TEXT NOT NULL,
+        answered_at INTEGER NOT NULL,
+        status INTEGER NOT NULL,
+        data BLOB NOT NULL,
+        PRIMARY KEY (user_id, key, call)
+    );
+    CREATE INDEX answers_by_time ON answers (answered_at);
+    """,
 ]

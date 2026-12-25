@@ -5,6 +5,7 @@ import 'calendar_api.dart';
 import 'days.dart';
 import 'home_http.dart';
 import 'kevin_login.dart';
+import 'live_connection.dart';
 import 'models.dart';
 
 class HttpCalendarApi implements CalendarApi {
@@ -22,15 +23,37 @@ class HttpCalendarApi implements CalendarApi {
   Future<Connection> connection() => _call('GET', '/v1/connection', Connection.fromJson);
 
   @override
-  Future<Settings> settings() => _call('GET', '/v1/settings', Settings.fromJson);
-
-  @override
   Future<Settings> changeSettings(Map<String, Object?> changes) =>
       _call('PUT', '/v1/settings', Settings.fromJson, body: changes);
 
   @override
-  Future<List<Calendar>> calendars() =>
-      _call('GET', '/v1/calendars', (answer) => _readList(answer['calendars'], Calendar.fromJson));
+  Future<Changes> sync(String? cursor, DateTime firstDay, DateTime dayAfter) {
+    final days = 'from=${writeDay(firstDay)}&to=${writeDay(dayAfter)}';
+    final since = cursor == null ? '' : '&cursor=$cursor';
+    return _call('GET', '/v1/sync?$days$since', Changes.fromJson);
+  }
+
+  @override
+  OpenLive get openLive => _openLive;
+
+  Future<HomeStream> _openLive(String? lastId) async {
+    var token = await login.token();
+    var stream = await _stream(token, lastId);
+    if (stream.status == 401) {
+      stream.close();
+      login.dropToken(token);
+      token = await login.renew();
+      stream = await _stream(token, lastId);
+    }
+    if (stream.status == 200) return stream;
+    stream.close();
+    throw const NotHome();
+  }
+
+  Future<HomeStream> _stream(String token, String? lastId) => http.stream(
+    Uri.parse('$base/v1/live'),
+    headers: {'Authorization': 'Bearer $token', 'Last-Event-ID': ?lastId},
+  );
 
   @override
   Future<Calendar> changeMyCalendar(String calendarId, Map<String, Object?> changes) =>
@@ -40,7 +63,7 @@ class HttpCalendarApi implements CalendarApi {
   Future<List<Instance>> instances(DateTime firstDay, DateTime dayAfter) => _call(
     'GET',
     '/v1/instances?from=${writeDay(firstDay)}&to=${writeDay(dayAfter)}',
-    (answer) => _readList(answer['instances'], Instance.fromJson),
+    (answer) => readList(answer['instances'], Instance.fromJson),
   );
 
   @override
@@ -82,7 +105,7 @@ class HttpCalendarApi implements CalendarApi {
   Future<List<Zone>> zones(DateTime day) => _call(
     'GET',
     '/v1/zones?day=${writeDay(day)}',
-    (answer) => _readList(answer['zones'], Zone.fromJson),
+    (answer) => readList(answer['zones'], Zone.fromJson),
   );
 
   @override
@@ -92,16 +115,8 @@ class HttpCalendarApi implements CalendarApi {
     return _call(
       'GET',
       '/v1/zone-offsets?zone=$zone&$days',
-      (answer) => _readList(answer['offsets'], ZoneOffset.fromJson),
+      (answer) => readList(answer['offsets'], ZoneOffset.fromJson),
     );
-  }
-
-  List<T> _readList<T>(Object? items, T Function(Map<String, Object?>) read) {
-    final list = <T>[];
-    for (final item in items as List) {
-      list.add(read(item as Map<String, Object?>));
-    }
-    return list;
   }
 
   /// Makes one call and reads its JSON answer with [read]. A refused token is

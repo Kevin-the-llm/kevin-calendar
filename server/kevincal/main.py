@@ -11,7 +11,9 @@ from .api.validate import known_time_zones
 from .housekeeping import Housekeeping
 from .logjson import log
 from .metrics import Registry
+from .store.answers import AnswerStore
 from .store.calendars import CalendarStore
+from .store.changes import ChangeStore
 from .store.crypto import Keyring
 from .store.database import Database
 from .store.events import EventStore
@@ -45,15 +47,18 @@ def make_services(environment):
     time_zone = read_time_zone(environment)
     keyring = Keyring.from_environment(environment)
     database = Database(environment.get("KEVINCAL_DB", DEFAULT_DATABASE), keyring)
-    calendars = CalendarStore(database)
-    events = EventStore(database, calendars)
+    changes = ChangeStore(database)
+    calendars = CalendarStore(database, changes)
+    events = EventStore(database, changes, calendars)
     return Services(
         auth=auth,
         database=database,
-        people=PeopleStore(database, time_zone),
+        people=PeopleStore(database, changes, time_zone),
         calendars=calendars,
         events=events,
         series=SeriesStore(database, events),
+        changes=changes,
+        answers=AnswerStore(database),
         metrics=Registry(),
         vpn_networks=parse_networks(environment.get("KEVINCAL_VPN_NETS", DEFAULT_VPN_NETWORKS)))
 
@@ -67,7 +72,7 @@ def main():
         services, host, int(os.environ.get("KEVINCAL_METRICS_PORT", "9100")))
     threading.Thread(target=metrics_server.serve_forever, daemon=True).start()
 
-    housekeeping = Housekeeping(services.events)
+    housekeeping = Housekeeping(services.events, services.changes, services.answers)
     housekeeping.start()
 
     def stop(_signal_number, _frame):

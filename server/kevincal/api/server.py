@@ -14,21 +14,28 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from ..logjson import hide_id, log
 from ..metrics import Registry
+from ..store.answers import AnswerStore
 from ..store.calendars import CalendarStore, NotFound
+from ..store.changes import ChangeStore
 from ..store.database import Database
 from ..store.events import EventStore
 from ..store.series import SeriesStore
 from ..store.people import PeopleStore
+from . import validate
 from .auth import LibreChatAuth, LoginCheckDown
 from .calls import HEALTH_PATH, ROUTES
 from .connection import is_post_quantum
 from .errors import ApiError, bad_request, login_check_down, not_found, sign_in_again
 from .routing import compile_routes, find_route
+from .sync_calls import LIVE_PATH, LiveConnections
 
 MAX_JSON_BYTES = 2 * 1024 * 1024
 MAX_CONNECTIONS = 200
 SLOW_CLIENT_SECONDS = 60
 CLIENT_LEFT = 499
+
+# Shorter than the minute after which a proxy gives up on a quiet connection.
+KEEPALIVE_SECONDS = 25
 
 
 @dataclasses.dataclass
@@ -41,8 +48,12 @@ class Services:
     calendars: CalendarStore
     events: EventStore
     series: SeriesStore
+    changes: ChangeStore
+    answers: AnswerStore
     metrics: Registry
     vpn_networks: list
+    live_connections: LiveConnections = dataclasses.field(default_factory=LiveConnections)
+    keepalive_seconds: float = KEEPALIVE_SECONDS
 
 
 class LimitedServer(ThreadingHTTPServer):
@@ -110,6 +121,8 @@ class ApiRequest(BaseHTTPRequestHandler):
         url = urllib.parse.urlsplit(self.path)
         self.query = urllib.parse.parse_qs(url.query, keep_blank_values=True)
         self.person = None
+        self.token = None
+        self.saved_body = None
         self.status = 500
         route, self.path_values, allowed_methods = find_route(self.routes, self.command, url.path)
         try:
@@ -125,7 +138,10 @@ class ApiRequest(BaseHTTPRequestHandler):
                 raise _no_such_call(allowed_methods)
             if route.template != HEALTH_PATH:
                 self._sign_in()
-            status, body = route.answer(self)
+            if route.template == LIVE_PATH:
+                route.answer(self)
+                return
+            status, body = self._answer_once(route)
         except ApiError as error:
             self.send_error_json(error)
         except NotFound:
@@ -138,13 +154,33 @@ class ApiRequest(BaseHTTPRequestHandler):
         else:
             self.send_json(status, body)
 
+    def _answer_once(self, route):
+        """Runs the call, or repeats the answer to a write that came before."""
+        key = validate.idempotency_key(self.headers.get("Idempotency-Key"))
+        if key is None or self.command == "GET":
+            return route.answer(self)
+        if self.headers.get("Content-Length"):
+            # A slow client must not hold the store's lock.
+            self.saved_body = self.read_body(MAX_JSON_BYTES)
+        answers = self.services.answers
+        call = answers.name_call(self.command, self.path, self.saved_body or b"")
+        # One transaction, so a crash can't keep the change and lose its answer.
+        with self.services.database.transaction():
+            old_answer = answers.find(self.person.id, key, call)
+            if old_answer is not None:
+                return old_answer
+            status, body = route.answer(self)
+            answers.save(self.person.id, key, call, status, body)
+        return status, body
+
     def _sign_in(self):
         """Finds out who is calling. Stops the call if it is nobody we know."""
         scheme, _space, token = self.headers.get("Authorization", "").partition(" ")
         if scheme != "Bearer":
             raise sign_in_again()
         try:
-            person = self.services.auth.person_for(token.strip())
+            self.token = token.strip()
+            person = self.services.auth.person_for(self.token)
         except LoginCheckDown:
             raise login_check_down() from None
         if person is None:
@@ -165,13 +201,17 @@ class ApiRequest(BaseHTTPRequestHandler):
         """Counts the request and writes its log line."""
         self.services.metrics.increase(
             "kevincal_http_requests_total", route=template, code=self.status)
-        self.services.metrics.observe("kevincal_http_request_seconds", seconds, route=template)
+        # A live connection lasts as long as the app is open.
+        if template != LIVE_PATH:
+            self.services.metrics.observe("kevincal_http_request_seconds", seconds, route=template)
         hidden_user_id = hide_id(self.person.id) if self.person else None
         log("http", method=self.command, route=template, code=self.status,
             ms=int(seconds * 1000), user=hidden_user_id)
 
     def read_body(self, max_bytes):
         """Returns the request's body, unless it is too large."""
+        if self.saved_body is not None:
+            return self.saved_body
         length_header = self.headers.get("Content-Length", "")
         if not length_header.isdecimal():
             self.close_connection = True
@@ -206,6 +246,17 @@ class ApiRequest(BaseHTTPRequestHandler):
             self.send_header(name, value)
         self.end_headers()
         self.wfile.write(encoded_body)
+
+    def start_event_stream(self):
+        """Sends the headers of an answer that stays open."""
+        self.status = 200
+        self.send_response(200)
+        self.send_header("Content-Type", "text/event-stream")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        # nginx would keep the events until it has a full buffer of them.
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
 
     def send_error_json(self, error):
         """Sends an ApiError as the Error of the API."""

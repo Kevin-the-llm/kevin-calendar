@@ -3,8 +3,8 @@
 import datetime
 import unittest
 
-from kevincal.housekeeping import Housekeeping
 from kevincal.store import instances
+from service_for_tests import run_housekeeping
 from test_calendar_api import LUNCH_ID, CalendarApiTestCase
 
 SERIES_PATH = f"/v1/events/{LUNCH_ID}"
@@ -215,7 +215,7 @@ class HousekeepingTest(SeriesTestCase):
         store = self.service.services.events.instances
         self.assertEqual(store.extend(), 0)
         store.today = lambda: datetime.date.today() + datetime.timedelta(days=100)
-        Housekeeping(self.service.services.events).run_once()
+        run_housekeeping(self.service)
         row = self.service.database.row("SELECT written_until FROM events")
         written_ahead = datetime.date.fromisoformat(row["written_until"]) - store.today()
         self.assertEqual(written_ahead.days, instances.DAYS_AHEAD)
