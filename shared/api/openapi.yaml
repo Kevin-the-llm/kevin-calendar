@@ -222,6 +222,40 @@ paths:
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
+  /v1/search:
+    get:
+      summary: Finds events by the words in their title, place and description.
+      description: >
+        Every word of q must be in the event, or begin a word that is. Capitals
+        and accents don't matter. Hidden calendars are searched too. A repeating
+        event is there at most twice: the next time it happens and the last time.
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: {type: string, maxLength: 200}
+        - name: from
+          in: query
+          description: Leaves out what is over before this day.
+          schema: {type: string, format: date}
+        - name: to
+          in: query
+          description: Leaves out what starts on this day or later.
+          schema: {type: string, format: date}
+        - name: calendar
+          in: query
+          description: The id of the only calendar to search.
+          schema: {type: string}
+      responses:
+        "200":
+          description: What was found, at most 100 of each.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/SearchResults"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
   /v1/sync:
     get:
       summary: What changed since the last time.
@@ -825,6 +859,19 @@ components:
         instances:
           type: array
           description: When the changed events happen, from from until before to.
+          items: {$ref: "#/components/schemas/Instance"}
+
+    SearchResults:
+      type: object
+      required: [upcoming, earlier]
+      properties:
+        upcoming:
+          type: array
+          description: What is not over yet, the first one first.
+          items: {$ref: "#/components/schemas/Instance"}
+        earlier:
+          type: array
+          description: What is over, the last one first.
           items: {$ref: "#/components/schemas/Instance"}
 
     InstanceList:
