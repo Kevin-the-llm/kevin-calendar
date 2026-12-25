@@ -8,6 +8,7 @@ server.
 without a server. It shows your days, weeks, months or year, and you can add,
 change and delete events. Events can repeat. Away from home the Android app shows
 its own copy, and sends your changes when it is back.
+It reminds you of events with the app closed, without any push service.
 
 The repo comes from
 [repo-template](https://github.com/kevin-the-llm/repo-template). An admin runs

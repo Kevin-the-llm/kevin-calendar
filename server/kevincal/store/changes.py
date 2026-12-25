@@ -39,6 +39,15 @@ class ChangeStore:
             {"now": int(self.clock()), "id": event_id})
         self._tell()
 
+    def add_events_for(self, user_id, event_id):
+        """Notes that an event changed for one person only, with the changed
+        occurrences of a series."""
+        self.database.execute(
+            "INSERT INTO changes (changed_at, user_id, event_id) "
+            "SELECT ?, ?, id FROM events WHERE id = ? OR series_id = ?",
+            (int(self.clock()), user_id, event_id, event_id))
+        self._tell()
+
     def add_calendar(self, calendar_id):
         """Notes that a calendar changed for everyone who has it."""
         self.database.execute(

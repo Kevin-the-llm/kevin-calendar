@@ -12,6 +12,7 @@ import 'editor_rows.dart';
 import 'event_colours.dart';
 import 'look.dart';
 import 'pickers.dart';
+import 'reminder_rows.dart';
 import 'repeat_picker.dart';
 import 'repeat_words.dart';
 import 'widgets.dart';
@@ -174,7 +175,11 @@ class _EventEditorState extends State<EventEditor> {
       final length = Duration(minutes: widget.data.settings.eventLengthMinutes);
       _draft.takeTimesFrom(nextHalfHour(widget.data, widget.data.today), length);
     }
-    setState(() => _draft.allDay = allDay);
+    setState(() {
+      _draft.allDay = allDay;
+      // They mean something else now.
+      _draft.reminders = null;
+    });
   }
 
   /// Closes the page, after a question when something would be lost.
@@ -258,6 +263,7 @@ class _EventEditorState extends State<EventEditor> {
       if (widget.event?.seriesId == null) _buildRepeat(),
       EditorText(icon: Icons.place_outlined, hint: 'Add a place', controller: _location),
       _buildCalendar(),
+      _buildReminders(),
       EditorText(
         icon: Icons.notes,
         hint: 'Add a description',
@@ -403,12 +409,7 @@ class _EventEditorState extends State<EventEditor> {
     if (rule != null) setState(() => _draft.rrule = rule.write());
   }
 
-  Calendar? get _calendar {
-    for (final calendar in widget.data.calendars) {
-      if (calendar.id == _draft.calendarId) return calendar;
-    }
-    return null;
-  }
+  Calendar? get _calendar => widget.data.findCalendar(_draft.calendarId);
 
   Widget _buildCalendar() => EditorChoice<String>(
     mark: ColourMark(colour: _calendar?.colour ?? 'grey'),
@@ -418,13 +419,28 @@ class _EventEditorState extends State<EventEditor> {
     onChanged: (calendarId) => setState(() => _draft.calendarId = calendarId),
   );
 
+  Widget _buildReminders() {
+    final calendar = _calendar;
+    final fromCalendar = _draft.allDay ? calendar?.allDayReminders : calendar?.reminders;
+    return ReminderRows(
+      reminders: _draft.reminders ?? fromCalendar ?? const [],
+      allDay: _draft.allDay,
+      timeWords: TimeWords.of(widget.data.settings.timeFormat),
+      onChanged: (reminders) => setState(() => _draft.reminders = reminders),
+    );
+  }
+
   Widget _buildColour() {
     final colour = _draft.colour;
     return EditorRow(
       icon: Icons.palette_outlined,
       label: 'Colour',
       onTap: () async {
-        final choice = await pickColour(context, _draft.colour, _calendar?.colour ?? 'grey');
+        final choice = await pickColour(
+          context,
+          _draft.colour,
+          calendarColour: _calendar?.colour ?? 'grey',
+        );
         if (choice != null) setState(() => _draft.colour = choice.colour);
       },
       trailing: colour == null ? null : ColourMark(colour: colour),

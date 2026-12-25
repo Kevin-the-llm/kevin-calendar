@@ -1,5 +1,6 @@
 """Calendars, and who has them in their list."""
 
+import json
 import secrets
 
 from ..models import Calendar
@@ -8,7 +9,7 @@ FIRST_CALENDAR_NAME = "Personal"
 FIRST_CALENDAR_COLOUR = "indigo"
 
 SELECT_CALENDARS = (
-    "SELECT calendars.id, kind, time_zone, data, role, colour, shown, position "
+    "SELECT calendars.id, kind, time_zone, data, role, colour, shown, position, reminders, reminders_all_day "
     "FROM calendars JOIN calendar_users ON calendar_id = calendars.id "
     "WHERE user_id = ? ")
 
@@ -92,10 +93,13 @@ class CalendarStore:
             colour = changes.get("colour", calendar.colour)
             shown = changes.get("shown", calendar.shown)
             position = changes.get("position", calendar.position)
+            reminders = changes.get("reminders", calendar.reminders)
+            reminders_all_day = changes.get("reminders_all_day", calendar.reminders_all_day)
             self.database.execute(
-                "UPDATE calendar_users SET colour = ?, shown = ?, position = ? "
-                "WHERE calendar_id = ? AND user_id = ?",
-                (colour, shown, position, calendar_id, user_id))
+                "UPDATE calendar_users SET colour = ?, shown = ?, position = ?, reminders = ?, "
+                "reminders_all_day = ? WHERE calendar_id = ? AND user_id = ?",
+                (colour, shown, position, json.dumps(reminders), json.dumps(reminders_all_day),
+                 calendar_id, user_id))
             self.changes.add_person(user_id)
         return self.get(user_id, calendar_id)
 
@@ -141,7 +145,9 @@ class CalendarStore:
             role=row["role"],
             colour=row["colour"],
             shown=bool(row["shown"]),
-            position=row["position"])
+            position=row["position"],
+            reminders=json.loads(row["reminders"]),
+            reminders_all_day=json.loads(row["reminders_all_day"]))
 
 
 def _data_place(calendar_id):

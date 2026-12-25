@@ -2,9 +2,13 @@
 // in a browser. scripts/qa-phone.sh and scripts/qa-website.sh run it.
 //
 // Add each new screen as a step in main, in the order a person gets there.
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:kevincalendar/main.dart' as app;
+import 'package:kevincalendar/platform/channel.dart';
+import 'package:kevincalendar/platform/reminder_watch.dart';
 import 'package:kevincalendar/ui/app.dart';
 import 'package:kevincalendar/ui/month_grid.dart';
 import 'package:kevincalendar/ui/schedule_list.dart';
@@ -195,6 +199,42 @@ Future<void> _pickView(WidgetTester tester, String view) async {
   }
 }
 
+/// Adds a reminder to an event.
+Future<void> _addAReminder(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.text('Post cards'));
+  await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.edit_outlined));
+  await _tapWhenShown(tester, find.text('Add a reminder'));
+  await _tapWhenShown(tester, find.textContaining('The day before'));
+  await _save(tester);
+  await _tapWhenShown(tester, find.text('Post cards'));
+  await _waitFor(tester, find.textContaining('The day before'));
+  await _tapWhenShown(tester, find.byTooltip('Close'));
+  await _waitUntilGone(tester, find.byTooltip('Close'));
+}
+
+/// Lets the phone itself ring. The demo only reminds in its own page.
+Future<void> _ringOnThePhone(WidgetTester tester) async {
+  final soon = DateTime.now().add(const Duration(seconds: 3));
+  await const AndroidRinger().plan([
+    PlannedReminder(
+      key: 'qa',
+      at: soon,
+      eventId: 'qa',
+      start: soon,
+      overAt: soon.add(const Duration(hours: 1)),
+      title: 'Dentist',
+      text: 'Today',
+    ),
+  ]);
+  var shownCount = 0;
+  Future<void> count() async =>
+      shownCount = (await platformChannel.invokeMethod<int>('countShownReminders'))!;
+  await _waitUntil(tester, () {
+    unawaited(count());
+    return shownCount == 1;
+  }, 'The phone did not ring');
+}
+
 /// Hides a calendar, which takes its events away, and shows it again.
 Future<void> _hideACalendar(WidgetTester tester) async {
   await _openPanel(tester);
@@ -202,6 +242,19 @@ Future<void> _hideACalendar(WidgetTester tester) async {
   await _waitUntilGone(tester, find.text('Call Grandma'));
   await _tapWhenShown(tester, find.text('Family'));
   await _waitFor(tester, find.text('Call Grandma'));
+}
+
+/// Makes a calendar, and deletes it again.
+Future<void> _addAndDeleteACalendar(WidgetTester tester) async {
+  await _openPanel(tester);
+  await _tapWhenShown(tester, find.text('Add calendar'));
+  await _type(tester, find.byType(TextField), 'Garden');
+  await _tapWhenShown(tester, find.text('Add'));
+  await _tapWhenShown(tester, find.text('Delete calendar'));
+  await _tapWhenShown(tester, find.text('Delete'));
+  await _waitUntilGone(tester, find.text('Delete calendar'));
+  // The calendar behind it is only there once that screen has slid away.
+  await _waitFor(tester, find.text('My calendars'));
 }
 
 /// Picks the dark theme in settings and goes back to the calendar.
@@ -218,7 +271,8 @@ Future<void> _chooseDarkTheme(WidgetTester tester) async {
 bool _hasDrawer() => find.byType(PhoneTopBar).evaluate().isNotEmpty;
 
 Future<void> _openPanel(WidgetTester tester) async {
-  if (_hasDrawer()) await _tapWhenShown(tester, find.byTooltip('Menu'));
+  final isClosed = find.text('My calendars').evaluate().isEmpty;
+  if (_hasDrawer() && isClosed) await _tapWhenShown(tester, find.byTooltip('Menu'));
   await _waitFor(tester, find.text('My calendars'));
 }
 
@@ -240,9 +294,12 @@ void main() {
     await _readAnEvent(tester);
     await _createAndDeleteAnEvent(tester);
     await _renameAnEvent(tester);
+    await _addAReminder(tester);
     await _repeatAnEvent(tester);
     await _seeEveryView(tester);
     await _hideACalendar(tester);
+    await _addAndDeleteACalendar(tester);
     await _chooseDarkTheme(tester);
+    if (onAndroid) await _ringOnThePhone(tester);
   }, timeout: const Timeout(Duration(minutes: 10)));
 }

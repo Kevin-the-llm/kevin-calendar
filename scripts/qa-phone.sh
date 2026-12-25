@@ -88,6 +88,8 @@ main() {
 
   start_phone
   wait_until_phone_is_ready
+  # With all permissions, so that Android asks nothing during the test.
+  "$adb" -s "$phone_serial" install -g build/app/outputs/flutter-apk/app-debug.apk
   flutter test integration_test/qa_test.dart --device-id "$phone_serial"
 }
 

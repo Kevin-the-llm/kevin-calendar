@@ -5,11 +5,13 @@ import '../data/calendar_data.dart';
 import '../data/days.dart';
 import '../data/event_draft.dart';
 import '../data/models.dart';
+import '../data/reminders.dart';
 import 'dates.dart';
 import 'event_colours.dart';
 import 'event_editor.dart';
 import 'look.dart';
 import 'popover.dart';
+import 'reminder_words.dart';
 import 'repeat_picker.dart';
 import 'repeat_words.dart';
 import 'widgets.dart';
@@ -186,6 +188,12 @@ class _EventDetailsState extends State<EventDetails> {
           _DetailRow(
             mark: const _DetailIcon(Icons.calendar_today_outlined),
             child: Text(entry.calendar.name),
+          ),
+          _DetailRow(
+            mark: const _DetailIcon(Icons.notifications_none),
+            child: Text(
+              remindersInWords(reminderMinutesOf(entry), timeWords, allDay: entry.instance.allDay),
+            ),
           ),
         ],
       ),

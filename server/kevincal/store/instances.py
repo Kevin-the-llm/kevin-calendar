@@ -24,10 +24,11 @@ class InstanceStore:
 
     read_event turns a row of the events table into an Event."""
 
-    def __init__(self, database, changes, read_event, today=datetime.date.today):
+    def __init__(self, database, changes, read_event, reminders, today=datetime.date.today):
         self.database = database
         self.changes = changes
         self.read_event = read_event
+        self.reminders = reminders
         self.today = today
 
     def write(self, event_id):
@@ -91,8 +92,18 @@ class InstanceStore:
             event = self.read_event(row)
             instances.append(_make_instance(event, row["starts"], row["ends"], row["occurrence"]))
         instances += self._list_unwritten(values)
+        self._add_reminders(user_id, instances)
         instances.sort(key=operator.itemgetter("start", "event_id"))
         return instances
+
+    def _add_reminders(self, user_id, instances):
+        """Adds the person's own reminders to each instance."""
+        event_ids = set()
+        for instance in instances:
+            event_ids.update((instance["event_id"], instance["series_id"]))
+        own_reminders = self.reminders.get_all(user_id, list(event_ids))
+        for instance in instances:
+            instance["reminders"] = own_reminders.find(instance["event_id"], instance["series_id"])
 
     def _list_unwritten(self, values):
         """Returns the instances in a range that is further ahead than a series
@@ -150,7 +161,7 @@ def _is_in_range(event, starts, ends, values):
 
 
 def _make_instance(event, starts, ends, recurrence_id):
-    """Returns an Instance of the API."""
+    """Returns an Instance of the API, still without the reminders."""
     series_id = event.series_id
     if event.rrule is not None:
         series_id = event.id

@@ -115,4 +115,17 @@ MIGRATIONS = [
     );
     CREATE INDEX answers_by_time ON answers (answered_at);
     """,
+    """
+    -- JSON: minutes before the start. An all-day event starts at midnight.
+    ALTER TABLE calendar_users ADD COLUMN reminders TEXT NOT NULL DEFAULT '[30]';
+    ALTER TABLE calendar_users ADD COLUMN reminders_all_day TEXT NOT NULL DEFAULT '[]';
+
+    -- What one person set for themselves on an event, in place of the above.
+    CREATE TABLE event_users (
+        event_id TEXT NOT NULL REFERENCES events (id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL,
+        reminders TEXT NOT NULL,
+        PRIMARY KEY (event_id, user_id)
+    );
+    """,
 ]

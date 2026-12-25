@@ -18,9 +18,29 @@ const _family = 'c_family';
 const _work = 'c_work';
 
 const demoCalendars = [
-  Calendar(id: _personal, name: 'Personal', colour: 'indigo', timeZone: demoTimeZone),
-  Calendar(id: _family, name: 'Family', colour: 'teal', timeZone: demoTimeZone, position: 1),
-  Calendar(id: _work, name: 'Work', colour: 'plum', timeZone: demoTimeZone, position: 2),
+  Calendar(
+    id: _personal,
+    name: 'Personal',
+    colour: 'indigo',
+    timeZone: demoTimeZone,
+    reminders: [30],
+  ),
+  Calendar(
+    id: _family,
+    name: 'Family',
+    colour: 'teal',
+    timeZone: demoTimeZone,
+    position: 1,
+    reminders: [30],
+  ),
+  Calendar(
+    id: _work,
+    name: 'Work',
+    colour: 'plum',
+    timeZone: demoTimeZone,
+    position: 2,
+    reminders: [10],
+  ),
 ];
 
 /// The events of the weeks around [today]. [today] always has some.

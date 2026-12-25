@@ -7,6 +7,7 @@ import time
 from ..models import Event
 from .calendars import NotFound
 from .instances import InstanceStore
+from .reminders import ReminderStore
 
 SEALED_FIELDS = ("title", "description", "location", "colour")
 
@@ -38,7 +39,8 @@ class EventStore:
     def __init__(self, database, changes, calendars):
         self.database = database
         self.calendars = calendars
-        self.instances = InstanceStore(database, changes, self.read)
+        self.reminders = ReminderStore(database, changes)
+        self.instances = InstanceStore(database, changes, self.read, self.reminders)
 
     def get(self, user_id, event_id):
         """Returns an event that is not deleted."""

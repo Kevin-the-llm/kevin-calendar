@@ -45,7 +45,7 @@ void main() {
   testWidgets('the demo opens the schedule on a phone', (tester) async {
     await openDemo(tester, phoneSize);
 
-    expect(find.text(monthName(DateTime.now())), findsOneWidget);
+    expect(find.text(monthName(testNow())), findsOneWidget);
     expect(find.text('Call Grandma'), findsOneWidget);
     expect(find.text('Secure, on your home network'), findsNothing);
 

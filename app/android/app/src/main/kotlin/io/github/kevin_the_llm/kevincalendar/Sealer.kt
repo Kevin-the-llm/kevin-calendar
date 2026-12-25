@@ -35,9 +35,9 @@ class Sealer(private val keyName: String) {
     }
 
     /** The key, made the first time it is needed. */
-    private fun key(): SecretKey {
+    private fun key(): SecretKey = synchronized(KEY_LOCK) {
         val savedKey = openKeyStore().getKey(keyName, null)
-        return if (savedKey is SecretKey) savedKey else makeKey()
+        if (savedKey is SecretKey) savedKey else makeKey()
     }
 
     private fun openKeyStore(): KeyStore {
@@ -59,6 +59,8 @@ class Sealer(private val keyName: String) {
     }
 
     companion object {
+        /** Two threads that both make the key would each replace the other's. */
+        private val KEY_LOCK = Any()
         private const val KEY_STORE = "AndroidKeyStore"
         private const val AES_GCM = "AES/GCM/NoPadding"
         private const val IV_LENGTH = 12

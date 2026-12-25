@@ -167,10 +167,35 @@ CALENDAR_CHECKS = {
     "time_zone": time_zone,
 }
 
+MOST_REMINDERS = 5
+MINUTES_IN_A_DAY = 24 * 60
+
+# An all-day event starts at midnight, so a reminder can come up to a day later.
+check_reminder = number_between(-MINUTES_IN_A_DAY + 1, 28 * MINUTES_IN_A_DAY)
+
+
+def reminders(name, value):
+    """The field must be a short list of minutes before the start."""
+    if not isinstance(value, list) or len(value) > MOST_REMINDERS:
+        raise bad_request(f"{name} must be a list of at most {MOST_REMINDERS} reminders")
+    for minutes in value:
+        check_reminder(name, minutes)
+    return sorted(set(value))
+
+
+def optional_reminders(name, value):
+    """The field must be reminders, or null for those of the calendar."""
+    if value is None:
+        return None
+    return reminders(name, value)
+
+
 MY_CALENDAR_CHECKS = {
     "colour": one_of(COLOURS),
     "shown": switch,
     "position": number_between(0, 1000),
+    "reminders": reminders,
+    "reminders_all_day": reminders,
 }
 
 # start and end are checked together with all_day, in check_event_times().
@@ -235,6 +260,10 @@ EVENT_CHECKS = {
 }
 
 
+# What a person changes on an event for themselves only.
+MY_EVENT_CHECKS = {"reminders": optional_reminders}
+
+
 def checked_fields(body, checks, required=()):
     """Returns the fields of the body that have a check. Others are ignored."""
     body = json_object(body)
@@ -265,6 +294,11 @@ def event_change(body):
     def make_changed(event):
         return check_event_times(dataclasses.replace(event, **changes))
     return base_revision, make_changed
+
+
+def my_event_change(body):
+    """Returns the fields of an event that the person changes for themselves."""
+    return checked_fields(body, MY_EVENT_CHECKS)
 
 
 def check_event_times(event):
