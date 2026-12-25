@@ -452,6 +452,7 @@ paths:
         "503": {$ref: "#/components/responses/LoginCheckDown"}
     delete:
       summary: Remove the secret address. It stops working at once.
+      description: Only the owner of the calendar may.
       parameters:
         - $ref: "#/components/parameters/IdempotencyKey"
       responses:
@@ -460,6 +461,7 @@ paths:
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Done"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
         "404": {$ref: "#/components/responses/Missing"}
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
@@ -886,7 +888,8 @@ components:
         What a person may do with a calendar. freebusy sees when something is on,
         but not what. read sees all but private events. write also changes events.
         manage also sees private events, changes the calendar and shares it. Only
-        the owner can delete it or give out its secret address.
+        the owner can delete it, or give out and remove its secret address. Treat
+        an unknown role as read.
       enum: [owner, manage, write, read, freebusy]
 
     Shares:
@@ -941,7 +944,9 @@ components:
         via: {type: string, enum: [home, vpn]}
 
     Settings:
-      description: All of a person's settings. The server always sends every field.
+      description: >
+        All of a person's settings. The server always sends the required fields.
+        An older server leaves out the others.
       allOf:
         - $ref: "#/components/schemas/SettingsChange"
         - type: object
@@ -979,7 +984,9 @@ components:
         show_week_numbers: {type: boolean}
         show_declined_events: {type: boolean}
         dim_past_events: {type: boolean}
-        declined_family: {type: boolean, description: Ends the offer in offers_family of /v1/me.}
+        declined_family:
+          type: boolean
+          description: Ends the offer in offers_family of /v1/me. The app only sends it.
         theme: {type: string, enum: [system, light, dark]}
 
     Done:
