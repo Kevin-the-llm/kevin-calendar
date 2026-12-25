@@ -10,5 +10,6 @@
   "show_week_numbers": false,
   "show_declined_events": true,
   "dim_past_events": true,
+  "kevin": true,
   "theme": "system"
 }

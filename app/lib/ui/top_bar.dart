@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
 import 'calendar_view.dart';
+import 'kevin_mark.dart';
 import 'look.dart';
 
 /// The bar along the top of a wide screen.
@@ -16,6 +17,7 @@ class WideTopBar extends StatelessWidget {
     required this.onStep,
     required this.onView,
     required this.onSearch,
+    required this.onKevin,
     required this.onSettings,
   });
 
@@ -32,6 +34,9 @@ class WideTopBar extends StatelessWidget {
   final ValueChanged<int> onStep;
   final ValueChanged<CalendarView> onView;
   final VoidCallback onSearch;
+
+  /// Shows or hides the questions to Kevin. Null when Kevin is off.
+  final VoidCallback? onKevin;
   final VoidCallback onSettings;
 
   @override
@@ -71,6 +76,10 @@ class WideTopBar extends StatelessWidget {
         const SizedBox(width: 12),
         _ViewPicker(view: view, customDays: customDays, onView: onView),
         const SizedBox(width: 12),
+        if (onKevin case final onKevin?) ...[
+          _KevinPill(onPressed: onKevin),
+          const SizedBox(width: 12),
+        ],
         IconButton(
           tooltip: 'Settings',
           icon: const Icon(Icons.settings_outlined),
@@ -91,6 +100,7 @@ class PhoneTopBar extends StatelessWidget {
     required this.onMenu,
     required this.onTitle,
     required this.onSearch,
+    required this.onKevin,
     required this.onToday,
   });
 
@@ -105,6 +115,9 @@ class PhoneTopBar extends StatelessWidget {
   /// Opens or closes the small month.
   final VoidCallback onTitle;
   final VoidCallback onSearch;
+
+  /// Opens the questions to Kevin. Null when Kevin is off.
+  final VoidCallback? onKevin;
   final VoidCallback onToday;
 
   @override
@@ -119,6 +132,8 @@ class PhoneTopBar extends StatelessWidget {
           child: Align(alignment: Alignment.centerLeft, child: _buildTitle(ink)),
         ),
         IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: onSearch),
+        if (onKevin case final onKevin?)
+          IconButton(tooltip: 'Ask Kevin', icon: const KevinMark(size: 28), onPressed: onKevin),
         IconButton(
           tooltip: 'Go to today',
           onPressed: onToday,
@@ -217,6 +232,33 @@ class OutlinePill extends StatelessWidget {
         ),
       ),
       child: child,
+    );
+  }
+}
+
+class _KevinPill extends StatelessWidget {
+  const _KevinPill({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        backgroundColor: palette.card,
+        foregroundColor: palette.accent,
+        side: BorderSide(color: palette.accent),
+        minimumSize: const Size(0, 40),
+        padding: const EdgeInsets.fromLTRB(12, 0, 16, 0),
+        textStyle: const TextStyle(
+          fontFamily: calendarFont,
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+        ),
+      ),
+      child: const Row(spacing: 8, children: [KevinMark(size: 28), Text('Ask Kevin')]),
     );
   }
 }

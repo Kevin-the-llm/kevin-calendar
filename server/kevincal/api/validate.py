@@ -79,6 +79,7 @@ SETTINGS_CHECKS = {
     "show_week_numbers": switch,
     "show_declined_events": switch,
     "dim_past_events": switch,
+    "kevin": switch,
     "declined_family": switch,
     "theme": one_of(("system", "light", "dark")),
 }
@@ -94,6 +95,7 @@ COLOURS = ("indigo", "teal", "plum", "olive", "brown", "red",
 # Moments sort as text only while every year has four digits.
 LONGEST_KEY = 100
 LONGEST_SEARCH = 200
+LONGEST_FOR_KEVIN = 500
 
 FIRST_YEAR = 1900
 LAST_YEAR = 2200
@@ -367,6 +369,13 @@ def search_query(query):
     day_after = day("to", _one_value(query, "to")) if "to" in query else None
     calendar_id = _one_value(query, "calendar") if "calendar" in query else None
     return words, (first_day, day_after), calendar_id
+
+
+def words_for_kevin(body, name):
+    """Returns (what the person wrote to Kevin, their zone)."""
+    checks = {name: filled_text_up_to(LONGEST_FOR_KEVIN), "zone": time_zone}
+    fields = checked_fields(body, checks, required=checks)
+    return fields[name], fields["zone"]
 
 
 def occurrence_query(query):

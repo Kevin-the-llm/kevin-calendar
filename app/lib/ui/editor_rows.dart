@@ -153,6 +153,8 @@ class EditorText extends StatelessWidget {
     required this.hint,
     required this.controller,
     this.isLong = false,
+    this.below,
+    this.onChanged,
   });
 
   final IconData icon;
@@ -162,6 +164,10 @@ class EditorText extends StatelessWidget {
   /// True for text of several lines.
   final bool isLong;
 
+  /// A note under the text.
+  final Widget? below;
+  final VoidCallback? onChanged;
+
   @override
   Widget build(BuildContext context) => EditorRow(
     icon: icon,
@@ -169,11 +175,13 @@ class EditorText extends StatelessWidget {
       controller: controller,
       minLines: 1,
       maxLines: isLong ? 8 : 1,
+      onChanged: (_) => onChanged?.call(),
       textCapitalization: TextCapitalization.sentences,
       style: const TextStyle(fontSize: 15),
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(color: context.palette.soft),
+        helper: below,
         border: InputBorder.none,
       ),
     ),

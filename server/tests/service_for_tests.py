@@ -9,6 +9,8 @@ from kevincal.api.connection import DEFAULT_VPN_NETWORKS, parse_networks
 from kevincal.api.server import Services, make_api_server
 from kevincal.feeds.subscriber import Subscriber
 from kevincal.housekeeping import Housekeeping
+from kevincal.kevin.choose import EventChooser
+from kevincal.kevin.service import CalendarKevin
 from kevincal.metrics import Registry
 from kevincal.models import Person
 from kevincal.store.answers import AnswerStore
@@ -84,6 +86,7 @@ class ServiceForTests:
             feed_tokens=FeedTokenStore(self.database, changes, calendars),
             changes=changes,
             answers=AnswerStore(self.database),
+            kevin=CalendarKevin(None, EventChooser(calendars, events), metrics),
             metrics=metrics,
             vpn_networks=parse_networks(DEFAULT_VPN_NETWORKS))
         self.server = make_api_server(self.services, "127.0.0.1", 0)

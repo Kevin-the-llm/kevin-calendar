@@ -71,6 +71,8 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
   Widget build(BuildContext context) => widget.child;
 }
 
+const _quickAddHelp = ('q', 'Type an event, and let Kevin fill it in');
+
 const _help = [
   ('d, w, m, y', 'Day, week, month or year'),
   ('a, x', 'Schedule, or the custom view'),
@@ -79,6 +81,7 @@ const _help = [
   ('g', 'Go to a date'),
   ('/', 'Search'),
   ('c', 'Create an event'),
+  _quickAddHelp,
   ('e', 'Edit the open event'),
   ('Delete', 'Delete the open event'),
   ('Ctrl+S', 'Save the event'),
@@ -91,7 +94,7 @@ const _help = [
 ];
 
 /// Lists what each key does.
-Future<void> showKeyboardHelp(BuildContext context) => showDialog<void>(
+Future<void> showKeyboardHelp(BuildContext context, {required bool hasKevin}) => showDialog<void>(
   context: context,
   builder: (context) => AlertDialog(
     title: const Text('Keyboard shortcuts'),
@@ -101,19 +104,20 @@ Future<void> showKeyboardHelp(BuildContext context) => showDialog<void>(
         spacing: 10,
         children: [
           for (final (keys, action) in _help)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 128,
-                  child: Text(keys, style: const TextStyle(fontWeight: FontWeight.w700)),
-                ),
-                SizedBox(
-                  width: 200,
-                  child: Text(action, style: TextStyle(color: context.palette.soft)),
-                ),
-              ],
-            ),
+            if (hasKevin || (keys, action) != _quickAddHelp)
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(
+                    width: 128,
+                    child: Text(keys, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                  SizedBox(
+                    width: 200,
+                    child: Text(action, style: TextStyle(color: context.palette.soft)),
+                  ),
+                ],
+              ),
         ],
       ),
     ),

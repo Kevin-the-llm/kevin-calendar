@@ -8,6 +8,12 @@ import 'look.dart';
 /// Called with the entry and where it is on the screen.
 typedef OpenEntry = void Function(CalendarEntry entry, Rect place);
 
+/// Where the widget of [context] is on the screen.
+Rect placeOf(BuildContext context) {
+  final box = context.findRenderObject()! as RenderBox;
+  return box.localToGlobal(Offset.zero) & box.size;
+}
+
 /// The filled, rounded box of an event that every view shares. The view gives
 /// the words inside.
 class EventBlock extends StatelessWidget {
@@ -79,8 +85,5 @@ class EventBlock extends StatelessWidget {
     );
   }
 
-  void _open(BuildContext context) {
-    final box = context.findRenderObject()! as RenderBox;
-    onOpen(entry, box.localToGlobal(Offset.zero) & box.size);
-  }
+  void _open(BuildContext context) => onOpen(entry, placeOf(context));
 }

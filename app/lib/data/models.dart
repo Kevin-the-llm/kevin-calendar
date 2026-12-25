@@ -33,6 +33,7 @@ class Settings {
     this.showWeekNumbers = false,
     this.showDeclinedEvents = true,
     this.dimPastEvents = false,
+    this.kevin = true,
     this.theme = 'system',
   });
 
@@ -48,6 +49,7 @@ class Settings {
     showWeekNumbers: json['show_week_numbers'] as bool,
     showDeclinedEvents: json['show_declined_events'] as bool,
     dimPastEvents: json['dim_past_events'] as bool,
+    kevin: json['kevin'] as bool? ?? true,
     theme: json['theme'] as String,
   );
 
@@ -62,6 +64,9 @@ class Settings {
   final bool showWeekNumbers;
   final bool showDeclinedEvents;
   final bool dimPastEvents;
+
+  /// Whether the app offers Kevin's help.
+  final bool kevin;
   final String theme;
 
   Map<String, Object?> toJson() => {
@@ -76,6 +81,7 @@ class Settings {
     'show_week_numbers': showWeekNumbers,
     'show_declined_events': showDeclinedEvents,
     'dim_past_events': dimPastEvents,
+    'kevin': kevin,
     'theme': theme,
   };
 }

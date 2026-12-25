@@ -26,6 +26,7 @@ class Settings:
     show_week_numbers: bool = False
     show_declined_events: bool = True
     dim_past_events: bool = False
+    kevin: bool = True
     declined_family: bool = False
     theme: str = "system"
 

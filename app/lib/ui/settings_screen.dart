@@ -155,6 +155,7 @@ class SettingsScreen extends StatelessWidget {
       _buildSwitch(context, 'Show weekends', 'show_weekends', settings.showWeekends),
       _buildSwitch(context, 'Show week numbers', 'show_week_numbers', settings.showWeekNumbers),
       _buildSwitch(context, 'Dim past events', 'dim_past_events', settings.dimPastEvents),
+      _buildSwitch(context, 'Kevin', 'kevin', settings.kevin),
     ];
   }
 

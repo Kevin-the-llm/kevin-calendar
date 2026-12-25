@@ -40,6 +40,7 @@ Every setting is an environment variable.
 | `KEVINCAL_HOST_ALLOWLIST` | Optional: hosts at home that a subscription may read, comma-separated. All others must be on the public internet |
 | `KEVINCAL_DB` | The store's file, default `/data/kevincal.db` |
 | `KEVINCAL_TZ` | The time zone of people who never picked one, default `TZ`, then UTC |
+| `KEVINCAL_LIBRECHAT_EMAIL`, `KEVINCAL_LIBRECHAT_PASSWORD` | Optional: the service's own LibreChat login, to ask Kevin. Its `calendar-helper` entry must have no tools. Without them all but Kevin works |
 | `KEVINCAL_VPN_NETS` | Your VPN's client networks, so the app can say how it connected |
 | `KEVINCAL_LOG_KEY` | Optional: the key that hides ids in the logs, so they match across restarts |
 | `KEVINCAL_PORT`, `KEVINCAL_METRICS_PORT` | The API (8080) and Prometheus `/metrics` (9100). `/metrics` has no login: never publish 9100 |
@@ -56,6 +57,10 @@ LibreChat limits sign-in tries by address. The web image takes the person's
 address from the ingress's `X-Real-IP` header, and believes it only from
 `KEVIN_INGRESS_NETWORK` (default `10.0.0.0/8`). Set that to your cluster's pod
 network. If it is wrong, the whole household shares one limit.
+
+Kevin's prompts are in `server/kevincal/kevin/prompts/`. After a change to one, run
+`python -m kevincal.kevin.evaluate` where the service runs. It tries made-up cases
+on the real model.
 
 ## What a pull request goes through
 

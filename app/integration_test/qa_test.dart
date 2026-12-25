@@ -14,6 +14,7 @@ import 'package:kevincalendar/platform/channel.dart';
 import 'package:kevincalendar/platform/file_picker.dart';
 import 'package:kevincalendar/platform/reminder_watch.dart';
 import 'package:kevincalendar/ui/app.dart';
+import 'package:kevincalendar/ui/ask_kevin.dart';
 import 'package:kevincalendar/ui/day_heads.dart';
 import 'package:kevincalendar/ui/month_grid.dart';
 import 'package:kevincalendar/ui/schedule_list.dart';
@@ -420,6 +421,28 @@ Future<void> _leaveSettings(WidgetTester tester) async {
   await _waitFor(tester, find.text('Call Grandma'));
 }
 
+/// Asks Kevin about the day. The demo has its own answer.
+Future<void> _askKevin(WidgetTester tester) async {
+  final isOnPhone = _hasDrawer();
+  await _tapWhenShown(tester, isOnPhone ? find.byTooltip('Ask Kevin') : find.text('Ask Kevin'));
+  await _tapWhenShown(tester, find.text('Sum up my day'));
+  await _waitFor(tester, find.textContaining('Call Grandma, today at 11:00 am'));
+  await _tapWhenShown(tester, find.byTooltip('Close Ask Kevin'));
+  await _waitUntilGone(tester, find.byType(AskKevin));
+}
+
+/// Types a sentence, lets Kevin make an event of it, and goes back.
+Future<void> _letKevinFillInAnEvent(WidgetTester tester) async {
+  await _tapWhenShown(tester, _createButton());
+  await _type(tester, find.widgetWithText(TextField, 'Title'), 'Dinner with Sam Friday 7pm');
+  await _tapWhenShown(tester, find.text('Let Kevin fill this in'));
+  await _waitFor(tester, find.textContaining('Kevin filled this in'));
+  await _waitFor(tester, find.text('Kevin guessed the end'));
+  await _tapWhenShown(tester, find.byTooltip('Close without saving'));
+  await _tapWhenShown(tester, find.text('Discard'));
+  await _waitUntilGone(tester, find.byTooltip('Close without saving'));
+}
+
 /// A phone has the calendars and the settings in a drawer. A wide window shows
 /// them all the time.
 bool _hasDrawer() => find.byType(PhoneTopBar).evaluate().isNotEmpty;
@@ -453,6 +476,8 @@ void main() {
     await _seeEveryView(tester);
     await _dragAnEvent(tester);
     await _searchForAnEvent(tester);
+    await _askKevin(tester);
+    await _letKevinFillInAnEvent(tester);
     await _hideACalendar(tester);
     await _addAndDeleteACalendar(tester);
     await _addAndRemoveHolidays(tester);

@@ -6,6 +6,7 @@ import '../data/event_draft.dart';
 import 'dates.dart';
 import 'editor_rows.dart';
 import 'event_editor.dart';
+import 'kevin_help.dart';
 import 'look.dart';
 import 'popover.dart';
 import 'widgets.dart';
@@ -54,6 +55,9 @@ class _QuickCreateState extends State<QuickCreate> {
 
   bool _isSaving = false;
 
+  /// True while Kevin reads what was typed.
+  bool _isReading = false;
+
   EventDraft get _draft => widget.draft;
 
   @override
@@ -63,7 +67,7 @@ class _QuickCreateState extends State<QuickCreate> {
   }
 
   Future<void> _save() async {
-    if (_isSaving) return;
+    if (_isSaving || _isReading) return;
     _draft.title = _title.text;
     setState(() => _isSaving = true);
     final event = _draft.toEvent(_newId);
@@ -77,16 +81,33 @@ class _QuickCreateState extends State<QuickCreate> {
     Navigator.of(context).pop();
   }
 
+  /// Lets Kevin read the words, and opens the editor with what he read.
+  Future<void> _fillIn() async {
+    final sentence = _title.text.trim();
+    setState(() => _isReading = true);
+    final read = await askToFillIn(context, widget.data, sentence);
+    if (!mounted) return;
+    setState(() => _isReading = false);
+    if (read == null) return;
+    _draft.takeFrom(read);
+    _showEditor(help: KevinHelp(sentence, read));
+  }
+
   void _openEditor() {
     _draft.title = _title.text;
+    _showEditor();
+  }
+
+  void _showEditor({KevinHelp? help}) {
     final navigator = Navigator.of(context);
     navigator.pop();
-    openEditor(navigator.context, widget.data, _draft);
+    openEditor(navigator.context, widget.data, _draft, help: help);
   }
 
   @override
   Widget build(BuildContext context) {
     final calendars = widget.data.changeableCalendars;
+    final isBusy = _isSaving || _isReading;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -102,6 +123,7 @@ class _QuickCreateState extends State<QuickCreate> {
             decoration: const InputDecoration(hintText: 'Add a title'),
           ),
         ),
+        if (widget.data.settings.kevin) FillInRow(isReading: _isReading, onTap: _fillIn),
         EditorRow(icon: Icons.schedule, child: Text(_when())),
         EditorChoice<String>(
           mark: ColourMark(colour: _colour()),
@@ -116,8 +138,8 @@ class _QuickCreateState extends State<QuickCreate> {
             mainAxisAlignment: MainAxisAlignment.end,
             spacing: 8,
             children: [
-              TextButton(onPressed: _openEditor, child: const Text('More options')),
-              AccentButton(label: 'Save', onPressed: _isSaving ? null : _save),
+              TextButton(onPressed: isBusy ? null : _openEditor, child: const Text('More options')),
+              AccentButton(label: 'Save', onPressed: isBusy ? null : _save),
             ],
           ),
         ),

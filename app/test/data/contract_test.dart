@@ -5,6 +5,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevincalendar/data/calendar_file.dart';
+import 'package:kevincalendar/data/kevin.dart';
 import 'package:kevincalendar/data/models.dart';
 
 Map<String, Object?> _readExample(String name) {
@@ -86,6 +87,24 @@ void main() {
     expect((france.code, france.name, france.languages.first.name), ('FR', 'France', 'Français'));
     expect(france.regions.first.code, '6AE');
     expect([...japan.languages, ...japan.regions], isEmpty);
+  });
+
+  test('KevinDraft reads its example', () {
+    final example = _readExample('KevinDraft');
+    final read = KevinDraft.fromJson(example);
+
+    final draft = example['draft'] as Map;
+    expect((read.title, read.location), (draft['title'], draft['location']));
+    expect((read.start, read.end, read.rrule), (draft['start'], draft['end'], draft['rrule']));
+    expect([for (final part in read.unsure) part.name], example['unsure']);
+  });
+
+  test('KevinAnswer reads its example', () {
+    final example = _readExample('KevinAnswer');
+    final answer = KevinAnswer.fromJson(example);
+
+    expect(answer.answer, example['answer']);
+    expect(answer.sources, hasLength((example['sources'] as List).length));
   });
 
   test('Event keeps every field of its example', () {
