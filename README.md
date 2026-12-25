@@ -28,8 +28,8 @@ rulesets and to list missing secrets.
 | `app` | `scripts/validate-app.sh`: the analyzer and the Dart tests | yes |
 | `android` | `scripts/build-debug-apk.sh` | yes |
 | `images` | `scripts/build-images.sh`, build only | yes |
-| `qa-phone` | `scripts/qa-phone.sh`: uses the real app on a test phone | no |
-| `qa-website` | `scripts/qa-website.sh`: uses the real website in Chrome | no |
+| `qa-phone` | `scripts/qa-phone.sh`: uses the real app on a test phone | yes |
+| `qa-website` | `scripts/qa-website.sh`: uses the real website in Chrome | yes |
 | `review / review` | Claude code review. Clean: the merge bot approves and turns on auto-merge | yes |
 | `security-review / security-review` | Claude security review. Clean: the security bot approves | yes |
 | `pr-title / pr-title` | The title is a Conventional Commit | no |
