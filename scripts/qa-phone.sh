@@ -71,6 +71,13 @@ wait_until_phone_is_ready() {
   done
 }
 
+# Why Android ended the app, if it did. Flutter only says that the app is gone.
+print_phone_log() {
+  echo "The end of the test phone's log:"
+  "$adb" -s "$phone_serial" logcat -d -b main,system,crash -s \
+    ActivityManager:I AndroidRuntime:E DEBUG:F flutter:I lowmemorykiller:I | tail -n 200 || true
+}
+
 main() {
   cd "$(dirname "$0")/.."
   if [ ! -f app/integration_test/qa_test.dart ]; then
@@ -90,7 +97,10 @@ main() {
   wait_until_phone_is_ready
   # With all permissions, so that Android asks nothing during the test.
   "$adb" -s "$phone_serial" install -g build/app/outputs/flutter-apk/app-debug.apk
-  flutter test integration_test/qa_test.dart --device-id "$phone_serial"
+  if ! flutter test integration_test/qa_test.dart --device-id "$phone_serial"; then
+    print_phone_log
+    exit 1
+  fi
 }
 
 main "$@"
