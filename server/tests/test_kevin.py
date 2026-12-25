@@ -156,6 +156,8 @@ class ChooseTest(unittest.TestCase):
             ("Plans for the weekend?", "2026-12-26", "2026-12-28"),
             ("How often did I swim last month?", "2026-11-01", "2026-12-01"),
             ("Trips next month?", "2027-01-01", "2027-02-01"),
+            ("What did I do last December?", "2025-12-01", "2026-01-01"),
+            ("What did I do last June?", "2026-06-01", "2026-07-01"),
             ("Trips in February?", "2027-02-01", "2027-03-01"),
             ("Between Monday and Wednesday?", "2026-12-28", "2026-12-31"),
             ("May I sleep?", "2026-12-25", "2027-01-08"),

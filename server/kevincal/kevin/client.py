@@ -34,7 +34,9 @@ MOST_FAILED_LOOKS = 3
 
 
 class LibreChatKevin:
-    """Sends one prompt at a time and returns the whole answer."""
+    """Sends one prompt at a time and returns the whole answer.
+
+    Two threads can't ask at once. KevinLine lets one in after the other."""
 
     def __init__(self, chat_url, email, password, open_url, sleep=time.sleep, clock=time.monotonic):
         check_chat_url(chat_url)
@@ -46,10 +48,11 @@ class LibreChatKevin:
         self._clock = clock
         self._token = None
         self._entry = None
+        self._give_up_at = 0
 
     def ask(self, prompt, timeout_seconds):
         """Returns Kevin's answer. Raises KevinBusy when there is none."""
-        give_up_at = self._clock() + timeout_seconds
+        self._give_up_at = self._clock() + timeout_seconds
         entry = self._find_entry()
         endpoint = str(entry["preset"].get("endpoint") or "")
         started = self._call("POST", f"/api/agents/chat/{endpoint}", _make_question(entry, prompt))
@@ -58,7 +61,7 @@ class LibreChatKevin:
             conversation_id = started.get("conversationId") or started.get("streamId")
         if not isinstance(conversation_id, str):
             raise KevinBusy("no answer was started")
-        return self._wait_for_answer(conversation_id, give_up_at)
+        return self._wait_for_answer(conversation_id)
 
     def _find_entry(self):
         """Returns the calendar-helper entry, if it is there and has no tools."""
@@ -71,14 +74,13 @@ class LibreChatKevin:
                 return self._entry
         raise KevinBusy("LibreChat has no calendar-helper entry without tools")
 
-    def _wait_for_answer(self, conversation_id, give_up_at):
+    def _wait_for_answer(self, conversation_id):
         """Looks again and again until the answer is there."""
         quiet_looks = 0
         failed_looks = 0
         while quiet_looks < LOOKS_WITHOUT_ANSWER:
             self._sleep(SECONDS_BETWEEN_LOOKS)
-            if self._clock() > give_up_at:
-                raise KevinBusy("the answer took too long")
+            self._find_seconds_left()
             try:
                 is_busy = self._is_still_writing(conversation_id)
             except KevinBusy:
@@ -95,6 +97,13 @@ class LibreChatKevin:
                 return answer
             quiet_looks += 1
         raise KevinBusy("there was no answer")
+
+    def _find_seconds_left(self):
+        """Returns how long this question can still take. Raises KevinBusy at the end."""
+        seconds_left = self._give_up_at - self._clock()
+        if seconds_left <= 0:
+            raise KevinBusy("the answer took too long")
+        return seconds_left
 
     def _is_still_writing(self, conversation_id):
         """Returns whether Kevin is not done with an answer."""
@@ -134,8 +143,9 @@ class LibreChatKevin:
             content = json.dumps(body).encode()
             headers["Content-Type"] = "application/json"
         request = urllib.request.Request(self.chat_url + path, content, headers, method=method)
+        timeout = min(REQUEST_TIMEOUT_SECONDS, self._find_seconds_left())
         try:
-            with self._open_url(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
+            with self._open_url(request, timeout=timeout) as response:
                 status, text = response.status, response.read(MAX_ANSWER_BYTES + 1)
         except urllib.error.HTTPError as error:
             with error:

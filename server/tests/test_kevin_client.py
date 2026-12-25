@@ -27,8 +27,10 @@ class FakeLibreChat:
         self.message = {"content": [{"type": "text", "text": {"value": "Friday"}}]}
         self.valid_token = "t1"
         self.sent = []
+        self.timeouts = []
 
     def __call__(self, request, timeout):
+        self.timeouts.append(timeout)
         path = request.full_url.removeprefix("https://chat.example.com")
         body = json.loads(request.data) if request.data else None
         self.sent.append((path, body))
@@ -98,6 +100,22 @@ class ClientTest(unittest.TestCase):
                 self.librechat.is_writing_for = writing_for
                 with self.assertRaises(KevinBusy):
                     self.kevin.ask("When?", 60)
+
+    def test_no_call_waits_longer_than_there_is_time(self):
+        self.kevin.ask("When?", 10)
+        self.assertEqual(self.librechat.timeouts, [10, 10, 10, 9, 8, 8])
+
+    def test_a_slow_server_gets_no_more_calls_when_time_is_up(self):
+        def answer_slowly(request, timeout):
+            self.now += timeout
+            return self.librechat(request, timeout)
+
+        self.kevin = LibreChatKevin(
+            "https://chat.example.com", "a@example.com", "secret", answer_slowly,
+            sleep=self.sleep, clock=lambda: self.now)
+        with self.assertRaises(KevinBusy):
+            self.kevin.ask("When?", 55)
+        self.assertEqual((self.now, self.paths()), (55, ["/api/auth/login", "/api/config"]))
 
     def test_a_server_that_is_down_means_busy(self):
         def refuse(_request, timeout):

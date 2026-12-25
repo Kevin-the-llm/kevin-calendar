@@ -141,10 +141,7 @@ def _find_range(word, before, today, week_start):
     if word == "month":
         return _month_range(today.year, today.month + _direction(before))
     if word in MONTHS and not (word == "may" and before not in ("in", "of", "this", "next", "last")):
-        month = MONTHS.index(word) + 1
-        is_over = month < today.month
-        year = today.year + 1 if is_over and before != "last" else today.year
-        return _month_range(year, month)
+        return _find_month(MONTHS.index(word) + 1, before, today)
     return None
 
 
@@ -176,6 +173,17 @@ def _find_weekend(before, today):
     saturday = today + (5 - today.weekday()) * ONE_DAY
     saturday = _step(saturday, before, 7 * ONE_DAY)
     return saturday, saturday + 2 * ONE_DAY
+
+
+def _find_month(month, before, today):
+    """Returns the next such month, which can be this one, or the last that is over."""
+    year = today.year
+    if before == "last":
+        if month >= today.month:
+            year -= 1
+    elif month < today.month:
+        year += 1
+    return _month_range(year, month)
 
 
 def _month_range(year, month):
