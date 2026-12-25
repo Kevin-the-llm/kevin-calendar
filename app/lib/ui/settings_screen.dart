@@ -1,38 +1,19 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../data/calendar_api.dart';
-import '../data/models.dart';
+import '../data/calendar_data.dart';
 import 'look.dart';
 import 'side_panel.dart';
 import 'widgets.dart';
 
 /// The person's settings. Each change is saved as it is made.
-class SettingsScreen extends StatefulWidget {
-  const SettingsScreen({
-    super.key,
-    required this.api,
-    required this.settings,
-    required this.onSettings,
-    required this.onSignOut,
-  });
+class SettingsScreen extends StatelessWidget {
+  const SettingsScreen({super.key, required this.data, required this.onSignOut});
 
-  final CalendarApi api;
-  final Settings settings;
-  final ValueChanged<Settings> onSettings;
+  final CalendarData data;
   final VoidCallback onSignOut;
 
-  @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
-}
-
-class _SettingsScreenState extends State<SettingsScreen> {
-  late Settings _settings = widget.settings;
-
-  Future<void> _change(String name, Object? value) async {
-    final settings = await callHome(context, () => widget.api.changeSettings({name: value}));
-    if (settings == null || !mounted) return;
-    setState(() => _settings = settings);
-    widget.onSettings(settings);
+  Future<void> _change(BuildContext context, String name, Object? value) async {
+    await callHome(context, () => data.changeSettings({name: value}));
   }
 
   @override
@@ -42,35 +23,38 @@ class _SettingsScreenState extends State<SettingsScreen> {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 640),
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              const _Heading('Theme'),
-              _buildThemeChoice(),
-              const SizedBox(height: 24),
-              const _Heading('Connection'),
-              ConnectionRow(api: widget.api),
-              const SizedBox(height: 24),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: OutlinedButton(onPressed: widget.onSignOut, child: const Text('Sign out')),
-              ),
-            ],
+          child: ListenableBuilder(
+            listenable: data,
+            builder: (context, _) => ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                const _Heading('Theme'),
+                _buildThemeChoice(context),
+                const SizedBox(height: 24),
+                const _Heading('Connection'),
+                ConnectionRow(api: data.api),
+                const SizedBox(height: 24),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton(onPressed: onSignOut, child: const Text('Sign out')),
+                ),
+              ],
+            ),
           ),
         ),
       ),
     ),
   );
 
-  Widget _buildThemeChoice() => SegmentedButton<String>(
+  Widget _buildThemeChoice(BuildContext context) => SegmentedButton<String>(
     showSelectedIcon: false,
     segments: const [
       ButtonSegment(value: 'system', label: Text('Automatic')),
       ButtonSegment(value: 'light', label: Text('Light')),
       ButtonSegment(value: 'dark', label: Text('Dark')),
     ],
-    selected: {_settings.theme},
-    onSelectionChanged: (selected) => _change('theme', selected.single),
+    selected: {data.settings.theme},
+    onSelectionChanged: (selected) => _change(context, 'theme', selected.single),
   );
 }
 

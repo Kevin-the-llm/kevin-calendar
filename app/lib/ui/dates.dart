@@ -1,4 +1,6 @@
-// Dates and times in words.
+// Days and times in words. Clock times are as in data/days.dart.
+import '../data/calendar_data.dart';
+import '../data/days.dart';
 
 const _monthNames = [
   'January',
@@ -15,8 +17,106 @@ const _monthNames = [
   'December',
 ];
 
+const _weekdayNames = [
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+  'Sunday',
+];
+
 /// Like "December".
 String monthName(DateTime day) => _monthNames[day.month - 1];
 
+/// Like "Dec".
+String shortMonthName(DateTime day) => monthName(day).substring(0, 3);
+
 /// Like "December 2026".
 String monthAndYear(DateTime day) => '${monthName(day)} ${day.year}';
+
+/// Like "Friday".
+String weekdayName(DateTime day) => _weekdayNames[day.weekday - 1];
+
+/// Like "FRI".
+String shortWeekdayName(DateTime day) => weekdayName(day).substring(0, 3).toUpperCase();
+
+/// Like "Sunday 27 December 2026".
+String fullDay(DateTime day) => '${weekdayName(day)} ${day.day} ${monthAndYear(day)}';
+
+/// The months of a range, like "December 2026" or "Dec 2026 to Jan 2027".
+String monthsOf(DateTime firstDay, DateTime dayAfter) {
+  final lastDay = addDays(dayAfter, -1);
+  if (monthOf(firstDay) == monthOf(lastDay)) return monthAndYear(firstDay);
+  final firstYear = firstDay.year == lastDay.year ? '' : ' ${firstDay.year}';
+  return '${shortMonthName(firstDay)}$firstYear to ${shortMonthName(lastDay)} ${lastDay.year}';
+}
+
+/// Writes times the way the person's settings say.
+class TimeWords {
+  const TimeWords({required this.uses24Hours});
+
+  /// [timeFormat] is the setting: 12h or 24h.
+  factory TimeWords.of(String timeFormat) => TimeWords(uses24Hours: timeFormat == '24h');
+
+  final bool uses24Hours;
+
+  /// Like "2:00 pm" or "14:00".
+  String time(DateTime clockTime) {
+    if (uses24Hours) return _digits(clockTime);
+    return '${_digits(clockTime)} ${_half(clockTime)}';
+  }
+
+  /// Like "2:00 to 3:30 pm", "11:00 am to 12:00 pm" or "14:00 to 15:30".
+  String range(DateTime start, DateTime end) {
+    final sharesHalf = !uses24Hours && dayOf(start) == dayOf(end) && _half(start) == _half(end);
+    return '${sharesHalf ? _digits(start) : time(start)} to ${time(end)}';
+  }
+
+  /// The label beside a line of the grid, like "2 pm" or "14:00".
+  String hour(int hour) {
+    final clockTime = DateTime.utc(2000, 1, 1, hour);
+    return uses24Hours ? _digits(clockTime) : '${_hourOf12(hour)} ${_half(clockTime)}';
+  }
+
+  /// When an entry happens, for a list under its day.
+  String entryTime(CalendarEntry entry) {
+    if (entry.instance.allDay) return 'All day';
+    if (entry.isLong) return '${shortDayAndTime(entry.start)} to ${shortDayAndTime(entry.end)}';
+    if (entry.start == entry.end) return time(entry.start);
+    return range(entry.start, entry.end);
+  }
+
+  /// When an entry happens, with its day.
+  String entryDayAndTime(CalendarEntry entry) {
+    if (entry.instance.allDay) {
+      final lastDay = addDays(entry.end, -1);
+      if (lastDay == entry.start) return fullDay(entry.start);
+      return '${fullDay(entry.start)} to ${fullDay(lastDay)}';
+    }
+    if (entry.start == entry.end) return '${fullDay(entry.start)}, ${time(entry.start)}';
+    if (dayOf(entry.start) == dayOf(entry.end)) {
+      return '${fullDay(entry.start)}, ${range(entry.start, entry.end)}';
+    }
+    final start = '${fullDay(entry.start)}, ${time(entry.start)}';
+    return '$start to ${fullDay(entry.end)}, ${time(entry.end)}';
+  }
+
+  /// Like "28 Dec 2:00 pm".
+  String shortDayAndTime(DateTime clockTime) =>
+      '${clockTime.day} ${shortMonthName(clockTime)} ${time(clockTime)}';
+
+  String _digits(DateTime clockTime) {
+    final minutes = clockTime.minute.toString().padLeft(2, '0');
+    if (uses24Hours) return '${clockTime.hour.toString().padLeft(2, '0')}:$minutes';
+    return '${_hourOf12(clockTime.hour)}:$minutes';
+  }
+
+  String _half(DateTime clockTime) => clockTime.hour < 12 ? 'am' : 'pm';
+
+  int _hourOf12(int hour) => hour % 12 == 0 ? 12 : hour % 12;
+}
+
+/// The city of a zone name, like "New York" for America/New_York.
+String zoneWords(String timeZone) => timeZone.split('/').last.replaceAll('_', ' ');

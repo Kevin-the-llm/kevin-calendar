@@ -5,7 +5,7 @@ mobile app. It is a Flutter app for Android and the web, with a small Python
 server.
 
 **Status:** just started. You can sign in with your Kevin login, or try the demo
-without a server. The calendar itself is still empty.
+without a server. It shows your week or day. You can't add events yet.
 
 The repo comes from
 [repo-template](https://github.com/kevin-the-llm/repo-template). An admin runs

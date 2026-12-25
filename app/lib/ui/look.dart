@@ -18,6 +18,8 @@ class CalPalette extends ThemeExtension<CalPalette> {
     required this.ink,
     required this.soft,
     required this.edge,
+    required this.hourLine,
+    required this.otherMonth,
     required this.accent,
     required this.onAccent,
     required this.tint,
@@ -32,6 +34,8 @@ class CalPalette extends ThemeExtension<CalPalette> {
     ink: Color(0xFF3B2219),
     soft: Color(0xFF7A5A4C),
     edge: Color(0xFFEAD9C6),
+    hourLine: Color(0xFFF3E7D8),
+    otherMonth: Color(0xFFFBF3E8),
     accent: indigo,
     onAccent: Color(0xFFFFFFFF),
     tint: Color(0xFFE6E9F7),
@@ -46,6 +50,8 @@ class CalPalette extends ThemeExtension<CalPalette> {
     ink: Color(0xFFF6E9DC),
     soft: Color(0xFFCDB5A6),
     edge: Color(0xFF433329),
+    hourLine: Color(0xFF362A23),
+    otherMonth: Color(0xFF231B17),
     accent: Color(0xFFAAB4F0),
     onAccent: Color(0xFF1A2147),
     tint: Color(0xFF2A3157),
@@ -59,6 +65,9 @@ class CalPalette extends ThemeExtension<CalPalette> {
 
   /// Text, quieter text, and lines.
   final Color ink, soft, edge;
+
+  /// The lines between hours, and the days outside a month view's month.
+  final Color hourLine, otherMonth;
 
   final Color accent, onAccent;
 

@@ -1,0 +1,75 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../data/calendar_data.dart';
+import 'dates.dart';
+import 'event_colours.dart';
+import 'look.dart';
+
+/// Called with the entry and where it is on the screen.
+typedef OpenEntry = void Function(CalendarEntry entry, Rect place);
+
+/// The filled, rounded box of an event that every view shares. The view gives
+/// the words inside.
+class EventBlock extends StatelessWidget {
+  const EventBlock({
+    super.key,
+    required this.entry,
+    required this.timeWords,
+    required this.onOpen,
+    required this.child,
+    this.isDimmed = false,
+    this.radius = 8,
+    this.padding = const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+  });
+
+  final CalendarEntry entry;
+  final TimeWords timeWords;
+  final OpenEntry onOpen;
+  final Widget child;
+
+  /// Drawn paler, for an event that is over.
+  final bool isDimmed;
+  final double radius;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final colours = eventColours(context, entry.colour);
+    // Paler blocks and tentative ones have the page's text colour.
+    final isPale = isDimmed || entry.instance.status == 'tentative';
+    final paleFill = Color.alphaBlend(colours.fill.withValues(alpha: 0.18), palette.card);
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
+    return Semantics(
+      button: true,
+      label: '${entry.title}, ${timeWords.entryDayAndTime(entry)}, ${entry.calendar.name}',
+      excludeSemantics: true,
+      onTap: () => _open(context),
+      child: Material(
+        color: isPale ? paleFill : colours.fill,
+        shape: shape,
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _open(context),
+          child: Container(
+            decoration: isPale
+                ? BoxDecoration(
+                    border: Border(left: BorderSide(color: colours.fill, width: 3)),
+                  )
+                : null,
+            padding: padding,
+            child: DefaultTextStyle.merge(
+              style: TextStyle(color: isPale ? palette.ink : colours.text),
+              child: child,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _open(BuildContext context) {
+    final box = context.findRenderObject()! as RenderBox;
+    onOpen(entry, box.localToGlobal(Offset.zero) & box.size);
+  }
+}

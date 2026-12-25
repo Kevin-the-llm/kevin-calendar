@@ -24,6 +24,14 @@ Future<void> _startDemo(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+/// Opens the settings, which are in the drawer on a phone.
+Future<void> _openSettings(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('Menu'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Settings'));
+  await tester.pumpAndSettle();
+}
+
 Brightness _brightness(WidgetTester tester) =>
     Theme.of(tester.element(find.byType(Scaffold).last)).brightness;
 
@@ -51,20 +59,21 @@ void main() {
     expect(http.sentPaths, ['/.well-known/kevin']);
   });
 
-  testWidgets('the demo opens an empty calendar on a computer', (tester) async {
+  testWidgets('the demo opens the week on a computer', (tester) async {
     await _openApp(tester, _computerSize);
     await _startDemo(tester);
 
     expect(find.text(appTitle), findsOneWidget);
-    expect(find.text(monthAndYear(DateTime.now())), findsOneWidget);
+    expect(find.text('Call Grandma'), findsOneWidget);
     expect(find.text('Secure, on your home network'), findsOneWidget);
   });
 
-  testWidgets('the demo opens an empty calendar on a phone', (tester) async {
+  testWidgets('the demo opens today on a phone', (tester) async {
     await _openApp(tester, _phoneSize);
     await _startDemo(tester);
 
     expect(find.text(monthName(DateTime.now())), findsOneWidget);
+    expect(find.text('Call Grandma'), findsOneWidget);
     expect(find.text('Secure, on your home network'), findsNothing);
 
     await tester.tap(find.byTooltip('Menu'));
@@ -76,8 +85,7 @@ void main() {
   testWidgets('choosing the dark theme changes the app', (tester) async {
     await _openApp(tester, _phoneSize);
     await _startDemo(tester);
-    await tester.tap(find.byTooltip('Settings'));
-    await tester.pumpAndSettle();
+    await _openSettings(tester);
     expect(_brightness(tester), Brightness.light);
 
     await tester.tap(find.text('Dark'));
@@ -89,8 +97,7 @@ void main() {
   testWidgets('signing out goes back to sign-in', (tester) async {
     await _openApp(tester, _phoneSize);
     await _startDemo(tester);
-    await tester.tap(find.byTooltip('Settings'));
-    await tester.pumpAndSettle();
+    await _openSettings(tester);
 
     await tester.tap(find.text('Sign out'));
     await tester.pumpAndSettle();

@@ -33,4 +33,26 @@ void main() {
 
     expect(Settings.fromJson(example).toJson(), example);
   });
+
+  test('Calendar keeps every field of its examples', () {
+    for (final example in _readExample('CalendarList')['calendars'] as List) {
+      expect(Calendar.fromJson(example as Map<String, Object?>).toJson(), example);
+    }
+  });
+
+  test('Event keeps every field of its example', () {
+    final example = _readExample('Event');
+
+    expect(Event.fromJson(example).toJson(), example);
+  });
+
+  test('Instance reads a day and a moment', () {
+    final examples = _readExample('InstanceList')['instances'] as List;
+    final [christmas, flight] = [
+      for (final example in examples) Instance.fromJson(example as Map<String, Object?>),
+    ];
+
+    expect(christmas.start, DateTime.utc(2026, 12, 25));
+    expect(flight.start, DateTime.utc(2026, 12, 28, 9, 30));
+  });
 }

@@ -4,8 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_api.dart';
+import '../data/calendar_data.dart';
 import '../data/fake_calendar_api.dart';
-import '../data/models.dart';
 import '../platform/home.dart';
 import 'calendar_screen.dart';
 import 'look.dart';
@@ -29,42 +29,32 @@ class KevinCalendarApp extends StatefulWidget {
 class _KevinCalendarAppState extends State<KevinCalendarApp> {
   final _navigatorKey = GlobalKey<NavigatorState>();
 
-  /// What the screens use now. Null shows sign-in.
-  CalendarApi? _api;
-  Settings _settings = const Settings();
+  /// What the screens show now. Null shows sign-in.
+  CalendarData? _data;
 
   @override
   void initState() {
     super.initState();
-    if (widget.isSignedIn) _open(widget.home.api!);
+    if (widget.isSignedIn) _data = _load(widget.home.api!);
   }
 
-  void _open(CalendarApi api) {
-    _api = api;
-    _loadSettings(api);
+  @override
+  void dispose() {
+    _data?.dispose();
+    super.dispose();
   }
 
-  /// Gets the person's settings, such as the theme.
-  Future<void> _loadSettings(CalendarApi api) async {
-    try {
-      final settings = await api.settings();
-      if (mounted && _api == api) setState(() => _settings = settings);
-    } on SignInAgain {
-      _showSignIn();
-    } on Exception {
-      // The defaults do until home can be reached.
-    }
-  }
+  CalendarData _load(CalendarApi api) => CalendarData(api, onSignInNeeded: _showSignIn)..start();
 
   Future<void> _signIn(String typedAddress, String email, String password) async {
     await widget.home.signIn(typedAddress, email, password);
-    if (mounted) setState(() => _open(widget.home.api!));
+    if (mounted) setState(() => _data = _load(widget.home.api!));
   }
 
-  void _startDemo() => setState(() => _open(FakeCalendarApi()));
+  void _startDemo() => setState(() => _data = _load(FakeCalendarApi()));
 
   Future<void> _signOut() async {
-    final isDemo = _api is FakeCalendarApi;
+    final isDemo = _data?.api is FakeCalendarApi;
     if (!isDemo) await widget.home.signOut();
     _showSignIn();
   }
@@ -73,21 +63,23 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
   void _showSignIn() {
     if (!mounted) return;
     _navigatorKey.currentState?.popUntil((route) => route.isFirst);
-    setState(() {
-      _api = null;
-      _settings = const Settings();
-    });
+    final oldData = _data;
+    setState(() => _data = null);
+    // The screens still listen until they are gone.
+    WidgetsBinding.instance.addPostFrameCallback((_) => oldData?.dispose());
   }
 
-  ThemeMode get _themeMode => switch (_settings.theme) {
+  ThemeMode get _themeMode => switch (_data?.settings.theme) {
     'light' => ThemeMode.light,
     'dark' => ThemeMode.dark,
     _ => ThemeMode.system,
   };
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
+  Widget build(BuildContext context) => ListenableBuilder(
+    // Any change can be a new theme. Null never changes.
+    listenable: Listenable.merge([_data]),
+    builder: (context, _) => MaterialApp(
       title: appTitle,
       debugShowCheckedModeBanner: false,
       navigatorKey: _navigatorKey,
@@ -96,12 +88,12 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
       themeMode: _themeMode,
       builder: (context, child) => SignInNeeded(onSignInNeeded: _showSignIn, child: child!),
       home: _buildFirstScreen(),
-    );
-  }
+    ),
+  );
 
   Widget _buildFirstScreen() {
-    final api = _api;
-    if (api == null) {
+    final data = _data;
+    if (data == null) {
       return SignInScreen(
         onSignIn: _signIn,
         onDemo: _startDemo,
@@ -111,11 +103,9 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
       );
     }
     return CalendarScreen(
-      // A new client starts the screens over.
-      key: ObjectKey(api),
-      api: api,
-      settings: _settings,
-      onSettings: (settings) => setState(() => _settings = settings),
+      // A new login starts the screens over.
+      key: ObjectKey(data),
+      data: data,
       onSignOut: _signOut,
     );
   }

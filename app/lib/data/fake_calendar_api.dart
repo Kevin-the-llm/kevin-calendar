@@ -1,10 +1,33 @@
 // A made-up household in memory, for the demo and the tests. Nothing is sent
 // or kept.
 import 'calendar_api.dart';
+import 'days.dart';
+import 'demo_events.dart';
+import 'home_http.dart';
 import 'models.dart';
 
 class FakeCalendarApi implements CalendarApi {
-  Settings _settings = const Settings(timeZone: 'Europe/Paris');
+  FakeCalendarApi({DateTime Function()? now}) : _now = now ?? DateTime.now {
+    final localNow = _now().toLocal();
+    for (final event in demoEventsAround(
+      DateTime.utc(localNow.year, localNow.month, localNow.day),
+    )) {
+      _events[event.id] = event;
+    }
+  }
+
+  final DateTime Function() _now;
+
+  Settings _settings = const Settings(timeZone: demoTimeZone);
+  final _calendars = {for (final calendar in demoCalendars) calendar.id: calendar};
+  final _events = <String, Event>{};
+
+  /// The tests turn this on to see what the app does away from home.
+  bool isAway = false;
+
+  void _checkHome() {
+    if (isAway) throw const NotHome();
+  }
 
   @override
   Future<Me> me() async => const Me(
@@ -17,11 +40,83 @@ class FakeCalendarApi implements CalendarApi {
       const Connection(tlsGroup: 'X25519MLKEM768', postQuantum: true, viaVpn: false);
 
   @override
-  Future<Settings> settings() async => _settings;
+  Future<Settings> settings() async {
+    _checkHome();
+    return _settings;
+  }
 
   @override
   Future<Settings> changeSettings(Map<String, Object?> changes) async {
+    _checkHome();
     _settings = Settings.fromJson({..._settings.toJson(), ...changes});
     return _settings;
   }
+
+  @override
+  Future<List<Calendar>> calendars() async {
+    _checkHome();
+    return _calendars.values.toList();
+  }
+
+  @override
+  Future<Calendar> changeMyCalendar(String calendarId, Map<String, Object?> changes) async {
+    _checkHome();
+    final calendar = Calendar.fromJson({..._calendars[calendarId]!.toJson(), ...changes});
+    _calendars[calendarId] = calendar;
+    return calendar;
+  }
+
+  @override
+  Future<List<Instance>> instances(DateTime firstDay, DateTime dayAfter) async {
+    _checkHome();
+    final instances = <Instance>[];
+    for (final event in _events.values) {
+      final instance = _instanceOf(event);
+      // A day more on both sides, because the days are in the person's zone.
+      final startsTooLate = instance.start.isAfter(addDays(dayAfter, 1));
+      final endsTooEarly = instance.end.isBefore(addDays(firstDay, -1));
+      if (!startsTooLate && !endsTooEarly) instances.add(instance);
+    }
+    return instances;
+  }
+
+  Instance _instanceOf(Event event) => Instance(
+    eventId: event.id,
+    calendarId: event.calendarId,
+    title: event.title,
+    location: event.location,
+    colour: event.colour,
+    allDay: event.allDay,
+    start: _toMoment(event.start, event.timeZone),
+    end: _toMoment(event.end, event.endTimeZone ?? event.timeZone),
+    status: event.status,
+    busy: event.busy,
+  );
+
+  DateTime _toMoment(String clockTime, String? timeZone) {
+    final typed = readDayOrClockTime(clockTime);
+    if (timeZone == null) return typed;
+    return typed.subtract(Duration(minutes: _offsetOf(timeZone)));
+  }
+
+  @override
+  Future<Event> event(String eventId) async {
+    _checkHome();
+    return _events[eventId]!;
+  }
+
+  @override
+  Future<List<ZoneOffset>> zoneOffsets(
+    String timeZone,
+    DateTime firstDay,
+    DateTime dayAfter,
+  ) async {
+    _checkHome();
+    return [ZoneOffset(from: firstDay, minutes: _offsetOf(timeZone))];
+  }
+
+  /// The demo's own zone runs like the device's clock, so that the line that
+  /// shows the time is right.
+  int _offsetOf(String timeZone) =>
+      demoOffsets[timeZone] ?? _now().toLocal().timeZoneOffset.inMinutes;
 }
