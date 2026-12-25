@@ -128,6 +128,24 @@ void main() {
     expect(find.text('4 pm'), findsNWidgets(2));
   });
 
+  testWidgets('a day late in the week has the number of its week', (tester) async {
+    await openDemo(tester, computerSize);
+    await tapOn(tester, find.byTooltip('Settings'));
+    await tapOn(tester, find.text('Show week numbers'));
+    await tapOn(tester, find.byTooltip('Back'));
+    final monday = tester.widget<TimeGrid>(find.byType(TimeGrid)).days.first;
+    await pickViewOnComputer(tester, 'Day');
+
+    // From today to the Sunday of this week.
+    final today = tester.widget<TimeGrid>(find.byType(TimeGrid)).days.first;
+    for (var day = today; day.weekday != DateTime.sunday; day = addDays(day, 1)) {
+      await tapOn(tester, find.byTooltip('Next'));
+    }
+
+    expect(tester.widget<TimeGrid>(find.byType(TimeGrid)).days.first.weekday, DateTime.sunday);
+    expect(find.text('W${weekNumber(monday)}'), findsOneWidget);
+  });
+
   testWidgets('without weekends the week and the month have five days', (tester) async {
     await openDemo(tester, computerSize);
     await tapOn(tester, find.byTooltip('Settings'));

@@ -76,7 +76,10 @@ class _TimeGridState extends State<TimeGrid> {
           days: days,
           today: widget.data.today,
           hoursWidth: hoursWidth,
-          weekNumber: widget.settings.showWeekNumbers ? weekNumber(days.first) : null,
+          // A day view can start in the middle of a week.
+          weekNumber: widget.settings.showWeekNumbers
+              ? weekNumber(weekOf(days.first, widget.settings.weekStart))
+              : null,
         ),
         _AllDayRow(
           days: days,
