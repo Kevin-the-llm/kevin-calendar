@@ -120,3 +120,12 @@ class TimeWords {
 
 /// The city of a zone name, like "New York" for America/New_York.
 String zoneWords(String timeZone) => timeZone.split('/').last.replaceAll('_', ' ');
+
+/// Like "UTC+1" or "UTC-3:30".
+String offsetWords(int offsetMinutes) {
+  final sign = offsetMinutes < 0 ? '-' : '+';
+  final hours = offsetMinutes.abs() ~/ Duration.minutesPerHour;
+  final minutes = offsetMinutes.abs() % Duration.minutesPerHour;
+  if (minutes == 0) return 'UTC$sign$hours';
+  return 'UTC$sign$hours:${minutes.toString().padLeft(2, '0')}';
+}

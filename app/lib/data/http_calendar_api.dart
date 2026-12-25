@@ -47,6 +47,33 @@ class HttpCalendarApi implements CalendarApi {
   Future<Event> event(String eventId) => _call('GET', '/v1/events/$eventId', Event.fromJson);
 
   @override
+  Future<Event> createEvent(Event event) =>
+      _call('POST', '/v1/events', Event.fromJson, body: event.toJson());
+
+  @override
+  Future<Event> changeEvent(String eventId, int baseRevision, Map<String, Object?> changes) =>
+      _call(
+        'PATCH',
+        '/v1/events/$eventId',
+        Event.fromJson,
+        body: {...changes, 'base_revision': baseRevision},
+      );
+
+  @override
+  Future<void> deleteEvent(String eventId) => _call('DELETE', '/v1/events/$eventId', (_) {});
+
+  @override
+  Future<Event> restoreEvent(String eventId) =>
+      _call('POST', '/v1/events/$eventId/restore', Event.fromJson);
+
+  @override
+  Future<List<Zone>> zones(DateTime day) => _call(
+    'GET',
+    '/v1/zones?day=${writeDay(day)}',
+    (answer) => _readList(answer['zones'], Zone.fromJson),
+  );
+
+  @override
   Future<List<ZoneOffset>> zoneOffsets(String timeZone, DateTime firstDay, DateTime dayAfter) {
     final zone = Uri.encodeQueryComponent(timeZone);
     final days = 'from=${writeDay(firstDay)}&to=${writeDay(dayAfter)}';
@@ -86,15 +113,26 @@ class HttpCalendarApi implements CalendarApi {
       throw const SignInAgain();
     }
     final answer = _readAnswer(response);
+    const notReadable = CalendarRefused(
+      "This app and the calendar server don't fit together. Update both.",
+    );
     try {
+      if (response.status == 409) throw _readConflict(answer);
       return read(answer);
     } on TypeError {
       // A field is missing or of another type, in a much older or newer server.
-      throw const CalendarRefused(
-        "This app and the calendar server don't fit together. Update both.",
-      );
+      throw notReadable;
+    } on FormatException {
+      // The same for a day or a time.
+      throw notReadable;
     }
   }
+
+  EventConflict _readConflict(Map<String, Object?> answer) => EventConflict(
+    answer['error'] as String,
+    event: Event.fromJson(answer['event'] as Map<String, Object?>),
+    isDeleted: answer['code'] == 'deleted_elsewhere',
+  );
 
   Future<HomeResponse> _send(String method, String path, String token, Object? body) {
     return http.send(
@@ -114,7 +152,8 @@ class HttpCalendarApi implements CalendarApi {
       throw const NotHome();
     }
     if (answer is! Map<String, Object?>) throw const NotHome();
-    if (response.status >= 400) {
+    final isRefused = response.status >= 400 && response.status != 409;
+    if (isRefused) {
       throw CalendarRefused(answer['error'] as String? ?? "That didn't work. Try again.");
     }
     return answer;

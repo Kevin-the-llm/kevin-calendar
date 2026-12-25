@@ -1,0 +1,133 @@
+import 'dart:math';
+
+import 'days.dart';
+import 'models.dart';
+
+/// An event while the person fills it in. Nothing is saved from here.
+class EventDraft {
+  EventDraft({
+    required this.calendarId,
+    required this.start,
+    required this.end,
+    required this.timeZone,
+    this.endTimeZone,
+    this.allDay = false,
+    this.title = '',
+    this.description = '',
+    this.location = '',
+    this.colour,
+    this.busy = true,
+    this.visibility = 'default',
+  });
+
+  /// [ownTimeZone] is for an all-day event that becomes a timed one.
+  factory EventDraft.of(Event event, {required String ownTimeZone}) {
+    final end = readDayOrClockTime(event.end);
+    return EventDraft(
+      calendarId: event.calendarId,
+      start: readDayOrClockTime(event.start),
+      end: event.allDay ? addDays(end, -1) : end,
+      timeZone: event.timeZone ?? ownTimeZone,
+      endTimeZone: event.endTimeZone,
+      allDay: event.allDay,
+      title: event.title,
+      description: event.description,
+      location: event.location,
+      colour: event.colour,
+      busy: event.busy,
+      visibility: event.visibility,
+    );
+  }
+
+  String calendarId;
+  bool allDay;
+
+  /// Clock times in [timeZone] and [endTimeZone]. When [allDay], only their
+  /// days count, and [end] is on the last day.
+  DateTime start, end;
+  String timeZone;
+
+  /// Null when it is [timeZone] too.
+  String? endTimeZone;
+  String title;
+  String description;
+  String location;
+
+  /// Null for the calendar's colour.
+  String? colour;
+  bool busy;
+  String visibility;
+
+  /// Moves the start. The end moves along, so the length stays.
+  void moveStart(DateTime newStart) {
+    end = end.add(newStart.difference(start));
+    start = newStart;
+  }
+
+  /// Changes the day of the start, and keeps its time.
+  void moveStartDay(DateTime day) => moveStart(day.add(start.difference(dayOf(start))));
+
+  /// Changes the day of the end, and keeps its time.
+  void setEndDay(DateTime day) => end = day.add(end.difference(dayOf(end)));
+
+  /// Sets the time of the end. An earlier time than the start's means the next
+  /// day, like 10 pm to 1 am.
+  void setEndTime(Duration timeOfDay) {
+    final onSameDay = dayOf(start) == dayOf(end) || end.difference(start) < oneDay;
+    end = dayOf(onSameDay ? start : end).add(timeOfDay);
+    if (endTimeZone == null && end.isBefore(start)) end = addDays(dayOf(end), 1).add(timeOfDay);
+  }
+
+  /// Why this can't be saved, in words to show, or null.
+  String? get problem {
+    if (allDay && dayOf(end).isBefore(dayOf(start))) return 'It ends before it starts.';
+    // With two zones only the service can tell.
+    if (!allDay && endTimeZone == null && end.isBefore(start)) return 'It ends before it starts.';
+    return null;
+  }
+
+  /// The event to save. [id] is a new one from [newEventId], or the event's own.
+  Event toEvent(String id) => Event(
+    id: id,
+    calendarId: calendarId,
+    allDay: allDay,
+    start: allDay ? writeDay(start) : writeClockTime(start),
+    end: allDay ? writeDay(addDays(end, 1)) : writeClockTime(end),
+    timeZone: allDay ? null : timeZone,
+    endTimeZone: allDay ? null : endTimeZone,
+    title: title.trim(),
+    description: description.trim(),
+    location: location.trim(),
+    colour: colour,
+    busy: busy,
+    visibility: visibility,
+  );
+
+  /// The fields that differ from [event], by their API names.
+  Map<String, Object?> changesFrom(Event event) {
+    final before = event.toJson();
+    final changes = <String, Object?>{};
+    toEvent(event.id).toJson().forEach((name, value) {
+      final isTyped = name != 'revision' && name != 'status';
+      if (isTyped && before[name] != value) changes[name] = value;
+    });
+    return changes;
+  }
+}
+
+/// A new random UUID (version 4). The app makes it, so that sending an event
+/// twice never makes two.
+String newEventId() {
+  final random = Random.secure();
+  final bytes = [for (var index = 0; index < 16; index++) random.nextInt(256)];
+  bytes[6] = 0x40 | (bytes[6] & 0x0f);
+  bytes[8] = 0x80 | (bytes[8] & 0x3f);
+  final digits = [for (final byte in bytes) byte.toRadixString(16).padLeft(2, '0')].join();
+  return [
+    digits.substring(0, 8),
+    digits.substring(8, 12),
+    digits.substring(12, 16),
+    digits.substring(16, 20),
+    digits.substring(20),
+  ].join('-');
+}

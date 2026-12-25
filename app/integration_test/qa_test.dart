@@ -57,6 +57,15 @@ Future<void> _tapWhenShown(WidgetTester tester, Finder finder) async {
   await tester.tap(finder);
 }
 
+/// Taps an icon button once it can be used. Some wait for the whole event.
+Future<void> _tapWhenEnabled(WidgetTester tester, Finder iconButton) async {
+  await _waitUntil(tester, () {
+    final found = iconButton.evaluate();
+    return found.isNotEmpty && (found.single.widget as IconButton).onPressed != null;
+  }, 'Can not be used: $iconButton');
+  await tester.tap(iconButton);
+}
+
 /// Starts the app and waits for the sign-in screen.
 Future<void> _openApp(WidgetTester tester) async {
   app.main();
@@ -76,6 +85,36 @@ Future<void> _readAnEvent(WidgetTester tester) async {
   await _waitFor(tester, find.textContaining('11:00 to 11:45 am'));
   await _tapWhenShown(tester, find.byTooltip('Close'));
   await _waitUntilGone(tester, find.byTooltip('Close'));
+}
+
+/// Creates an event with the create button, then deletes it and takes that back.
+Future<void> _createAndDeleteAnEvent(WidgetTester tester) async {
+  await _tapWhenShown(tester, _createButton());
+  await _waitFor(tester, find.text('New event'));
+  await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Buy stamps');
+  await _tapWhenShown(tester, find.text('All day'));
+  await _save(tester);
+  await _tapWhenShown(tester, find.text('Buy stamps'));
+  await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.delete_outline));
+  await _waitUntilGone(tester, find.text('Buy stamps'));
+  await _tapWhenShown(tester, find.text('Undo'));
+  await _waitFor(tester, find.text('Buy stamps'));
+}
+
+/// Saves in the editor and waits until it is closed.
+Future<void> _save(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.text('Save'));
+  await _waitUntilGone(tester, find.text('Save'));
+}
+
+/// Gives an event another name.
+Future<void> _renameAnEvent(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.text('Buy stamps'));
+  await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.edit_outlined));
+  await _waitFor(tester, find.text('Edit event'));
+  await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Post cards');
+  await _save(tester);
+  await _waitFor(tester, find.text('Post cards'));
 }
 
 /// Hides a calendar, which takes its events away, and shows it again.
@@ -105,6 +144,8 @@ Future<void> _openPanel(WidgetTester tester) async {
   await _waitFor(tester, find.text('My calendars'));
 }
 
+Finder _createButton() => _hasDrawer() ? find.byTooltip('Create event') : find.text('Create');
+
 Finder _settingsButton() => _hasDrawer() ? find.text('Settings') : find.byTooltip('Settings');
 
 Finder _darkSettingsScreen() => find.byElementPredicate((element) {
@@ -115,10 +156,12 @@ Finder _darkSettingsScreen() => find.byElementPredicate((element) {
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('a person looks around in the demo', (tester) async {
+  testWidgets('a person uses the demo', (tester) async {
     await _openApp(tester);
     await _startDemo(tester);
     await _readAnEvent(tester);
+    await _createAndDeleteAnEvent(tester);
+    await _renameAnEvent(tester);
     await _hideACalendar(tester);
     await _chooseDarkTheme(tester);
   }, timeout: const Timeout(Duration(minutes: 10)));

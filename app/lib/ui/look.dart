@@ -122,6 +122,7 @@ ThemeData calendarTheme(Brightness brightness) {
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: palette.ink,
+      actionTextColor: brightness == Brightness.dark ? indigo : CalPalette.dark.accent,
       contentTextStyle: TextStyle(
         fontFamily: calendarFont,
         color: palette.bg,

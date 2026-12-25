@@ -12,6 +12,21 @@ void showMessage(BuildContext context, String message) {
     ..showSnackBar(SnackBar(content: Text(message)));
 }
 
+/// Says that something was done, with a button that undoes it. Takes the
+/// messenger, because the screen that did it may be closed by now.
+void showUndo(ScaffoldMessengerState messenger, String message, VoidCallback onUndo) {
+  messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 10),
+        persist: false,
+        action: SnackBarAction(label: 'Undo', onPressed: onUndo),
+      ),
+    );
+}
+
 /// Tells screens how to go back to sign-in when the login has expired.
 class SignInNeeded extends InheritedWidget {
   const SignInNeeded({super.key, required this.onSignInNeeded, required super.child});

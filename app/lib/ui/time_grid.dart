@@ -14,11 +14,17 @@ const _hoursWidth = 56.0;
 const _barHeight = 24.0;
 const _barGap = 3.0;
 
+/// A tap on the grid means the half hour that it is in.
+const _tapStepMinutes = 30;
+
 /// Where the grid is scrolled to at first.
 const _firstHourShown = 7;
 
 /// More rows of all-day events than this scroll.
 const _mostBarRows = 4;
+
+/// Called with the start of a new event, and where it goes on the screen.
+typedef CreateAt = void Function(DateTime start, Rect place, {required bool allDay});
 
 class TimeGrid extends StatefulWidget {
   const TimeGrid({
@@ -27,12 +33,19 @@ class TimeGrid extends StatefulWidget {
     required this.settings,
     required this.days,
     required this.onOpen,
+    required this.onCreate,
+    required this.createsOnTap,
   });
 
   final CalendarData data;
   final Settings settings;
   final List<DateTime> days;
   final OpenEntry onOpen;
+  final CreateAt onCreate;
+
+  /// True makes a tap on an empty place create an event. False waits for a long
+  /// press, because on a phone a tap is easily an accident.
+  final bool createsOnTap;
 
   @override
   State<TimeGrid> createState() => _TimeGridState();
@@ -62,6 +75,8 @@ class _TimeGridState extends State<TimeGrid> {
           bars: placeBars(days, longEntries),
           timeWords: timeWords,
           onOpen: widget.onOpen,
+          onCreate: widget.onCreate,
+          createsOnTap: widget.createsOnTap,
         ),
         Expanded(
           child: SingleChildScrollView(
@@ -81,6 +96,8 @@ class _TimeGridState extends State<TimeGrid> {
                         dimsPastEvents: widget.settings.dimPastEvents,
                         timeWords: timeWords,
                         onOpen: widget.onOpen,
+                        onCreate: widget.onCreate,
+                        createsOnTap: widget.createsOnTap,
                       ),
                     ),
                 ],
@@ -173,12 +190,16 @@ class _AllDayRow extends StatelessWidget {
     required this.bars,
     required this.timeWords,
     required this.onOpen,
+    required this.onCreate,
+    required this.createsOnTap,
   });
 
   final List<DateTime> days;
   final List<PlacedBar> bars;
   final TimeWords timeWords;
   final OpenEntry onOpen;
+  final CreateAt onCreate;
+  final bool createsOnTap;
 
   @override
   Widget build(BuildContext context) {
@@ -205,9 +226,13 @@ class _AllDayRow extends StatelessWidget {
                 ),
             ],
           ),
-          SingleChildScrollView(
-            child: SizedBox(height: _heightOf(rowCount) - 1, child: _buildBars()),
-          ),
+          // Without a scroll view, taps beside the bars reach the days.
+          if (rowCount <= _mostBarRows)
+            _buildBars()
+          else
+            SingleChildScrollView(
+              child: SizedBox(height: _heightOf(rowCount) - 1, child: _buildBars()),
+            ),
         ],
       ),
     );
@@ -299,6 +324,8 @@ class _DayColumn extends StatelessWidget {
     required this.dimsPastEvents,
     required this.timeWords,
     required this.onOpen,
+    required this.onCreate,
+    required this.createsOnTap,
   });
 
   final DateTime day;
@@ -307,6 +334,8 @@ class _DayColumn extends StatelessWidget {
   final bool dimsPastEvents;
   final TimeWords timeWords;
   final OpenEntry onOpen;
+  final CreateAt onCreate;
+  final bool createsOnTap;
 
   @override
   Widget build(BuildContext context) {
@@ -320,12 +349,15 @@ class _DayColumn extends StatelessWidget {
         builder: (context, constraints) => Stack(
           clipBehavior: Clip.none,
           children: [
+            Positioned.fill(
+              child: EmptyPlace(createsOnTap: createsOnTap, onPressed: _createAt),
+            ),
             for (var hour = 1; hour <= Duration.hoursPerDay; hour++)
               Positioned(
                 top: hour * _hourHeight - 1,
                 left: 0,
                 right: 0,
-                child: Container(height: 1, color: palette.hourLine),
+                child: IgnorePointer(child: Container(height: 1, color: palette.hourLine)),
               ),
             for (final placed in placedEntries) _buildEntry(placed, constraints.maxWidth),
             if (day == dayOf(clockNow)) _buildNowLine(palette.ink),
@@ -333,6 +365,15 @@ class _DayColumn extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  /// Creates an event at the half hour that was pressed.
+  void _createAt(Offset position, Rect column) {
+    final minutes = position.dy / _hourHeight * Duration.minutesPerHour;
+    final startMinutes = minutes ~/ _tapStepMinutes * _tapStepMinutes;
+    final top = column.top + startMinutes / Duration.minutesPerHour * _hourHeight;
+    final place = Rect.fromLTWH(column.left, top, column.width, _hourHeight);
+    onCreate(day.add(Duration(minutes: startMinutes)), place, allDay: false);
   }
 
   Widget _buildEntry(PlacedEntry placed, double columnWidth) {
@@ -429,5 +470,29 @@ class _GridBlock extends StatelessWidget {
     if (entry.instance.location.isNotEmpty) return '$start, ${entry.instance.location}';
     final isShort = entry.end.difference(entry.start) < const Duration(hours: 1);
     return isShort ? start : timeWords.range(entry.start, entry.end);
+  }
+}
+
+/// An empty part of a view. A tap or a long press there creates an event. It is
+/// hidden from screen readers, which have the create button.
+class EmptyPlace extends StatelessWidget {
+  const EmptyPlace({super.key, required this.createsOnTap, required this.onPressed});
+
+  final bool createsOnTap;
+
+  /// Called with the position inside, and where this is on the screen.
+  final void Function(Offset position, Rect place) onPressed;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+    behavior: HitTestBehavior.opaque,
+    excludeFromSemantics: true,
+    onTapUp: createsOnTap ? (details) => _press(context, details.localPosition) : null,
+    onLongPressStart: createsOnTap ? null : (details) => _press(context, details.localPosition),
+  );
+
+  void _press(BuildContext context, Offset position) {
+    final box = context.findRenderObject()! as RenderBox;
+    onPressed(position, box.localToGlobal(Offset.zero) & box.size);
   }
 }

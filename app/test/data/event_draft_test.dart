@@ -1,0 +1,75 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:kevincalendar/data/event_draft.dart';
+import 'package:kevincalendar/data/models.dart';
+
+const _lunch = Event(
+  id: 'lunch',
+  calendarId: 'c_family',
+  allDay: false,
+  start: '2026-12-26T12:30',
+  end: '2026-12-26T14:30',
+  timeZone: 'Europe/Paris',
+  title: 'Lunch',
+);
+
+const _trip = Event(
+  id: 'trip',
+  calendarId: 'c_family',
+  allDay: true,
+  start: '2026-12-29',
+  end: '2026-12-31',
+  title: 'Trip',
+);
+
+EventDraft _draftOf(Event event) => EventDraft.of(event, ownTimeZone: 'Europe/Paris');
+
+void main() {
+  test('a draft that is not changed has no changes', () {
+    expect(_draftOf(_lunch).changesFrom(_lunch), isEmpty);
+    expect(_draftOf(_trip).changesFrom(_trip), isEmpty);
+  });
+
+  test('moving the start keeps the length', () {
+    final draft = _draftOf(_lunch)..moveStart(DateTime.utc(2026, 12, 27, 23));
+
+    expect(draft.changesFrom(_lunch), {'start': '2026-12-27T23:00', 'end': '2026-12-28T01:00'});
+  });
+
+  test('an end time before the start is on the next day', () {
+    final draft = _draftOf(_lunch)..setEndTime(const Duration(hours: 1));
+    expect(draft.end, DateTime.utc(2026, 12, 27, 1));
+
+    draft.setEndTime(const Duration(hours: 15));
+    expect(draft.end, DateTime.utc(2026, 12, 26, 15));
+  });
+
+  test('the last day of an all-day event is the one a person means', () {
+    final draft = _draftOf(_trip);
+    expect(draft.end, DateTime.utc(2026, 12, 30));
+
+    draft.setEndDay(DateTime.utc(2026, 12, 31));
+    expect(draft.changesFrom(_trip), {'end': '2027-01-01'});
+  });
+
+  test('a timed event can become an all-day one and back', () {
+    final draft = _draftOf(_lunch)..allDay = true;
+    final allDay = draft.toEvent('lunch');
+    expect((allDay.start, allDay.end, allDay.timeZone), ('2026-12-26', '2026-12-27', null));
+
+    draft.allDay = false;
+    expect(draft.changesFrom(_lunch), isEmpty);
+  });
+
+  test('an end before the start is a problem', () {
+    final draft = _draftOf(_lunch)..setEndDay(DateTime.utc(2026, 12, 25));
+
+    expect(draft.problem, isNotNull);
+  });
+
+  test('new ids are random UUIDs', () {
+    final uuid = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$');
+
+    expect(newEventId(), matches(uuid));
+    expect(newEventId(), isNot(newEventId()));
+  });
+}

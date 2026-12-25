@@ -52,3 +52,6 @@ EventColours eventColours(BuildContext context, String name) {
   final colours = isDark ? darkEventColours : lightEventColours;
   return colours[name] ?? colours['grey']!;
 }
+
+/// A colour's name to show, like "Indigo".
+String colourWord(String name) => name[0].toUpperCase() + name.substring(1);

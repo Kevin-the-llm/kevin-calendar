@@ -296,3 +296,15 @@ class ZoneOffset {
   final DateTime from;
   final int minutes;
 }
+
+/// A time zone and how far it is ahead of UTC on some day.
+class Zone {
+  const Zone({required this.name, required this.offsetMinutes});
+
+  factory Zone.fromJson(Map<String, Object?> json) =>
+      Zone(name: json['name'] as String, offsetMinutes: json['offset_minutes'] as int);
+
+  /// Like Europe/Paris.
+  final String name;
+  final int offsetMinutes;
+}

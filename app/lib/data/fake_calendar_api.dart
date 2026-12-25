@@ -21,6 +21,7 @@ class FakeCalendarApi implements CalendarApi {
   Settings _settings = const Settings(timeZone: demoTimeZone);
   final _calendars = {for (final calendar in demoCalendars) calendar.id: calendar};
   final _events = <String, Event>{};
+  final _deletedEvents = <String, Event>{};
 
   /// The tests turn this on to see what the app does away from home.
   bool isAway = false;
@@ -103,6 +104,42 @@ class FakeCalendarApi implements CalendarApi {
   Future<Event> event(String eventId) async {
     _checkHome();
     return _events[eventId]!;
+  }
+
+  @override
+  Future<Event> createEvent(Event event) async {
+    _checkHome();
+    return _events[event.id] = event;
+  }
+
+  @override
+  Future<Event> changeEvent(String eventId, int baseRevision, Map<String, Object?> changes) async {
+    _checkHome();
+    final event = _events[eventId]!;
+    final nextRevision = {'revision': event.revision + 1};
+    return _events[eventId] = Event.fromJson({...event.toJson(), ...changes, ...nextRevision});
+  }
+
+  @override
+  Future<void> deleteEvent(String eventId) async {
+    _checkHome();
+    final event = _events.remove(eventId);
+    if (event != null) _deletedEvents[eventId] = event;
+  }
+
+  @override
+  Future<Event> restoreEvent(String eventId) async {
+    _checkHome();
+    return _events[eventId] = _deletedEvents.remove(eventId)!;
+  }
+
+  @override
+  Future<List<Zone>> zones(DateTime day) async {
+    _checkHome();
+    return [
+      for (final name in [...demoOffsets.keys, demoTimeZone])
+        Zone(name: name, offsetMinutes: _offsetOf(name)),
+    ];
   }
 
   @override

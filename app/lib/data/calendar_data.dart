@@ -125,6 +125,33 @@ class CalendarData extends ChangeNotifier {
     await _loadShownDays(again: true);
   });
 
+  /// Calls that change an event throw when they fail. The screen that made the
+  /// change says why. The shown days are loaded again after each.
+  Future<Event> createEvent(Event event) async => _thenRefresh(await api.createEvent(event));
+
+  Future<Event> changeEvent(Event event, Map<String, Object?> changes) async =>
+      _thenRefresh(await api.changeEvent(event.id, event.revision, changes));
+
+  Future<void> deleteEvent(String eventId) async {
+    await api.deleteEvent(eventId);
+    await refresh();
+  }
+
+  Future<Event> restoreEvent(String eventId) async => _thenRefresh(await api.restoreEvent(eventId));
+
+  Future<Event> _thenRefresh(Event event) async {
+    await refresh();
+    return event;
+  }
+
+  /// Where a new event goes unless the person picks another calendar.
+  Calendar? get defaultCalendar {
+    for (final calendar in calendars) {
+      if (calendar.role == 'owner' && calendar.shown) return calendar;
+    }
+    return calendars.isEmpty ? null : calendars.first;
+  }
+
   Future<void> setShown(Calendar calendar, bool shown) => _callHome(() async {
     final changed = await api.changeMyCalendar(calendar.id, {'shown': shown});
     calendars = [for (final it in calendars) it.id == changed.id ? changed : it];
