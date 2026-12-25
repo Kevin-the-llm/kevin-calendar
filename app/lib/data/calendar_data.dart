@@ -69,6 +69,9 @@ class CalendarData extends ChangeNotifier {
 
   bool _isClosed = false;
 
+  /// False while nobody sees the app.
+  bool _isListening = true;
+
   /// The time on the person's clock.
   DateTime get clockNow {
     final now = _now();
@@ -83,7 +86,7 @@ class CalendarData extends ChangeNotifier {
   Future<void> start() async {
     await _readCache();
     await refresh();
-    _live?.start(_cursor);
+    if (_isListening && !_isClosed) _live?.start(_cursor);
   }
 
   /// Loads what changed at home. Also a new try after home could not be reached.
@@ -108,12 +111,16 @@ class CalendarData extends ChangeNotifier {
   }
 
   /// Stops listening while nobody sees the app, which saves the battery.
-  void pause() => _live?.stop();
+  void pause() {
+    _isListening = false;
+    _live?.stop();
+  }
 
   /// Goes on after [pause].
   Future<void> resume() async {
+    _isListening = true;
     await refresh();
-    if (!_isClosed) _live?.start(_cursor);
+    if (_isListening && !_isClosed) _live?.start(_cursor);
   }
 
   Future<void> _loadChanges() async {
@@ -414,7 +421,8 @@ class CalendarData extends ChangeNotifier {
   /// Makes calls after the ones before are done, so that an old answer never
   /// replaces a newer one. Tells the screens what came of them.
   Future<void> _callHome(Future<void> Function() call) {
-    final previousCall = _lastCall;
+    // An error that nothing expected must not stop the calls after it.
+    final previousCall = _lastCall.catchError((Object _) {});
     return _lastCall = previousCall.then((_) => _callHomeNow(call));
   }
 

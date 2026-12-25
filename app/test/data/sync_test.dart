@@ -26,8 +26,17 @@ class _LoggingApi extends FakeCalendarApi {
   /// The answer to the next call with a cursor.
   Changes? nextChanges;
 
+  /// Thrown at the next call.
+  Error? nextError;
+
+  @override
+  OpenLive? openLive;
+
   @override
   Future<Changes> sync(String? cursor, DateTime firstDay, DateTime dayAfter) async {
+    final error = nextError;
+    nextError = null;
+    if (error != null) throw error;
     final everything = await super.sync(cursor, firstDay, dayAfter);
     cursors.add(cursor);
     if (cursor == null) return everything;
@@ -38,6 +47,17 @@ class _LoggingApi extends FakeCalendarApi {
   Future<List<Instance>> instances(DateTime firstDay, DateTime dayAfter) {
     instanceCalls++;
     return super.instances(firstDay, dayAfter);
+  }
+}
+
+/// A box on a phone that is full, once [isFull].
+class _FullBox extends MemorySealedBox {
+  bool isFull = false;
+
+  @override
+  Future<void> write(String name, String? text) async {
+    if (isFull) throw Exception('No space left');
+    await super.write(name, text);
   }
 }
 
@@ -133,6 +153,49 @@ void main() {
 
     box.files['state'] = 'not JSON';
     expect(titlesToday(await startApp()), ['Call Grandma', 'Walk']);
+  });
+
+  test('a copy that can not be written stops nothing, and catches up later', () async {
+    final fullBox = _FullBox();
+    box = fullBox;
+    final data = await startApp();
+    final stateBefore = box.files['state'];
+    fullBox.isFull = true;
+    await data.refresh();
+    fullBox.isFull = false;
+    await data.refresh();
+
+    expect(data.cantReachHome, isFalse);
+    expect(box.files['state'], stateBefore);
+    await startApp();
+    expect(api.cursors, [null, '0', '7', '0']);
+  });
+
+  test('an unexpected error does not stop the calls after it', () async {
+    final data = await startApp();
+    api.nextError = StateError('A mistake');
+    await expectLater(data.refresh(), throwsStateError);
+
+    api.cursors.clear();
+    await data.refresh();
+    expect(api.cursors, hasLength(1));
+  });
+
+  test('an app that is hidden while it starts does not listen', () async {
+    var openedCount = 0;
+    api.openLive = (lastId) async {
+      openedCount++;
+      throw const NotHome();
+    };
+    final data = CalendarData(api, onSignInNeeded: () {}, now: _now);
+    addTearDown(data.dispose);
+    final starting = data.start();
+    data.pause();
+    await starting;
+    expect(openedCount, 0);
+
+    await data.resume();
+    expect(openedCount, 1);
   });
 
   test('the copy is wiped when someone else signs in', () async {

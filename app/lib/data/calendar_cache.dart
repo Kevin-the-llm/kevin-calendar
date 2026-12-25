@@ -63,6 +63,20 @@ class CalendarCache {
   /// The ids of the kept events, the newest last. Null until it is needed.
   List<String>? _eventIds;
 
+  /// True after the copy could not be written, as on a full phone. It then stays
+  /// as it is, with its old cursor, so the next start catches up from there.
+  bool _isStuck = false;
+
+  /// Writes a part of the copy. Failing is no reason to not show the calendar.
+  Future<void> _update(Future<void> Function() write) async {
+    if (_isStuck) return;
+    try {
+      await write();
+    } on Exception {
+      _isStuck = true;
+    }
+  }
+
   /// Makes sure that the copy is [owner]'s, and empties it when it is someone
   /// else's.
   Future<void> openFor(String owner) async {
@@ -74,20 +88,21 @@ class CalendarCache {
   Future<CacheState?> readState() => _read(_stateName, CacheState.fromJson);
 
   /// Write the months first: the state says what they have seen.
-  Future<void> writeState(CacheState state) => box.write(_stateName, jsonEncode(state.toJson()));
+  Future<void> writeState(CacheState state) =>
+      _update(() => box.write(_stateName, jsonEncode(state.toJson())));
 
   /// What happens in [month], or null when it has to come from home.
   Future<List<Instance>?> readMonth(DateTime month) =>
       _read(_monthName(month), (json) => readList(json['instances'], Instance.fromJson));
 
   /// Null deletes the month.
-  Future<void> writeMonth(DateTime month, List<Instance>? instances) {
+  Future<void> writeMonth(DateTime month, List<Instance>? instances) => _update(() {
     if (instances == null) return box.write(_monthName(month), null);
     final json = {
       'instances': [for (final instance in instances) instance.toJson()],
     };
     return box.write(_monthName(month), jsonEncode(json));
-  }
+  });
 
   Future<Event?> readEvent(String eventId) => _read(_eventName(eventId), Event.fromJson);
 
@@ -105,22 +120,22 @@ class CalendarCache {
 
   /// Brings the kept events up to date with what came from home. A changed
   /// event that is not in [events] was deleted.
-  Future<void> updateEvents(Set<String> changedIds, List<Event> events) async {
+  Future<void> updateEvents(Set<String> changedIds, List<Event> events) => _update(() async {
     final eventsById = {for (final event in events) event.id: event};
     for (final eventId in await _listEvents()) {
       if (!changedIds.contains(eventId)) continue;
       final event = eventsById[eventId];
       await box.write(_eventName(eventId), event == null ? null : jsonEncode(event.toJson()));
     }
-  }
+  });
 
-  Future<void> forgetEvents() async {
+  Future<void> forgetEvents() => _update(() async {
     for (final eventId in await _listEvents()) {
       await box.write(_eventName(eventId), null);
     }
     _eventIds = [];
     await box.write(_eventListName, null);
-  }
+  });
 
   Future<void> clear() async {
     _eventIds = [];
@@ -133,11 +148,10 @@ class CalendarCache {
   /// Reads one file. A file that can't be read, like one from an older version
   /// of the app, counts as missing.
   Future<T?> _read<T>(String name, T Function(Map<String, Object?>) read) async {
-    final text = await box.read(name);
-    if (text == null) return null;
     try {
-      return read(jsonDecode(text) as Map<String, Object?>);
-    } on FormatException {
+      final text = await box.read(name);
+      return text == null ? null : read(jsonDecode(text) as Map<String, Object?>);
+    } on Exception {
       return null;
     } on TypeError {
       return null;
