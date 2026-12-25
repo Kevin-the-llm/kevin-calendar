@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.4.0...v0.5.0) (2026-12-25)
+
+
+### Features
+
+* show the week and the day ([#15](https://github.com/Kevin-the-llm/kevin-calendar/issues/15)) ([9d2d26a](https://github.com/Kevin-the-llm/kevin-calendar/commit/9d2d26a6e96b65f277855a1b6a66980a4f1ba5a0))
+
 ## [0.4.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.3.0...v0.4.0) (2026-12-25)
 
 
