@@ -10,6 +10,7 @@ change and delete events. Events can repeat. Away from home the Android app show
 its own copy, and sends your changes when it is back.
 It reminds you of events with the app closed, without any push service.
 Events can be dragged, found by their words, and worked with from the keyboard.
+Calendars come in from Google and other apps as files, and go out the same way.
 
 The repo comes from
 [repo-template](https://github.com/kevin-the-llm/repo-template). An admin runs

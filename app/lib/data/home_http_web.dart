@@ -41,8 +41,8 @@ class WebHomeHttp implements HomeHttp {
     );
     try {
       final response = await web.window.fetch(url.toString().toJS, options).toDart;
-      final responseBody = await response.text().toDart;
-      return HomeResponse(response.status, responseBody.toDart);
+      final responseBytes = await response.arrayBuffer().toDart;
+      return HomeResponse(response.status, responseBytes.toDart.asUint8List());
     } catch (_) {
       if (timedOut) throw const NoAnswer();
       throw const NotHome();

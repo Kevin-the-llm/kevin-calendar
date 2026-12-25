@@ -654,8 +654,18 @@ class CalendarData extends ChangeNotifier {
 
   /// Makes a calendar. This and the next three throw when home can't be reached
   /// or refuses, so the screen that asked can say so.
-  Future<Calendar> createCalendar(String name, String colour) async {
-    final calendar = await api.createCalendar({'name': name, 'colour': colour});
+  Future<Calendar> createCalendar(
+    String name,
+    String colour, {
+    String description = '',
+    String? timeZone,
+  }) async {
+    final calendar = await api.createCalendar({
+      'name': name,
+      'colour': colour,
+      'description': description,
+      'time_zone': ?timeZone,
+    });
     await refresh();
     return calendar;
   }

@@ -1,8 +1,10 @@
 // A made-up household in memory, for the demo and the tests. Nothing is sent
 // or kept.
 import 'calendar_api.dart';
+import 'calendar_file.dart';
 import 'days.dart';
 import 'demo_events.dart';
+import 'demo_files.dart';
 import 'demo_series.dart';
 import 'event_draft.dart';
 import 'home_http.dart';
@@ -80,6 +82,40 @@ class FakeCalendarApi implements CalendarApi {
     );
     return _calendars[calendar.id] = calendar;
   }
+
+  @override
+  Future<List<FoundCalendar>> lookInside(CalendarFile file) async {
+    _checkHome();
+    final demoFile = DemoFile.read(file, _settings.timeZone);
+    return [FoundCalendar(name: demoFile.name, eventCount: demoFile.events.length)];
+  }
+
+  @override
+  Future<ImportReport> importFile(
+    CalendarFile file,
+    Map<int, String> calendarIds, {
+    required int startAt,
+  }) async {
+    _checkHome();
+    final events = DemoFile.read(file, _settings.timeZone).events;
+    for (final event in events) {
+      _events[event.id] = Event.fromJson({...event.toJson(), 'calendar_id': calendarIds[0]});
+    }
+    return ImportReport(done: events.length, total: events.length, added: events.length);
+  }
+
+  @override
+  Future<CalendarFile> exportCalendar(Calendar calendar) async {
+    _checkHome();
+    return writeDemoFile(
+      calendar,
+      _events.values.where((event) => event.calendarId == calendar.id),
+    );
+  }
+
+  @override
+  Future<CalendarFile> exportAll() async =>
+      throw const CalendarRefused('The demo can only export one calendar at a time.');
 
   @override
   Future<Calendar> changeCalendar(String calendarId, Map<String, Object?> changes) =>

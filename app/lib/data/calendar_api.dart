@@ -1,5 +1,6 @@
 // The seam between the screens and the data. HttpCalendarApi talks to the
 // calendar service. FakeCalendarApi powers the demo and the tests.
+import 'calendar_file.dart';
 import 'live_connection.dart';
 import 'models.dart';
 
@@ -116,6 +117,24 @@ abstract class CalendarApi {
 
   /// Undoes a delete, of one occurrence when [recurrenceId] is given.
   Future<Event> restoreEvent(String eventId, {String? recurrenceId, required String key});
+
+  /// The calendars in an .ics or .zip file. Nothing is changed.
+  Future<List<FoundCalendar>> lookInside(CalendarFile file);
+
+  /// Brings in the calendars of a file whose place in [lookInside] is in
+  /// [calendarIds], each into the calendar with that id. When the report is not
+  /// finished, call it again with [startAt] set to what is done.
+  Future<ImportReport> importFile(
+    CalendarFile file,
+    Map<int, String> calendarIds, {
+    required int startAt,
+  });
+
+  /// One calendar as an .ics file.
+  Future<CalendarFile> exportCalendar(Calendar calendar);
+
+  /// All of the person's own calendars in a .zip file.
+  Future<CalendarFile> exportAll();
 
   /// Every time zone, with its offset on [day].
   Future<List<Zone>> zones(DateTime day);

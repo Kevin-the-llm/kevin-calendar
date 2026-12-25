@@ -7,13 +7,16 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_data.dart';
+import '../data/calendar_file.dart';
 import '../data/fake_calendar_api.dart';
 import '../platform/channel.dart';
+import '../platform/file_picker_android.dart';
 import '../platform/home.dart';
 import '../platform/notices.dart';
 import '../platform/reminder_watch.dart';
 import 'calendar_screen.dart';
 import 'event_details.dart';
+import 'import_screen.dart';
 import 'look.dart';
 import 'pickers.dart';
 import 'sign_in.dart';
@@ -47,6 +50,9 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
   /// What the screens show now. Null shows sign-in.
   CalendarData? _data;
   ReminderWatch? _reminderWatch;
+
+  /// A calendar file that another app shared before the person signed in.
+  CalendarFile? _waitingFile;
 
   late final AppLifecycleListener _lifecycle;
 
@@ -100,6 +106,14 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
         final arguments = call.arguments as Map;
         final start = DateTime.fromMillisecondsSinceEpoch(arguments['start'] as int, isUtc: true);
         await _openEvent(arguments['event_id'] as String, start);
+      case 'openFile':
+        final file = call.arguments as Map?;
+        if (file == null) {
+          showMessage(_navigatorKey.currentContext!, fileNotReadableWords);
+          return;
+        }
+        _waitingFile = readAndroidFile(file);
+        _importWaitingFile();
     }
   }
 
@@ -113,6 +127,19 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
     final navigator = _navigatorKey.currentState;
     if (entry == null || navigator == null || !navigator.mounted) return;
     await showEventDetails(navigator.context, data, entry, Rect.zero, isWide: false);
+  }
+
+  /// Opens the import for a file that another app shared.
+  void _importWaitingFile() {
+    // The app may only just have started, or show the sign-in screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final data = _data;
+      final file = _waitingFile;
+      final navigator = _navigatorKey.currentState;
+      if (data == null || file == null || navigator == null) return;
+      _waitingFile = null;
+      unawaited(openImport(navigator.context, data, file: file));
+    });
   }
 
   /// The person's own calendar.
@@ -131,6 +158,7 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
     final ringer = onAndroid && !_isDemo ? const AndroidRinger() : PageRinger(now: widget.now);
     _reminderWatch = ReminderWatch(data, ringer);
     unawaited(_askForNoticesOnce());
+    _importWaitingFile();
   }
 
   /// Android asks once whether reminders may show. A browser only asks after a

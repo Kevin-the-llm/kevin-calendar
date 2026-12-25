@@ -6,6 +6,7 @@ import '../data/models.dart';
 import 'dates.dart';
 import 'editor_rows.dart';
 import 'event_colours.dart';
+import 'export.dart';
 import 'look.dart';
 import 'pickers.dart';
 import 'reminder_rows.dart';
@@ -17,14 +18,14 @@ import 'zone_picker.dart';
 Future<void> addCalendar(BuildContext context, CalendarData data) async {
   final name = await askText(context, title: 'New calendar', text: '', action: 'Add');
   if (name == null || name.isEmpty || !context.mounted) return;
-  final colour = _pickUnusedColour(data.calendars);
+  final colour = pickUnusedColour(data.calendars);
   final calendar = await callHome(context, () => data.createCalendar(name, colour));
   if (calendar == null || !context.mounted) return;
   await openCalendarSettings(context, data, calendar);
 }
 
 /// The first colour that no other calendar has, so that they can be told apart.
-String _pickUnusedColour(List<Calendar> calendars) {
+String pickUnusedColour(List<Calendar> calendars) {
   final usedColours = {for (final calendar in calendars) calendar.colour};
   for (final colour in lightEventColours.keys) {
     if (!usedColours.contains(colour)) return colour;
@@ -99,6 +100,16 @@ class CalendarSettingsScreen extends StatelessWidget {
           const SizedBox(height: 24),
           const SettingsHeading('Reminders for all-day events'),
           EditorCard(rows: [_buildReminders(context, calendar, allDay: true)]),
+          const SizedBox(height: 24),
+          EditorCard(
+            rows: [
+              EditorRow(
+                icon: Icons.file_download_outlined,
+                onTap: () => exportFile(context, () => data.api.exportCalendar(calendar)),
+                child: const Text('Export as a file'),
+              ),
+            ],
+          ),
           const SizedBox(height: 24),
           Align(
             alignment: Alignment.centerLeft,

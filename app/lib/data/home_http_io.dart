@@ -2,6 +2,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'home_http.dart';
 
@@ -42,8 +43,8 @@ class IoHomeHttp implements HomeHttp {
       headers.forEach(request.headers.set);
       if (body != null) _addJson(request, body);
       final response = await request.close().timeout(timeout);
-      final responseBody = await utf8.decodeStream(response).timeout(timeout);
-      return HomeResponse(response.statusCode, responseBody, cookies: _cookiesOf(response));
+      final responseBytes = await _readAll(response).timeout(timeout);
+      return HomeResponse(response.statusCode, responseBytes, cookies: _cookiesOf(response));
     } on IOException {
       throw const NoAnswer();
     } on TimeoutException {
@@ -83,6 +84,12 @@ class IoHomeHttp implements HomeHttp {
     } on TimeoutException {
       throw const NotHome();
     }
+  }
+
+  Future<Uint8List> _readAll(HttpClientResponse response) async {
+    final bytes = BytesBuilder(copy: false);
+    await response.forEach(bytes.add);
+    return bytes.takeBytes();
   }
 
   void _addJson(HttpClientRequest request, String body) {

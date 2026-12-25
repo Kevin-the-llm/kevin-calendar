@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kevincalendar/data/calendar_file.dart';
 import 'package:kevincalendar/data/models.dart';
 
 Map<String, Object?> _readExample(String name) {
@@ -49,6 +50,25 @@ void main() {
 
     expect(results.upcoming.single.title, 'Team sync');
     expect(results.earlier.single.title, 'Christmas Day');
+  });
+
+  test('ImportPreview reads its example', () {
+    final calendars = _readExample('ImportPreview')['calendars'] as List;
+    final found = [for (final it in calendars) FoundCalendar.fromJson(it as Map<String, Object?>)];
+
+    expect(found.first.name, 'Work');
+    expect(found.first.timeZone, 'Europe/Paris');
+    expect(found.last.colour, 'teal');
+    expect(found.last.eventCount, 31);
+  });
+
+  test('ImportReport reads its example', () {
+    final report = ImportReport.fromJson(_readExample('ImportReport'));
+
+    expect(report.isFinished, isTrue);
+    expect((report.added, report.updated, report.unchanged, report.skipped), (240, 2, 1, 2));
+    expect(report.notes.first.skipped, isTrue);
+    expect(report.notes.first.day, DateTime.utc(2019, 5, 6));
   });
 
   test('Calendar keeps every field of its examples', () {

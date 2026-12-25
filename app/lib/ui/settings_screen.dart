@@ -7,6 +7,8 @@ import 'calendar_settings.dart';
 import 'calendar_view.dart';
 import 'dates.dart';
 import 'editor_rows.dart';
+import 'export.dart';
+import 'import_screen.dart';
 import 'setting_rows.dart';
 import 'side_panel.dart';
 import 'widgets.dart';
@@ -55,6 +57,9 @@ class SettingsScreen extends StatelessWidget {
                   const SettingsHeading('Calendars'),
                   EditorCard(rows: _buildCalendarRows(context)),
                   const SizedBox(height: 24),
+                  const SettingsHeading('Import and export'),
+                  EditorCard(rows: _buildFileRows(context)),
+                  const SizedBox(height: 24),
                   const SettingsHeading('Notifications'),
                   const EditorCard(rows: [_NoticeRow()]),
                   const SizedBox(height: 24),
@@ -89,6 +94,20 @@ class SettingsScreen extends StatelessWidget {
       icon: Icons.add,
       onTap: () => addCalendar(context, data),
       child: const Text('Add calendar'),
+    ),
+  ];
+
+  List<Widget> _buildFileRows(BuildContext context) => [
+    EditorRow(
+      icon: Icons.file_upload_outlined,
+      onTap: () => openImport(context, data),
+      trailing: const EditorIcon(Icons.chevron_right),
+      child: const Text('Import a file'),
+    ),
+    EditorRow(
+      icon: Icons.file_download_outlined,
+      onTap: () => exportFile(context, data.api.exportAll),
+      child: const Text('Export all calendars'),
     ),
   ];
 
