@@ -1,2 +1,5 @@
-# The server is standard library only. Add a library only with a reason in a
-# comment, and pin its version.
+# The service is standard library otherwise. Add a library only with a reason
+# in a comment, and pin its version.
+
+# AES-256-GCM and HKDF for the encrypted store. Python has no AES of its own.
+cryptography==51.0.1

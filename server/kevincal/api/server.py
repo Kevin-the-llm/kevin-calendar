@@ -1,0 +1,264 @@
+"""The two HTTP servers: the API, and /metrics on a port of its own.
+
+Titles, places and addresses never reach a log line or a metric. Those hold
+route templates and hidden ids only.
+"""
+
+import dataclasses
+import json
+import threading
+import time
+import traceback
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+from ..logjson import hide_id, log
+from ..metrics import Registry
+from ..store.database import Database
+from ..store.people import PeopleStore
+from .auth import LibreChatAuth, LoginCheckDown
+from .calls import HEALTH_PATH, ROUTES
+from .connection import is_post_quantum
+from .errors import ApiError, bad_request, login_check_down, sign_in_again
+from .routing import compile_routes, find_route
+
+MAX_JSON_BYTES = 2 * 1024 * 1024
+MAX_CONNECTIONS = 200
+SLOW_CLIENT_SECONDS = 60
+CLIENT_LEFT = 499
+
+
+@dataclasses.dataclass
+class Services:
+    """Everything a call can use. main.py makes it."""
+
+    auth: LibreChatAuth
+    database: Database
+    people: PeopleStore
+    metrics: Registry
+    vpn_networks: list
+
+
+class LimitedServer(ThreadingHTTPServer):
+    """A thread per connection, but only so many, so a flood can't use up the
+    memory."""
+
+    daemon_threads = True
+    request_queue_size = 64
+
+    def __init__(self, address, handler_class):
+        self._free_connections = threading.BoundedSemaphore(MAX_CONNECTIONS)
+        super().__init__(address, handler_class)
+
+    def process_request(self, request, client_address):
+        if not self._free_connections.acquire(blocking=False):
+            self.shutdown_request(request)
+            return
+        try:
+            super().process_request(request, client_address)
+        except Exception:
+            self._free_connections.release()
+            raise
+
+    def process_request_thread(self, request, client_address):
+        try:
+            super().process_request_thread(request, client_address)
+        finally:
+            self._free_connections.release()
+
+
+class ApiRequest(BaseHTTPRequestHandler):
+    """One request to the API. The call functions get this object."""
+
+    server_version = "kevincal"
+    sys_version = ""
+    timeout = SLOW_CLIENT_SECONDS
+    routes = compile_routes(ROUTES)
+
+    @property
+    def services(self):
+        """What the calls work with."""
+        return self.server.services
+
+    def log_message(self, *_args):
+        """Replaced by one JSON line per request, in _record()."""
+
+    def do_GET(self):
+        self._answer()
+
+    def do_POST(self):
+        self._answer()
+
+    def do_PUT(self):
+        self._answer()
+
+    def do_PATCH(self):
+        self._answer()
+
+    def do_DELETE(self):
+        self._answer()
+
+    def _answer(self):
+        """Answers the request, whatever goes wrong, and records it."""
+        started_at = time.monotonic()
+        url = urllib.parse.urlsplit(self.path)
+        self.query = urllib.parse.parse_qs(url.query, keep_blank_values=True)
+        self.person = None
+        self.status = 500
+        route, self.path_values, allowed_methods = find_route(self.routes, self.command, url.path)
+        try:
+            self._call(route, allowed_methods)
+        except (BrokenPipeError, ConnectionResetError):
+            self.status = CLIENT_LEFT
+        self._record(route.template if route else "unmatched", time.monotonic() - started_at)
+
+    def _call(self, route, allowed_methods):
+        """Runs the call and sends its answer or its error."""
+        try:
+            if route is None:
+                raise _no_such_call(allowed_methods)
+            if route.template != HEALTH_PATH:
+                self._sign_in()
+            status, body = route.answer(self)
+        except ApiError as error:
+            self.send_error_json(error)
+        except (BrokenPipeError, ConnectionResetError):
+            raise
+        except Exception as error:  # Any bug must still get an answer.
+            _log_crash(route, error)
+            self.send_error_json(ApiError(500, "Something went wrong on the home server."))
+        else:
+            self.send_json(status, body)
+
+    def _sign_in(self):
+        """Finds out who is calling. Stops the call if it is nobody we know."""
+        scheme, _space, token = self.headers.get("Authorization", "").partition(" ")
+        if scheme != "Bearer":
+            raise sign_in_again()
+        try:
+            person = self.services.auth.person_for(token.strip())
+        except LoginCheckDown:
+            raise login_check_down() from None
+        if person is None:
+            raise sign_in_again()
+        self.services.people.remember(person)
+        self.person = person
+        self._count_post_quantum()
+
+    def _count_post_quantum(self):
+        """Counts whether the client's connection was post-quantum."""
+        tls_group = self.headers.get("X-SSL-Curve")
+        post_quantum = "unknown"
+        if tls_group:
+            post_quantum = str(is_post_quantum(tls_group)).lower()
+        self.services.metrics.increase("kevincal_client_pq_total", post_quantum=post_quantum)
+
+    def _record(self, template, seconds):
+        """Counts the request and writes its log line."""
+        self.services.metrics.increase(
+            "kevincal_http_requests_total", route=template, code=self.status)
+        self.services.metrics.observe("kevincal_http_request_seconds", seconds, route=template)
+        hidden_user_id = hide_id(self.person.id) if self.person else None
+        log("http", method=self.command, route=template, code=self.status,
+            ms=int(seconds * 1000), user=hidden_user_id)
+
+    def read_body(self, max_bytes):
+        """Returns the request's body, unless it is too large."""
+        length_header = self.headers.get("Content-Length", "")
+        if not length_header.isdecimal():
+            self.close_connection = True
+            raise ApiError(411, "send Content-Length")
+        length = int(length_header)
+        if length > max_bytes:
+            self.close_connection = True
+            raise ApiError(413, "too large")
+        return self.rfile.read(length)
+
+    def read_json(self):
+        """Returns the request's JSON body."""
+        content_type = self.headers.get_content_type()
+        if content_type != "application/json":
+            raise bad_request("send Content-Type: application/json")
+        try:
+            return json.loads(self.read_body(MAX_JSON_BYTES))
+        except ValueError:
+            raise bad_request("the body is not valid JSON") from None
+
+    def send_json(self, status, body, headers=None):
+        """Sends a JSON answer."""
+        encoded_body = json.dumps(body).encode()
+        self.status = status
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(encoded_body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        for name, value in (headers or {}).items():
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(encoded_body)
+
+    def send_error_json(self, error):
+        """Sends an ApiError as the Error of the API."""
+        body = {"error": error.message}
+        if error.code:
+            body["code"] = error.code
+        self.send_json(error.status, body, error.headers)
+
+
+def _no_such_call(allowed_methods):
+    """Returns the error for a path or method the API does not have."""
+    if allowed_methods:
+        return ApiError(405, "method not allowed", headers={"Allow": ", ".join(allowed_methods)})
+    return ApiError(404, "not found")
+
+
+def _log_crash(route, error):
+    """Logs where an unexpected error came from. Its message may hold a
+    person's words, so only its type is logged."""
+    last_frame = traceback.extract_tb(error.__traceback__)[-1]
+    file_name = last_frame.filename.rsplit("/", 1)[-1]
+    log("call_crashed", route=route.template if route else None,
+        error=type(error).__name__, at=f"{file_name}:{last_frame.lineno}")
+
+
+class MetricsRequest(BaseHTTPRequestHandler):
+    """Answers GET /metrics. It has no login, so its port is never published."""
+
+    server_version = "kevincal"
+    sys_version = ""
+    timeout = SLOW_CLIENT_SECONDS
+
+    def log_message(self, *_args):
+        """Scrapes are not logged."""
+
+    def do_GET(self):
+        if self.path != "/metrics":
+            self.send_error(404)
+            return
+        services = self.server.services
+        services.metrics.set("kevincal_store_bytes", services.database.size_in_bytes())
+        text = services.metrics.text().encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+        self.send_header("Content-Length", str(len(text)))
+        self.end_headers()
+        self.wfile.write(text)
+
+
+def make_api_server(services, host, port):
+    """Makes the API's server. Port 0 picks a free one."""
+    # An alert watches these, and it needs a first sample at zero.
+    for post_quantum in ("true", "false", "unknown"):
+        services.metrics.increase("kevincal_client_pq_total", 0, post_quantum=post_quantum)
+    server = LimitedServer((host, port), ApiRequest)
+    server.services = services
+    return server
+
+
+def make_metrics_server(services, host, port):
+    """Makes the server for /metrics. Port 0 picks a free one."""
+    server = LimitedServer((host, port), MetricsRequest)
+    server.services = services
+    return server

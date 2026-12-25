@@ -1,3 +1,5 @@
+# A template: the image fills in ${KEVIN_CHAT_URL} when it starts.
+#
 # Serves the web build on 8080. TLS ends at the cluster's ingress, which also
 # sends the API's paths on this host to the server.
 
@@ -28,5 +30,25 @@ server {
 
     location / {
         try_files $uri $uri/ /index.html;
+    }
+
+    # Sign-in goes to the chat server through here, so its renewal cookie
+    # belongs to this host. Only the login calls pass, nothing else.
+    # X-Forwarded-For is the address nginx saw: a caller's own header would
+    # let it dodge the chat server's login limit.
+    location = /kevin/api/auth/login {
+        proxy_pass ${KEVIN_CHAT_URL}/api/auth/login;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+    location = /kevin/api/auth/refresh {
+        proxy_pass ${KEVIN_CHAT_URL}/api/auth/refresh;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
+    }
+    location = /kevin/api/auth/logout {
+        proxy_pass ${KEVIN_CHAT_URL}/api/auth/logout;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto https;
     }
 }

@@ -3,6 +3,7 @@
 The app's tests parse the same example files, so both sides agree on the JSON.
 """
 
+import functools
 import json
 import unittest
 from pathlib import Path
@@ -15,6 +16,7 @@ API_FOLDER = Path(__file__).resolve().parents[2] / "shared" / "api"
 HTTP_METHODS = {"get", "post", "put", "patch", "delete"}
 
 
+@functools.cache
 def load_spec():
     """Reads the API file."""
     return yaml.safe_load((API_FOLDER / "openapi.yaml").read_text())
