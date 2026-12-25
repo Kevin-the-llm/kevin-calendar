@@ -116,6 +116,8 @@ class Calendar {
     this.role = 'owner',
     this.shown = true,
     this.position = 0,
+    this.reminders = const [],
+    this.allDayReminders = const [],
   });
 
   factory Calendar.fromJson(Map<String, Object?> json) => Calendar(
@@ -128,6 +130,8 @@ class Calendar {
     colour: json['colour'] as String,
     shown: json['shown'] as bool,
     position: json['position'] as int,
+    reminders: _readMinutes(json['reminders']) ?? const [],
+    allDayReminders: _readMinutes(json['reminders_all_day']) ?? const [],
   );
 
   final String id;
@@ -142,6 +146,10 @@ class Calendar {
   final bool shown;
   final int position;
 
+  /// How many minutes before its events the person is reminded, unless an event
+  /// says otherwise. An all-day event starts at midnight.
+  final List<int> reminders, allDayReminders;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'name': name,
@@ -152,6 +160,8 @@ class Calendar {
     'colour': colour,
     'shown': shown,
     'position': position,
+    'reminders': reminders,
+    'reminders_all_day': allDayReminders,
   };
 }
 
@@ -176,6 +186,7 @@ class Event {
     this.rrule,
     this.seriesId,
     this.recurrenceId,
+    this.reminders,
   });
 
   factory Event.fromJson(Map<String, Object?> json) => Event(
@@ -197,6 +208,7 @@ class Event {
     rrule: json['rrule'] as String?,
     seriesId: json['series_id'] as String?,
     recurrenceId: json['recurrence_id'] as String?,
+    reminders: _readMinutes(json['reminders']),
   );
 
   final String id;
@@ -230,6 +242,10 @@ class Event {
   /// its series, and the start it had there.
   final String? seriesId, recurrenceId;
 
+  /// The person's own reminders for it, in minutes before the start. Null for
+  /// those of its calendar.
+  final List<int>? reminders;
+
   /// A repeating event with the start and end of one of its times.
   Event occurrence(String recurrenceId) {
     final length = readDayOrClockTime(end).difference(readDayOrClockTime(start));
@@ -260,6 +276,7 @@ class Event {
     'rrule': rrule,
     'series_id': seriesId,
     'recurrence_id': recurrenceId,
+    'reminders': reminders,
   };
 }
 
@@ -278,6 +295,7 @@ class Instance {
     this.busy = true,
     this.seriesId,
     this.recurrenceId,
+    this.reminders,
     this.isWaiting = false,
   });
 
@@ -294,6 +312,7 @@ class Instance {
     busy: json['busy'] as bool,
     seriesId: json['series_id'] as String?,
     recurrenceId: json['recurrence_id'] as String?,
+    reminders: _readMinutes(json['reminders']),
   );
 
   final String eventId;
@@ -315,6 +334,9 @@ class Instance {
   /// null when nothing repeats.
   final String? seriesId, recurrenceId;
 
+  /// The person's own reminders for it, or null for those of its calendar.
+  final List<int>? reminders;
+
   /// True while home doesn't have it like this yet.
   final bool isWaiting;
 
@@ -332,6 +354,7 @@ class Instance {
     busy: busy,
     seriesId: seriesId,
     recurrenceId: recurrenceId,
+    reminders: reminders,
     isWaiting: true,
   );
 
@@ -348,6 +371,7 @@ class Instance {
     'busy': busy,
     'series_id': seriesId,
     'recurrence_id': recurrenceId,
+    'reminders': reminders,
   };
 }
 
@@ -401,6 +425,9 @@ class Changes {
   /// When the changed events happen now.
   final List<Instance> instances;
 }
+
+/// A phone's own copy from an older version of the app has no reminders.
+List<int>? _readMinutes(Object? minutes) => (minutes as List?)?.cast<int>();
 
 DateTime _readDayOrMoment(String text) {
   final isDay = !text.contains('T');

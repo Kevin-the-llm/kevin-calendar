@@ -16,5 +16,9 @@
   "status": "confirmed",
   "rrule": null,
   "series_id": null,
-  "recurrence_id": null
+  "recurrence_id": null,
+  "reminders": [
+    180,
+    1440
+  ]
 }

@@ -12,7 +12,8 @@
       "status": "confirmed",
       "busy": false,
       "series_id": null,
-      "recurrence_id": null
+      "recurrence_id": null,
+      "reminders": null
     },
     {
       "event_id": "0b8f3c1e-6a0d-4c57-9a53-1f0f5a5d2a11",
@@ -26,7 +27,11 @@
       "status": "confirmed",
       "busy": true,
       "series_id": null,
-      "recurrence_id": null
+      "recurrence_id": null,
+      "reminders": [
+        180,
+        1440
+      ]
     },
     {
       "event_id": "7c2e9d14-5b3f-4f0a-9e61-2d8a4b7c1f55",
@@ -40,7 +45,8 @@
       "status": "confirmed",
       "busy": true,
       "series_id": "7c2e9d14-5b3f-4f0a-9e61-2d8a4b7c1f55",
-      "recurrence_id": "2026-12-28T10:00"
+      "recurrence_id": "2026-12-28T10:00",
+      "reminders": null
     }
   ]
 }
