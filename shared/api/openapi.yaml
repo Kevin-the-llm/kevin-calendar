@@ -15,9 +15,14 @@ info:
     does not exist.
 
 
-    Every write takes an Idempotency-Key header. A write that is sent again with
-    the same key, because its answer got lost, is not done twice: it gets the
-    first answer again. Keys are remembered for 7 days.
+    A write can bring an Idempotency-Key header. When its answer got lost, the app
+    sends the same write again with the same key. It is not done twice, and gets
+    the first answer again. Without a key each write is done.
+
+
+    A key belongs to one person and one write. The same key with another method,
+    path, query or body is a new write. Only the answer to a write that worked is
+    kept, for 7 days. After an error the write is tried again.
 servers:
   - url: https://calendar.example.com
 security:
@@ -79,6 +84,8 @@ paths:
       description: >
         A field that is left out keeps its saved value, so an older app never
         resets a setting it does not know. An unknown field is ignored.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -108,6 +115,8 @@ paths:
         "503": {$ref: "#/components/responses/LoginCheckDown"}
     post:
       summary: Make a calendar.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -128,6 +137,8 @@ paths:
       - $ref: "#/components/parameters/Id"
     patch:
       summary: Change a calendar's name, description or time zone, for everyone who has it.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -146,6 +157,8 @@ paths:
     delete:
       summary: Delete a calendar and its events.
       description: A person's last calendar can't be deleted.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       responses:
         "200":
           description: Deleted.
@@ -163,6 +176,8 @@ paths:
     put:
       summary: Change how a calendar looks in this person's own list.
       description: A field that is left out keeps its value. Nobody else sees the change.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -247,8 +262,13 @@ paths:
         the connection still works.
 
 
-        After a break the browser or app sends the last id as Last-Event-ID. If
-        something changed since, the first event comes at once.
+        The stream needs the login header too, so a web page reads it with fetch
+        and not with EventSource. The app remembers the last id and sends it as
+        Last-Event-ID when it connects again. If something changed since, the
+        first event comes at once.
+
+
+        The stream ends when the login does. The next try then gets a 401.
       parameters:
         - {name: Last-Event-ID, in: header, schema: {type: string}}
       responses:
@@ -267,6 +287,8 @@ paths:
       description: >
         The app makes the id, so that sending the same event again after a lost
         answer doesn't make a second one.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
       requestBody:
         required: true
         content:
@@ -325,6 +347,7 @@ paths:
         was changed by itself is an event of its own, and changing only that one
         needs no scope.
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/At"
         - $ref: "#/components/parameters/Scope"
       requestBody:
@@ -356,6 +379,7 @@ paths:
         a delete with following, the series ends before that occurrence. Changing
         its rrule back is the way to restore the rest.
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/At"
         - $ref: "#/components/parameters/Scope"
       responses:
@@ -375,6 +399,7 @@ paths:
       summary: Undo a delete.
       description: With at, brings back one deleted occurrence of a repeating event.
       parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
         - $ref: "#/components/parameters/At"
       responses:
         "200":
@@ -428,6 +453,14 @@ components:
     kevinLogin: {type: http, scheme: bearer}
 
   parameters:
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      description: >
+        Optional. A random text that the app makes for each write, and sends again
+        only with the same write.
+      schema: {type: string, minLength: 1, maxLength: 100}
+      example: 3f0c6a52-8a0e-4a86-9a3b-0c9d1d0d6c11
     At:
       name: at
       in: query

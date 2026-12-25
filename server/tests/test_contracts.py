@@ -14,6 +14,8 @@ from openapi_spec_validator import validate
 
 API_FOLDER = Path(__file__).resolve().parents[2] / "shared" / "api"
 HTTP_METHODS = {"get", "post", "put", "patch", "delete"}
+WRITING_METHODS = HTTP_METHODS - {"get"}
+IDEMPOTENCY_KEY = {"$ref": "#/components/parameters/IdempotencyKey"}
 
 
 @functools.cache
@@ -60,6 +62,12 @@ class ApiFileTest(unittest.TestCase):
                 self.assertNotIn("security", operation, "uses the global login")
                 self.assertIn("401", operation["responses"])
                 self.assertIn("503", operation["responses"])
+
+    def test_every_write_can_be_sent_again(self):
+        for path, method, operation in list_operations(self.spec):
+            if method in WRITING_METHODS:
+                with self.subTest(path=path, method=method):
+                    self.assertIn(IDEMPOTENCY_KEY, operation.get("parameters", []))
 
 
 if __name__ == "__main__":
