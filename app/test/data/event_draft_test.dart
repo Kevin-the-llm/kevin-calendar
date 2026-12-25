@@ -110,6 +110,21 @@ void main() {
     });
   }
 
+  test('one that was changed by itself before moves alone', () {
+    final changed = Event.fromJson({
+      ..._lunch.toJson(),
+      'series_id': 'lunches',
+      'recurrence_id': '2026-12-26T12:30',
+    });
+    final draft = _draftOf(changed)..title = 'Brunch';
+    expect(draft.fitsRestOfSeries(changed), isTrue);
+    expect(draft.fitsWholeSeries(changed), isTrue);
+
+    draft.moveStart(addDays(draft.start, 1));
+    expect(draft.fitsRestOfSeries(changed), isFalse);
+    expect(draft.fitsWholeSeries(changed), isFalse);
+  });
+
   test('moving the start keeps the length', () {
     final draft = _draftOf(_lunch)..moveStart(DateTime.utc(2026, 12, 27, 23));
 

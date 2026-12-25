@@ -150,13 +150,18 @@ class _EventEditorState extends State<EventEditor> {
     // One event can't repeat by itself, or leave the calendar of its series.
     final isForSeries = _draft.picksOtherRuleThan(event) || changes.contains('calendar_id');
     final isOnlyColour = changes.length == 1 && changes.contains('colour');
+    final fitsRest = _draft.fitsRestOfSeries(event);
+    if (isForSeries && !fitsRest) {
+      showMessage(context, 'Save the new time first. Then change the rest.');
+      return null;
+    }
     return askRepeatScope(
       context,
       title: 'Change repeating event',
       action: 'Save',
       choices: [
         if (!isForSeries) RepeatScope.one,
-        if (!isOnlyColour) RepeatScope.following,
+        if (!isOnlyColour && fitsRest) RepeatScope.following,
         if (_draft.fitsWholeSeries(event)) RepeatScope.all,
       ],
     );

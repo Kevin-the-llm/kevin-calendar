@@ -84,11 +84,21 @@ class EventDraft {
   /// moved along with the start doesn't count.
   bool picksOtherRuleThan(Event event) => _pickedRule != event.rrule;
 
+  /// Whether the events after [event] can change like this too. One that was changed
+  /// by itself before has its own times, and doesn't know the rule of its series.
+  bool fitsRestOfSeries(Event event) {
+    if (event.seriesId == null) return true;
+    final changes = changesFrom(event);
+    const times = ['all_day', 'start', 'end', 'time_zone'];
+    return !times.any(changes.containsKey);
+  }
+
   /// Whether all of the series of [event] can change like this. The service moves
   /// its first day by as much as this one moved, and that day has to fit the rule.
   bool fitsWholeSeries(Event event) {
     final newRule = rrule;
     final oldRule = event.rrule;
+    if (event.seriesId != null) return newRule == null && fitsRestOfSeries(event);
     if (newRule == null || oldRule == null) return true;
     final oldStart = readDayOrClockTime(event.start);
     final isSameDay = dayOf(start) == dayOf(oldStart);
