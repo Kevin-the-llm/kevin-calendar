@@ -8,7 +8,6 @@ from .words import has_all_words, list_words
 
 # "choc" finds "chocolate". Only this much of a word is in the index. What comes
 # after it is compared with the event itself.
-SHORTEST_BEGINNING = 2
 LONGEST_BEGINNING = 8
 
 SEARCHED_FIELDS = ("title", "location", "description")
@@ -24,8 +23,8 @@ class SearchIndex:
         """Replaces the words of an event."""
         tokens = set()
         for word in list_words(_searched_text(event)):
-            tokens.add(self._blind(word[:LONGEST_BEGINNING]))
-            for length in range(SHORTEST_BEGINNING, min(len(word), LONGEST_BEGINNING)):
+            longest = min(len(word), LONGEST_BEGINNING)
+            for length in range(1, longest + 1):
                 tokens.add(self._blind(word[:length]))
         self.database.execute(
             "INSERT INTO event_numbers (event_id) VALUES (?) ON CONFLICT DO NOTHING", (event.id,))

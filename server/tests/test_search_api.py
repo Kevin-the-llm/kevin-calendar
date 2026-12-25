@@ -28,10 +28,10 @@ class SearchApiTest(CalendarApiTestCase):
 
     def test_finds_every_word_in_any_field(self):
         self.make("Lunch with Zoé", location="Café Central", description="Bring the chocolates")
-        for words in ["lunch", "LUNCH zoe", "cafe lun", "chocolat", "Zoé, café!"]:
+        for words in ["lunch", "LUNCH zoe", "cafe lun", "chocolat", "Zoé, café!", "l", "lunch z"]:
             with self.subTest(words=words):
                 self.assertEqual(self.search(words), (["Lunch with Zoé"], []))
-        for words in ["dinner", "lunch dinner", "unch", "chocolatine", "l", "", "?!"]:
+        for words in ["dinner", "lunch dinner", "unch", "chocolatine", "n", "", "?!"]:
             with self.subTest(words=words):
                 self.assertEqual(self.search(words), ([], []))
 
