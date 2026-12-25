@@ -29,6 +29,24 @@ void main() {
     expect(_draftOf(_trip).changesFrom(_trip), isEmpty);
   });
 
+  test('a new title leaves the rule and the series of an event alone', () {
+    const standup = Event(
+      id: 'standup',
+      calendarId: 'c_work',
+      allDay: false,
+      start: '2026-12-28T09:00',
+      end: '2026-12-28T09:15',
+      timeZone: 'Europe/Paris',
+      title: 'Standup',
+      rrule: 'FREQ=WEEKLY;BYDAY=MO',
+      seriesId: 'older-standup',
+      recurrenceId: '2026-12-28T09:00',
+    );
+    final draft = _draftOf(standup)..title = 'Morning call';
+
+    expect(draft.changesFrom(standup), {'title': 'Morning call'});
+  });
+
   test('moving the start keeps the length', () {
     final draft = _draftOf(_lunch)..moveStart(DateTime.utc(2026, 12, 27, 23));
 

@@ -48,11 +48,12 @@ void main() {
 
   test('Instance reads a day and a moment', () {
     final examples = _readExample('InstanceList')['instances'] as List;
-    final [christmas, flight] = [
+    final [christmas, flight, sync] = [
       for (final example in examples) Instance.fromJson(example as Map<String, Object?>),
     ];
 
     expect(christmas.start, DateTime.utc(2026, 12, 25));
     expect(flight.start, DateTime.utc(2026, 12, 28, 9, 30));
+    expect((sync.seriesId, sync.recurrenceId), (sync.eventId, '2026-12-28T10:00'));
   });
 }

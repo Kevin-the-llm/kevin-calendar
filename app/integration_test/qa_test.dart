@@ -85,7 +85,7 @@ Future<void> _tapWhenEnabled(WidgetTester tester, Finder iconButton) async {
     final found = iconButton.evaluate();
     return found.isNotEmpty && (found.single.widget as IconButton).onPressed != null;
   }, 'Can not be used: $iconButton');
-  await tester.tap(iconButton);
+  await _tapWhenShown(tester, iconButton);
 }
 
 /// Starts the app and waits for the sign-in screen.

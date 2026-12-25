@@ -172,6 +172,9 @@ class Event {
     this.visibility = 'default',
     this.status = 'confirmed',
     this.revision = 1,
+    this.rrule,
+    this.seriesId,
+    this.recurrenceId,
   });
 
   factory Event.fromJson(Map<String, Object?> json) => Event(
@@ -190,6 +193,9 @@ class Event {
     visibility: json['visibility'] as String,
     status: json['status'] as String,
     revision: json['revision'] as int,
+    rrule: json['rrule'] as String?,
+    seriesId: json['series_id'] as String?,
+    recurrenceId: json['recurrence_id'] as String?,
   );
 
   final String id;
@@ -216,6 +222,13 @@ class Event {
   final String status;
   final int revision;
 
+  /// How it repeats, like FREQ=WEEKLY;BYDAY=MO. Null when it doesn't.
+  final String? rrule;
+
+  /// Only for an occurrence of a repeating event that was changed by itself:
+  /// its series, and the start it had there.
+  final String? seriesId, recurrenceId;
+
   Map<String, Object?> toJson() => {
     'id': id,
     'calendar_id': calendarId,
@@ -232,6 +245,9 @@ class Event {
     'visibility': visibility,
     'status': status,
     'revision': revision,
+    'rrule': rrule,
+    'series_id': seriesId,
+    'recurrence_id': recurrenceId,
   };
 }
 
@@ -248,6 +264,8 @@ class Instance {
     this.colour,
     this.status = 'confirmed',
     this.busy = true,
+    this.seriesId,
+    this.recurrenceId,
   });
 
   factory Instance.fromJson(Map<String, Object?> json) => Instance(
@@ -261,6 +279,8 @@ class Instance {
     end: _readDayOrMoment(json['end'] as String),
     status: json['status'] as String,
     busy: json['busy'] as bool,
+    seriesId: json['series_id'] as String?,
+    recurrenceId: json['recurrence_id'] as String?,
   );
 
   final String eventId;
@@ -277,6 +297,10 @@ class Instance {
   final DateTime end;
   final String status;
   final bool busy;
+
+  /// The repeating event it belongs to, and which occurrence it is. Both are
+  /// null when nothing repeats.
+  final String? seriesId, recurrenceId;
 }
 
 DateTime _readDayOrMoment(String text) {
