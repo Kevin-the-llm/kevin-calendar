@@ -271,10 +271,13 @@ paths:
 
 
         A large file takes more than one call. When done is less than total, the
-        app sends the same body again with start_at set to done. No
-        Idempotency-Key is needed.
+        app sends the same body again with start_at set to done.
+
+
+        The body may be 14 MB, which is a file of 10 MB in base64. Any other
+        call takes at most 2 MB. This one has no Idempotency-Key, because it can
+        be sent again anyway.
       parameters:
-        - $ref: "#/components/parameters/IdempotencyKey"
         - name: dry_run
           in: query
           description: 1 to look inside only.
@@ -296,7 +299,7 @@ paths:
         "400": {$ref: "#/components/responses/Bad"}
         "404": {$ref: "#/components/responses/Missing"}
         "413":
-          description: The file is too large. The message is safe to show.
+          description: The file is larger than 10 MB. The message is safe to show.
           content:
             application/json:
               schema: {$ref: "#/components/schemas/Error"}

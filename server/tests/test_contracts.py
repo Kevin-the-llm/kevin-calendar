@@ -17,6 +17,9 @@ HTTP_METHODS = {"get", "post", "put", "patch", "delete"}
 WRITING_METHODS = HTTP_METHODS - {"get"}
 IDEMPOTENCY_KEY = {"$ref": "#/components/parameters/IdempotencyKey"}
 
+# Bringing in a file again changes nothing.
+PATHS_WITHOUT_KEY = {"/v1/import"}
+
 
 @functools.cache
 def load_spec():
@@ -65,7 +68,7 @@ class ApiFileTest(unittest.TestCase):
 
     def test_every_write_can_be_sent_again(self):
         for path, method, operation in list_operations(self.spec):
-            if method in WRITING_METHODS:
+            if method in WRITING_METHODS and path not in PATHS_WITHOUT_KEY:
                 with self.subTest(path=path, method=method):
                     self.assertIn(IDEMPOTENCY_KEY, operation.get("parameters", []))
 
