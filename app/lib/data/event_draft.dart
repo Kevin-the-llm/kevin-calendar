@@ -139,15 +139,32 @@ class EventDraft {
     rrule = read.rrule;
   }
 
+  /// Turns "All day" on, or off again for a draft that still has its times.
+  void setAllDay(bool isOn) {
+    allDay = isOn;
+    // With two zones the clock times can't be compared.
+    if (endTimeZone != null) return;
+    if (isOn && _endsInNightAfterLastDay) end = end.subtract(oneDay);
+    if (!isOn && (end == dayOf(end) || end.isBefore(start))) end = end.add(oneDay);
+  }
+
+  /// Whether the day of the end shouldn't count for an all-day event: it ends as
+  /// that day starts, or it is short and only runs past midnight.
+  bool get _endsInNightAfterLastDay {
+    if (!dayOf(end).isAfter(dayOf(start))) return false;
+    return end == dayOf(end) || end.difference(start) < oneDay;
+  }
+
   /// Moves the start. The end moves along, so the length stays.
   void moveStart(DateTime newStart) {
     end = end.add(newStart.difference(start));
     start = newStart;
   }
 
-  /// Takes the time of [moment] for the start. The end is [length] later, on the
-  /// last day.
+  /// Turns "All day" off for a draft without times. It starts at the time of
+  /// [moment], and ends [length] later on the last day.
   void takeTimesFrom(DateTime moment, Duration length) {
+    allDay = false;
     final time = moment.difference(dayOf(moment));
     start = dayOf(start).add(time);
     end = dayOf(end).add(time + length);
