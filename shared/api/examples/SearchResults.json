@@ -1,0 +1,36 @@
+{
+  "upcoming": [
+    {
+      "event_id": "7c2e9d14-5b3f-4f0a-9e61-2d8a4b7c1f55",
+      "calendar_id": "c_work",
+      "title": "Team sync",
+      "location": "",
+      "colour": null,
+      "all_day": false,
+      "start": "2026-12-28T09:00:00Z",
+      "end": "2026-12-28T10:00:00Z",
+      "status": "confirmed",
+      "busy": true,
+      "series_id": "7c2e9d14-5b3f-4f0a-9e61-2d8a4b7c1f55",
+      "recurrence_id": "2026-12-28T10:00",
+      "reminders": null
+    }
+  ],
+  "earlier": [
+    {
+      "event_id": "5f1d7a52-3c4e-4a7c-8d6b-7a1f2c9e4b10",
+      "calendar_id": "c_family",
+      "title": "Christmas Day",
+      "location": "",
+      "colour": null,
+      "all_day": true,
+      "start": "2026-12-25",
+      "end": "2026-12-26",
+      "status": "confirmed",
+      "busy": false,
+      "series_id": null,
+      "recurrence_id": null,
+      "reminders": null
+    }
+  ]
+}

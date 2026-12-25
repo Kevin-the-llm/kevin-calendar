@@ -387,6 +387,18 @@ List<T> readList<T>(Object? items, T Function(Map<String, Object?>) read) {
   return list;
 }
 
+/// What a search found, the nearest to now first. See /v1/search.
+class SearchResults {
+  const SearchResults({required this.upcoming, required this.earlier});
+
+  factory SearchResults.fromJson(Map<String, Object?> json) => SearchResults(
+    upcoming: readList(json['upcoming'], Instance.fromJson),
+    earlier: readList(json['earlier'], Instance.fromJson),
+  );
+
+  final List<Instance> upcoming, earlier;
+}
+
 /// What is new since the last time, for the app's own copy. See /v1/sync.
 class Changes {
   const Changes({
