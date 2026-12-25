@@ -22,12 +22,20 @@ import 'widgets.dart';
 const appTitle = 'Kevin calendar';
 
 class KevinCalendarApp extends StatefulWidget {
-  const KevinCalendarApp({super.key, required this.home, required this.isSignedIn});
+  const KevinCalendarApp({
+    super.key,
+    required this.home,
+    required this.isSignedIn,
+    this.now = DateTime.now,
+  });
 
   final Home home;
 
   /// Whether a login from before still counts.
   final bool isSignedIn;
+
+  /// The clock. Tests have one that stands still.
+  final DateTime Function() now;
 
   @override
   State<KevinCalendarApp> createState() => _KevinCalendarAppState();
@@ -108,15 +116,19 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
   }
 
   /// The person's own calendar.
-  CalendarData _makeHomeData() =>
-      CalendarData(widget.home.api!, onSignInNeeded: _showSignIn, cache: widget.home.cache);
+  CalendarData _makeHomeData() => CalendarData(
+    widget.home.api!,
+    onSignInNeeded: _showSignIn,
+    cache: widget.home.cache,
+    now: widget.now,
+  );
 
   /// Loads a calendar, and starts reminding of what is in it.
   void _open(CalendarData data) {
     _data = data;
     unawaited(data.start(listens: _isVisible));
     // The demo must not ring once it is closed.
-    final ringer = onAndroid && !_isDemo ? const AndroidRinger() : PageRinger();
+    final ringer = onAndroid && !_isDemo ? const AndroidRinger() : PageRinger(now: widget.now);
     _reminderWatch = ReminderWatch(data, ringer);
     unawaited(_askForNoticesOnce());
   }
@@ -133,8 +145,10 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
     if (mounted) setState(() => _open(_makeHomeData()));
   }
 
-  void _startDemo() =>
-      setState(() => _open(CalendarData(FakeCalendarApi(), onSignInNeeded: _showSignIn)));
+  void _startDemo() {
+    final api = FakeCalendarApi(now: widget.now);
+    setState(() => _open(CalendarData(api, onSignInNeeded: _showSignIn, now: widget.now)));
+  }
 
   Future<void> _signOut() async {
     if (!await _agreesToLoseChanges()) return;

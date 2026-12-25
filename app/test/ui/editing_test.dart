@@ -202,14 +202,14 @@ void main() {
     final rule = tester.widget<Text>(find.textContaining('Every week on')).data!;
     await tapOn(tester, find.byTooltip('Edit'));
     await tapOn(tester, find.byIcon(Icons.schedule));
-    final otherDay = DateTime.now().day == 15 ? '16' : '15';
-    await tapOn(tester, find.text(otherDay).last);
+    await tapOn(tester, find.text('15').last);
     await tapOn(tester, find.text('OK'));
     await tapOn(tester, find.text('Save'));
     await tapOn(tester, find.text('This event'));
     await tapOn(tester, find.widgetWithText(AccentButton, 'Save').last);
 
     // The rest of the series is still on its own day.
+    await tester.scrollUntilVisible(find.text('Choir'), 200);
     await tapOn(tester, find.text('Choir').last);
     expect(find.text(rule), findsOneWidget);
   });

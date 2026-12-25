@@ -10,13 +10,17 @@ import '../data/scripted_http.dart';
 const phoneSize = Size(412, 915);
 const computerSize = Size(1440, 900);
 
+/// The time for the whole app in a test. It stands still, and it is not on the
+/// half hour: a new event then starts in 30 minutes, so its reminder would ring.
+DateTime testNow() => DateTime(2026, 12, 25, 12, 10);
+
 /// Opens the app on its sign-in screen.
 Future<void> openApp(WidgetTester tester, Size size, {ScriptedHttp? http}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
   final home = Home(http: http ?? ScriptedHttp(), store: MemorySecretStore());
-  await tester.pumpWidget(KevinCalendarApp(home: home, isSignedIn: false));
+  await tester.pumpWidget(KevinCalendarApp(home: home, isSignedIn: false, now: testNow));
 }
 
 /// Opens the app and starts the demo.
