@@ -64,7 +64,7 @@ def refresh_subscription(request):
     user_id = request.person.id
     # Someone without the calendar gets their 404 before anything is read.
     request.services.calendars.get(user_id, calendar_id)
-    request.services.subscriber.refresh(user_id, calendar_id)
+    request.services.subscriber.refresh(calendar_id)
     return 200, dataclasses.asdict(request.services.calendars.get(user_id, calendar_id))
 
 

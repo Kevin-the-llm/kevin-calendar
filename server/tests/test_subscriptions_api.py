@@ -8,6 +8,7 @@ import unittest
 from unittest import mock
 
 from import_for_tests import ImportTestCase, make_file
+from service_for_tests import SAM
 from test_calendar_api import TRIP_ID
 
 from kevincal.feeds.fetcher import PROBLEMS, FeedProblem, FetchedFile
@@ -131,6 +132,17 @@ class SubscriptionTest(SubscriptionTestCase):
         self.assertEqual(len(self.list_titles(calendar_id)), 4)
         self.fetcher.problem = None
         self.assertIsNone(self.refresh(calendar_id)["subscription"]["problem"])
+
+    def test_someone_who_sees_no_details_can_refresh_it_too(self):
+        self.fetcher.content = make_file(MEETING, TRAINING + "CLASS:PRIVATE\n")
+        calendar_id = self.subscribe()["id"]
+        self.call_ok("GET", "/v1/calendars", token="sam")
+        for role in ("freebusy", "read"):
+            with self.subTest(role=role):
+                self.call_ok("PUT", f"/v1/calendars/{calendar_id}/shares", {"user_id": SAM.id, "role": role})
+                self.fetcher.content += b"\r\n"
+                self.call_ok("POST", f"/v1/subscriptions/{calendar_id}/refresh", token="sam")
+                self.assertEqual(len(self.list_titles(calendar_id)), 4)
 
     def test_nobody_can_change_the_events(self):
         calendar_id = self.subscribe()["id"]

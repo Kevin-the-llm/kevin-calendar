@@ -169,6 +169,20 @@ class WhatIsSeenTest(SharingTestCase):
         self.call_ok("PATCH", path + "?scope=this&at=2026-12-27T12:30", {"base_revision": 2, "visibility": "private"})
         self.assertEqual([title for title, _place, _hidden in self.list_seen()], ["Busy", "Busy", "Lunch"])
 
+    def test_a_private_occurrence_can_not_be_taken_to_another_calendar(self):
+        self.share("write")
+        path = f"/v1/events/{LUNCH_ID}"
+        self.call_ok("PATCH", path, {"base_revision": 1, "rrule": "FREQ=DAILY;COUNT=3"})
+        self.call_ok("PATCH", path + "?scope=this&at=2026-12-27T12:30", {
+            "base_revision": 2, "title": "Surprise", "visibility": "private"})
+        own_calendar_id = self.list_calendars(token="sam")[0]["id"]
+        move = {"base_revision": 2, "calendar_id": own_calendar_id}
+        for query in ("", "?scope=all", "?scope=following&at=2026-12-26T12:30"):
+            with self.subTest(query=query):
+                self.assert_refused(403, "PATCH", path + query, move, token="sam")
+        # The days after the private one are Sam's to move.
+        self.call_ok("PATCH", path + "?scope=following&at=2026-12-28T12:30", move, token="sam")
+
 
 class SharesTest(SharingTestCase):
     def test_a_shared_calendar_is_last_in_the_list(self):
