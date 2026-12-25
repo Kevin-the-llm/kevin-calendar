@@ -2,6 +2,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_api.dart';
+import '../data/calendar_data.dart';
 import '../data/home_http.dart';
 import 'look.dart';
 
@@ -10,6 +11,19 @@ void showMessage(BuildContext context, String message) {
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message)));
+}
+
+/// Says where a change is now.
+void showSaved(BuildContext context, Saved saved) {
+  switch (saved) {
+    case Saved.atHome:
+      showMessage(context, 'Saved');
+    case Saved.onPhone:
+      showMessage(context, "Saved on this phone. It's sent when home can be reached.");
+    case Saved.asksFirst:
+      // The question says enough.
+      break;
+  }
 }
 
 /// Says that something was done, with a button that undoes it. Takes the

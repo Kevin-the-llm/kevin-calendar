@@ -4,6 +4,7 @@ import 'dart:convert';
 
 import 'days.dart';
 import 'models.dart';
+import 'pending_change.dart';
 import 'sealed_box.dart';
 
 /// How many opened events are kept in full.
@@ -59,6 +60,7 @@ class CalendarCache {
   static const _ownerName = 'owner';
   static const _stateName = 'state';
   static const _eventListName = 'events';
+  static const _outboxName = 'outbox';
 
   /// The ids of the kept events, the newest last. Null until it is needed.
   List<String>? _eventIds;
@@ -136,6 +138,18 @@ class CalendarCache {
     _eventIds = [];
     await box.write(_eventListName, null);
   });
+
+  /// The changes that home doesn't have yet.
+  Future<List<PendingChange>?> readOutbox() =>
+      _read(_outboxName, (json) => readList(json['changes'], PendingChange.fromJson));
+
+  Future<void> writeOutbox(List<PendingChange> changes) {
+    if (changes.isEmpty) return box.write(_outboxName, null);
+    final json = {
+      'changes': [for (final change in changes) change.toJson()],
+    };
+    return box.write(_outboxName, jsonEncode(json));
+  }
 
   Future<void> clear() async {
     _eventIds = [];

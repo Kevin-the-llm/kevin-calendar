@@ -52,22 +52,26 @@ class EventBlock extends StatelessWidget {
       label: '${entry.title}, ${timeWords.entryDayAndTime(entry)}, ${entry.calendar.name}',
       excludeSemantics: true,
       onTap: () => _open(context),
-      child: Material(
-        color: fill,
-        shape: shape,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => _open(context),
-          child: Container(
-            decoration: isPale
-                ? BoxDecoration(
-                    border: Border(left: BorderSide(color: colours.fill, width: 3)),
-                  )
-                : null,
-            padding: padding,
-            child: DefaultTextStyle.merge(
-              style: TextStyle(color: hasPageInk ? palette.ink : colours.text),
-              child: child,
+      child: Opacity(
+        // Paler until home has it.
+        opacity: entry.instance.isWaiting ? 0.6 : 1,
+        child: Material(
+          color: fill,
+          shape: shape,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => _open(context),
+            child: Container(
+              decoration: isPale
+                  ? BoxDecoration(
+                      border: Border(left: BorderSide(color: colours.fill, width: 3)),
+                    )
+                  : null,
+              padding: padding,
+              child: DefaultTextStyle.merge(
+                style: TextStyle(color: hasPageInk ? palette.ink : colours.text),
+                child: child,
+              ),
             ),
           ),
         ),

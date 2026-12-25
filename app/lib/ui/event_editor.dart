@@ -126,18 +126,18 @@ class _EventEditorState extends State<EventEditor> {
       setState(() => _isSaving = false);
       return;
     }
-    showMessage(context, 'Saved');
+    showSaved(context, saved);
     Navigator.of(context).pop();
   }
 
-  Future<Event> _send(RepeatScope covers) async {
+  Future<Saved> _send(RepeatScope covers) async {
     final event = widget.event;
     if (event == null) return widget.data.createEvent(_draft.toEvent(_newId));
     final changes = _draft.changesFrom(event);
-    if (changes.isEmpty) return event;
+    if (changes.isEmpty) return Saved.atHome;
     // The others of the series stay on their days.
     if (covers == RepeatScope.one && widget.instance?.seriesId != null) changes.remove('rrule');
-    return widget.data.changeEvent(event, changes, instance: widget.instance, covers: covers);
+    return widget.data.changeEvent(event, changes, instance: widget.instance!, covers: covers);
   }
 
   /// Asks what the change covers when the event repeats. Returns null when the

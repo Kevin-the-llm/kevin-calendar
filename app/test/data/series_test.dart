@@ -26,7 +26,7 @@ void main() {
   setUp(() async {
     api = FakeCalendarApi();
     data = CalendarData(api, onSignInNeeded: () {});
-    await api.createEvent(_standUp);
+    await api.createEvent(_standUp, key: 'stand-up');
   });
 
   Future<List<Instance>> listInstances() async {
@@ -49,10 +49,8 @@ void main() {
   Future<void> change(int index, Map<String, Object?> changes, RepeatScope covers) async {
     final instance = (await listInstances())[index];
     final isOfSeries = instance.eventId == instance.seriesId;
-    final event = await api.event(
-      instance.eventId,
-      recurrenceId: isOfSeries ? instance.recurrenceId : null,
-    );
+    var event = await api.event(instance.eventId);
+    if (isOfSeries) event = event.occurrence(instance.recurrenceId!);
     await data.changeEvent(event, changes, instance: instance, covers: covers);
   }
 

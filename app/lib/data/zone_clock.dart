@@ -17,4 +17,19 @@ class ZoneClock {
     }
     return moment.toUtc().add(Duration(minutes: minutes));
   }
+
+  /// The moment that a clock in the zone shows [clockTime]. When the clocks go
+  /// back it is the first of the two, and a time that they skip moves on, as on
+  /// the service.
+  DateTime momentAt(DateTime clockTime) {
+    var before = offsets.first;
+    for (final offset in offsets.skip(1)) {
+      final moment = clockTime.subtract(Duration(minutes: before.minutes));
+      if (moment.isBefore(offset.from)) break;
+      final momentAfter = clockTime.subtract(Duration(minutes: offset.minutes));
+      if (momentAfter.isBefore(offset.from)) return moment;
+      before = offset;
+    }
+    return clockTime.subtract(Duration(minutes: before.minutes));
+  }
 }

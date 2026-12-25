@@ -10,8 +10,11 @@ class SignInAgain implements Exception {
 
 /// The service said no. [message] is written for the person.
 class CalendarRefused implements Exception {
-  const CalendarRefused(this.message);
+  const CalendarRefused(this.message, {this.isTemporary = false});
   final String message;
+
+  /// True when the same call can work later, like after a restart.
+  final bool isTemporary;
 }
 
 /// The event was changed or deleted elsewhere since the person opened it.
@@ -46,7 +49,8 @@ class EventScope {
 }
 
 /// One method per call in shared/api/openapi.yaml. Each can throw
-/// [SignInAgain], [CalendarRefused] or NotHome. Days are at 00:00 UTC.
+/// [SignInAgain], [CalendarRefused] or NotHome. Days are at 00:00 UTC. A change
+/// to an event has a key: home does each key once, however often it is sent.
 abstract class CalendarApi {
   /// Who is signed in, and the household.
   Future<Me> me();
@@ -73,12 +77,11 @@ abstract class CalendarApi {
   /// What happens from [firstDay] until before [dayAfter], at most 400 days.
   Future<List<Instance>> instances(DateTime firstDay, DateTime dayAfter);
 
-  /// An event. With [recurrenceId], a repeating one has the start and end of
-  /// that occurrence.
-  Future<Event> event(String eventId, {String? recurrenceId});
+  /// One event in full. A repeating one has the start and end of its first time.
+  Future<Event> event(String eventId);
 
   /// Saves a new event under the id that the app made for it.
-  Future<Event> createEvent(Event event);
+  Future<Event> createEvent(Event event, {required String key});
 
   /// Changes the fields named in [changes], by their API names. The person was
   /// looking at [baseRevision]. A repeating event needs a [scope]. Throws
@@ -88,12 +91,13 @@ abstract class CalendarApi {
     int baseRevision,
     Map<String, Object?> changes, {
     EventScope? scope,
+    required String key,
   });
 
-  Future<void> deleteEvent(String eventId, {EventScope? scope});
+  Future<void> deleteEvent(String eventId, {EventScope? scope, required String key});
 
   /// Undoes a delete, of one occurrence when [recurrenceId] is given.
-  Future<Event> restoreEvent(String eventId, {String? recurrenceId});
+  Future<Event> restoreEvent(String eventId, {String? recurrenceId, required String key});
 
   /// Every time zone, with its offset on [day].
   Future<List<Zone>> zones(DateTime day);

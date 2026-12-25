@@ -11,10 +11,13 @@ import 'calendar_api.dart';
 import 'calendar_cache.dart';
 import 'calendar_entry.dart';
 import 'days.dart';
+import 'event_draft.dart';
 import 'home_http.dart';
 import 'kept_months.dart';
 import 'live_connection.dart';
 import 'models.dart';
+import 'outbox.dart';
+import 'pending_change.dart';
 import 'zone_clock.dart';
 
 export 'calendar_entry.dart';
@@ -28,6 +31,18 @@ const _monthsAhead = 24;
 
 /// Someone who changes one thing often changes the next right after it.
 const _waitForMoreChanges = Duration(seconds: 2);
+
+/// Where a change is now.
+enum Saved {
+  atHome,
+
+  /// The phone sends it when home can be reached.
+  onPhone,
+
+  /// Someone else changed the same thing, so nothing is saved until the person
+  /// has chosen.
+  asksFirst,
+}
 
 class CalendarData extends ChangeNotifier {
   CalendarData(this.api, {required this.onSignInNeeded, this.cache, DateTime Function()? now})
@@ -54,6 +69,8 @@ class CalendarData extends ChangeNotifier {
   ZoneClock? _secondaryZoneClock;
 
   final _kept = KeptMonths();
+  late final _outbox = Outbox(api, cache);
+  final _refusals = <String>[];
 
   /// What [_kept] has seen of the changes at home. Null until the first answer.
   String? _cursor;
@@ -91,7 +108,12 @@ class CalendarData extends ChangeNotifier {
 
   /// Loads what changed at home. Also a new try after home could not be reached.
   Future<void> refresh() async {
-    await _callHome(_loadChanges);
+    await _callHome(() async {
+      // Asks first, because a change that went out can't be taken back any more.
+      if (cantReachHome && waitingCount > 0) await _loadChanges();
+      await _sendWaiting();
+      await _loadChanges();
+    });
     unawaited(_loadMonthsAroundToday());
   }
 
@@ -102,7 +124,7 @@ class CalendarData extends ChangeNotifier {
   }
 
   void _onLiveOpen() {
-    if (cantReachHome) unawaited(refresh());
+    if (cantReachHome || waitingCount > 0) unawaited(refresh());
   }
 
   void _onChangeAtHome() {
@@ -139,6 +161,7 @@ class CalendarData extends ChangeNotifier {
       await cache?.updateEvents(changes.eventIds, changes.events);
     }
     _cursor = changes.cursor;
+    await _outbox.forgetDone();
     await _writeCache();
   }
 
@@ -178,6 +201,7 @@ class CalendarData extends ChangeNotifier {
   Future<void> _readCache() async {
     final cache = this.cache;
     if (cache == null || _cursor != null) return;
+    if (_outbox.isEmpty) await _outbox.read();
     final state = await cache.readState();
     if (state == null || state.offsets.isEmpty) return;
     settings = state.settings;
@@ -196,10 +220,10 @@ class CalendarData extends ChangeNotifier {
       final instances = await cache.readMonth(month);
       if (instances != null) _kept.put(month, addMonths(month, 1), instances);
       final isFirstScreenThere = index == 2;
-      if (isFirstScreenThere && !_isClosed) notifyListeners();
+      if (isFirstScreenThere) _notify();
     }
     _kept.takeChanged();
-    if (!_isClosed) notifyListeners();
+    _notify();
   }
 
   Future<void> _writeCache() async {
@@ -226,7 +250,7 @@ class CalendarData extends ChangeNotifier {
     await _useSettings(await api.changeSettings(changes));
     await _loadShownDays();
     await _writeCache();
-    if (!_isClosed) notifyListeners();
+    _notify();
     unawaited(_loadMonthsAroundToday());
   }
 
@@ -277,32 +301,72 @@ class CalendarData extends ChangeNotifier {
 
   /// One event in full, as the person opened it from [instance].
   Future<Event> event(Instance instance) async {
+    final unsentEvent = _outbox.findUnsentNew(instance.eventId);
+    if (unsentEvent != null) return Event.fromJson(unsentEvent.fields);
+    var event = await _readEvent(instance.eventId);
+    final recurrenceId = instance.recurrenceId;
     // A changed occurrence is an event of its own, with its own times.
     final isOfSeries = instance.eventId == instance.seriesId;
-    return api.event(instance.eventId, recurrenceId: isOfSeries ? instance.recurrenceId : null);
+    if (isOfSeries && recurrenceId != null) event = event.occurrence(recurrenceId);
+    for (final change in _outbox.changes) {
+      if (change.isAbout(instance)) event = change.applyToEvent(event, recurrenceId);
+    }
+    return event;
   }
 
-  /// Calls that change an event throw when they fail. The screen that made the
-  /// change says why. The shown days are loaded again after each.
-  Future<Event> createEvent(Event event) async => _thenRefresh(await api.createEvent(event));
+  /// Reads an event from home, or away from home from the phone's own copy.
+  Future<Event> _readEvent(String eventId) async {
+    if (cantReachHome) {
+      final keptEvent = await cache?.readEvent(eventId);
+      if (keptEvent != null) return keptEvent;
+    }
+    try {
+      final event = await api.event(eventId);
+      await cache?.writeEvent(event);
+      return event;
+    } on NotHome {
+      final keptEvent = await cache?.readEvent(eventId);
+      if (keptEvent == null) rethrow;
+      return keptEvent;
+    }
+  }
+
+  /// Saves a new event. This and the other calls that change an event throw when
+  /// home refuses. The screen that made the change says why.
+  Future<Saved> createEvent(Event event) => _save(
+    PendingChange(
+      kind: PendingKind.create,
+      eventId: event.id,
+      fields: event.toJson(),
+      shown: _draw(event).waiting(),
+    ),
+  );
 
   /// Changes [event], which the person opened from [instance]. [covers] says
   /// what else changes when it repeats.
-  Future<Event> changeEvent(
+  Future<Saved> changeEvent(
     Event event,
     Map<String, Object?> changes, {
-    Instance? instance,
+    required Instance instance,
     RepeatScope covers = RepeatScope.one,
   }) async {
-    final seriesId = instance?.seriesId;
-    final isEventOfItsOwn = event.id != seriesId;
-    if (seriesId == null || (isEventOfItsOwn && covers == RepeatScope.one)) {
-      return _thenRefresh(await api.changeEvent(event.id, event.revision, changes));
-    }
+    final scope = _scopeOf(instance, covers);
     // An occurrence that was changed by itself has a revision of its own.
-    final series = isEventOfItsOwn ? await api.event(seriesId) : event;
-    final scope = EventScope(covers, instance!.recurrenceId!);
-    return _thenRefresh(await api.changeEvent(seriesId, series.revision, changes, scope: scope));
+    final isInSeries = scope != null && event.id != instance.seriesId;
+    final target = isInSeries ? await _readEvent(instance.seriesId!) : event;
+    final changedEvent = Event.fromJson({...event.toJson(), ...changes});
+    final start = readDayOrClockTime(event.start);
+    return _save(
+      PendingChange(
+        kind: PendingKind.change,
+        eventId: target.id,
+        baseRevision: target.revision,
+        fields: changes,
+        scope: scope,
+        shown: _draw(changedEvent, instance: instance, before: event).waiting(),
+        shift: readDayOrClockTime(changedEvent.start).difference(start),
+      ),
+    );
   }
 
   /// Deletes what [instance] shows, and what [covers] says when it repeats.
@@ -311,44 +375,171 @@ class CalendarData extends ChangeNotifier {
     Instance instance, {
     RepeatScope covers = RepeatScope.one,
   }) async {
-    final undo = await _delete(instance, covers);
-    await refresh();
+    final scope = _scopeOf(instance, covers);
+    final change = PendingChange(
+      kind: PendingKind.delete,
+      eventId: scope == null ? instance.eventId : instance.seriesId!,
+      scope: scope,
+    );
+    final unsentEvent = _outbox.findUnsentNew(instance.eventId);
+    // Undoing "this and following" gives the series its old rule back.
+    final needsOldRule = scope?.covers == RepeatScope.following;
+    final series = needsOldRule ? await _readEvent(change.eventId) : null;
+    await _save(change);
     return () async {
-      await undo();
+      if (unsentEvent != null) {
+        await _outbox.add(unsentEvent);
+      } else if (_outbox.canTakeBack(change)) {
+        await _outbox.remove(change);
+      } else {
+        await _restore(change, series);
+      }
+      _notify();
       await refresh();
     };
   }
 
-  Future<Future<void> Function()> _delete(Instance instance, RepeatScope covers) async {
-    final eventId = instance.eventId;
+  /// Null when only the event itself changes: it doesn't repeat, or it is an
+  /// occurrence that was changed by itself before.
+  EventScope? _scopeOf(Instance instance, RepeatScope covers) {
     final seriesId = instance.seriesId;
-    if (seriesId == null || (eventId != seriesId && covers == RepeatScope.one)) {
-      await api.deleteEvent(eventId);
-      return () => api.restoreEvent(eventId);
-    }
-    final recurrenceId = instance.recurrenceId!;
-    final series = await api.event(seriesId);
-    if (covers == RepeatScope.all ||
-        (covers == RepeatScope.following && recurrenceId == series.start)) {
-      await api.deleteEvent(seriesId);
-      return () => api.restoreEvent(seriesId);
-    }
-    await api.deleteEvent(seriesId, scope: EventScope(covers, recurrenceId));
-    if (covers == RepeatScope.one) {
-      return () => api.restoreEvent(seriesId, recurrenceId: recurrenceId);
-    }
-    // The series ended early, so it gets its old rule back.
-    return () async {
-      final endedSeries = await api.event(seriesId);
-      final scope = EventScope(RepeatScope.all, series.start);
-      final changes = {'rrule': series.rrule};
-      await api.changeEvent(seriesId, endedSeries.revision, changes, scope: scope);
-    };
+    final isEventOfItsOwn = instance.eventId != seriesId;
+    if (seriesId == null || (isEventOfItsOwn && covers == RepeatScope.one)) return null;
+    return EventScope(covers, instance.recurrenceId!);
   }
 
-  Future<Event> _thenRefresh(Event event) async {
+  /// Brings back what [deletion] deleted at home. [series] is how a series was
+  /// before it ended early.
+  Future<void> _restore(PendingChange deletion, Event? series) async {
+    final eventId = deletion.eventId, scope = deletion.scope;
+    final endedEarly = series != null && scope!.recurrenceId != series.start;
+    if (!endedEarly) {
+      final recurrenceId = scope?.covers == RepeatScope.one ? scope!.recurrenceId : null;
+      await api.restoreEvent(eventId, recurrenceId: recurrenceId, key: newEventId());
+      return;
+    }
+    final endedSeries = await api.event(eventId);
+    await api.changeEvent(
+      eventId,
+      endedSeries.revision,
+      {'rrule': series.rrule},
+      scope: EventScope(RepeatScope.all, series.start),
+      key: newEventId(),
+    );
+  }
+
+  /// Shows a change at once, and sends it. A phone away from home keeps it for
+  /// later. Anywhere else that throws, and the change is gone.
+  Future<Saved> _save(PendingChange change) async {
+    final carrier = await _outbox.add(change);
+    _notify();
+    if (cache != null && cantReachHome) {
+      unawaited(refresh());
+      return Saved.onPhone;
+    }
+    // Nothing is left to send when a new event was deleted before home had it.
+    if (carrier == null) return Saved.atHome;
+    carrier.isWatched = true;
     await refresh();
-    return event;
+    carrier.isWatched = false;
+    // The question about a conflict waited for this screen.
+    _notify();
+    final refusal = carrier.refusal;
+    if (refusal != null) throw CalendarRefused(refusal);
+    if (carrier.conflict != null) return Saved.asksFirst;
+    if (!_outbox.waiting.contains(carrier)) return Saved.atHome;
+    if (cache != null) return Saved.onPhone;
+    await _outbox.remove(carrier);
+    _notify();
+    throw const NotHome();
+  }
+
+  /// The change that someone else's change stands in the way of. The person has
+  /// to choose.
+  PendingChange? get conflict {
+    final conflict = _outbox.conflict;
+    return conflict == null || conflict.isWatched ? null : conflict;
+  }
+
+  /// How many changes home doesn't have yet.
+  int get waitingCount => _outbox.waiting.length;
+
+  Future<void> keepMine(PendingChange change) async {
+    await _outbox.keepMine(change);
+    await refresh();
+  }
+
+  Future<void> keepTheirs(PendingChange change) async {
+    await _outbox.remove(change);
+    _notify();
+    await refresh();
+  }
+
+  /// What home said about changes that were sent later and that it won't take.
+  /// Each is given once.
+  List<String> takeRefusals() {
+    final refusals = [..._refusals];
+    _refusals.clear();
+    return refusals;
+  }
+
+  Future<void> _sendWaiting() async {
+    for (final change in await _outbox.send()) {
+      if (!change.isWatched) _refusals.add(change.refusal!);
+    }
+  }
+
+  /// When [event] happens, for the screens until home says it. [instance] shows
+  /// it as it was [before].
+  Instance _draw(Event event, {Instance? instance, Event? before}) {
+    final endZone = event.endTimeZone ?? event.timeZone;
+    var start = readDayOrClockTime(event.start);
+    var end = readDayOrClockTime(event.end);
+    if (!event.allDay) {
+      final isInOldZone = before != null && before.timeZone == event.timeZone;
+      final isInOldEndZone = isInOldZone && before.endTimeZone == event.endTimeZone;
+      start = _momentAt(
+        start,
+        event.timeZone,
+        oldTime: isInOldZone ? before.start : null,
+        oldMoment: instance?.start,
+      );
+      end = _momentAt(
+        end,
+        endZone,
+        oldTime: isInOldEndZone ? before.end : null,
+        oldMoment: instance?.end,
+      );
+    }
+    return Instance(
+      eventId: instance?.eventId ?? event.id,
+      calendarId: event.calendarId,
+      title: event.title,
+      location: event.location,
+      colour: event.colour,
+      allDay: event.allDay,
+      start: start,
+      end: end,
+      status: event.status,
+      busy: event.busy,
+      seriesId: instance?.seriesId,
+      recurrenceId: instance?.recurrenceId,
+    );
+  }
+
+  /// The moment of a clock time in [timeZone]. The app knows the offsets of the
+  /// person's own zones only. For another one it goes by an old time in the same
+  /// zone, or else takes the person's own.
+  DateTime _momentAt(DateTime clockTime, String? timeZone, {String? oldTime, DateTime? oldMoment}) {
+    final ownClock = _zoneClock;
+    if (ownClock == null) return clockTime;
+    if (timeZone == settings.timeZone) return ownClock.momentAt(clockTime);
+    final secondaryClock = _secondaryZoneClock;
+    if (secondaryClock != null && timeZone == settings.secondaryTimeZone) {
+      return secondaryClock.momentAt(clockTime);
+    }
+    if (oldTime == null || oldMoment == null) return ownClock.momentAt(clockTime);
+    return oldMoment.add(clockTime.difference(readDayOrClockTime(oldTime)));
   }
 
   /// Where a new event goes unless the person picks another calendar.
@@ -369,7 +560,7 @@ class CalendarData extends ChangeNotifier {
   List<CalendarEntry> entriesBetween(DateTime firstDay, DateTime dayAfter) {
     final calendarsById = {for (final calendar in calendars) calendar.id: calendar};
     final entries = <CalendarEntry>[];
-    for (final instance in _kept.between(firstDay, dayAfter)) {
+    for (final instance in _listInstances(firstDay, dayAfter)) {
       final calendar = calendarsById[instance.calendarId];
       if (calendar == null || !calendar.shown) continue;
       final entry = _makeEntry(instance, calendar);
@@ -377,6 +568,17 @@ class CalendarData extends ChangeNotifier {
     }
     entries.sort(compareEntries);
     return entries;
+  }
+
+  /// What home said, with the changes that it doesn't have yet.
+  Iterable<Instance> _listInstances(DateTime firstDay, DateTime dayAfter) {
+    if (_outbox.isEmpty) return _kept.between(firstDay, dayAfter);
+    // A change can move an event into these days from the month beside them.
+    var instances = _kept.between(addMonths(firstDay, -1), addMonths(dayAfter, 2)).toList();
+    for (final change in _outbox.changes) {
+      instances = change.applyTo(instances);
+    }
+    return instances;
   }
 
   CalendarEntry _makeEntry(Instance instance, Calendar calendar) {
@@ -438,6 +640,10 @@ class CalendarData extends ChangeNotifier {
     } on CalendarRefused {
       cantReachHome = true;
     }
+    _notify();
+  }
+
+  void _notify() {
     if (!_isClosed) notifyListeners();
   }
 
