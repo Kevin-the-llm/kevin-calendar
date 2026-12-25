@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kevincalendar/ui/event_colours.dart';
 import 'package:kevincalendar/ui/look.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,8 +12,10 @@ double _contrast(Color first, Color second) {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+/// What WCAG asks for text of a normal size.
+const _lowestContrast = 4.5;
+
 void _expectReadable(CalPalette palette) {
-  const lowestContrast = 4.5;
   final textOnBackground = {
     'ink on the page': (palette.ink, palette.bg),
     'ink on a card': (palette.ink, palette.card),
@@ -25,7 +28,7 @@ void _expectReadable(CalPalette palette) {
   };
   textOnBackground.forEach((name, colours) {
     final (text, background) = colours;
-    expect(_contrast(text, background), greaterThanOrEqualTo(lowestContrast), reason: name);
+    expect(_contrast(text, background), greaterThanOrEqualTo(_lowestContrast), reason: name);
   });
 }
 
@@ -33,4 +36,14 @@ void main() {
   test('light text is readable', () => _expectReadable(CalPalette.light));
 
   test('dark text is readable', () => _expectReadable(CalPalette.dark));
+
+  test('words on every event colour are readable', () {
+    for (final colours in [lightEventColours, darkEventColours]) {
+      expect(colours, hasLength(12));
+      colours.forEach((name, colour) {
+        final contrast = _contrast(colour.text, colour.fill);
+        expect(contrast, greaterThanOrEqualTo(_lowestContrast), reason: name);
+      });
+    }
+  });
 }

@@ -55,7 +55,7 @@ class Settings {
     this.showWeekends = true,
     this.showWeekNumbers = false,
     this.showDeclinedEvents = true,
-    this.dimPastEvents = true,
+    this.dimPastEvents = false,
     this.theme = 'system',
   });
 
@@ -101,4 +101,198 @@ class Settings {
     'dim_past_events': dimPastEvents,
     'theme': theme,
   };
+}
+
+/// A calendar as this person sees it.
+class Calendar {
+  const Calendar({
+    required this.id,
+    required this.name,
+    required this.colour,
+    this.description = '',
+    this.timeZone = 'UTC',
+    this.kind = 'own',
+    this.role = 'owner',
+    this.shown = true,
+    this.position = 0,
+  });
+
+  factory Calendar.fromJson(Map<String, Object?> json) => Calendar(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    description: json['description'] as String,
+    timeZone: json['time_zone'] as String,
+    kind: json['kind'] as String,
+    role: json['role'] as String,
+    colour: json['colour'] as String,
+    shown: json['shown'] as bool,
+    position: json['position'] as int,
+  );
+
+  final String id;
+  final String name;
+  final String description;
+  final String timeZone;
+  final String kind;
+  final String role;
+
+  /// One of the names in ui/event_colours.dart.
+  final String colour;
+  final bool shown;
+  final int position;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'name': name,
+    'description': description,
+    'time_zone': timeZone,
+    'kind': kind,
+    'role': role,
+    'colour': colour,
+    'shown': shown,
+    'position': position,
+  };
+}
+
+/// An event in full, with its times as the person typed them.
+class Event {
+  const Event({
+    required this.id,
+    required this.calendarId,
+    required this.allDay,
+    required this.start,
+    required this.end,
+    this.timeZone,
+    this.endTimeZone,
+    this.title = '',
+    this.description = '',
+    this.location = '',
+    this.colour,
+    this.busy = true,
+    this.visibility = 'default',
+    this.status = 'confirmed',
+    this.revision = 1,
+  });
+
+  factory Event.fromJson(Map<String, Object?> json) => Event(
+    id: json['id'] as String,
+    calendarId: json['calendar_id'] as String,
+    allDay: json['all_day'] as bool,
+    start: json['start'] as String,
+    end: json['end'] as String,
+    timeZone: json['time_zone'] as String?,
+    endTimeZone: json['end_time_zone'] as String?,
+    title: json['title'] as String,
+    description: json['description'] as String,
+    location: json['location'] as String,
+    colour: json['colour'] as String?,
+    busy: json['busy'] as bool,
+    visibility: json['visibility'] as String,
+    status: json['status'] as String,
+    revision: json['revision'] as int,
+  );
+
+  final String id;
+  final String calendarId;
+  final bool allDay;
+
+  /// Like 2026-12-25T14:00 in [timeZone], or 2026-12-25 for an all-day event.
+  final String start;
+
+  /// Like [start]. An all-day event's end is the day after its last one.
+  final String end;
+  final String? timeZone;
+
+  /// Null when it is [timeZone] too.
+  final String? endTimeZone;
+  final String title;
+  final String description;
+  final String location;
+
+  /// Null for the calendar's colour.
+  final String? colour;
+  final bool busy;
+  final String visibility;
+  final String status;
+  final int revision;
+
+  Map<String, Object?> toJson() => {
+    'id': id,
+    'calendar_id': calendarId,
+    'all_day': allDay,
+    'start': start,
+    'end': end,
+    'time_zone': timeZone,
+    'end_time_zone': endTimeZone,
+    'title': title,
+    'description': description,
+    'location': location,
+    'colour': colour,
+    'busy': busy,
+    'visibility': visibility,
+    'status': status,
+    'revision': revision,
+  };
+}
+
+/// One time that an event happens, with what a view needs to draw it.
+class Instance {
+  const Instance({
+    required this.eventId,
+    required this.calendarId,
+    required this.title,
+    required this.allDay,
+    required this.start,
+    required this.end,
+    this.location = '',
+    this.colour,
+    this.status = 'confirmed',
+    this.busy = true,
+  });
+
+  factory Instance.fromJson(Map<String, Object?> json) => Instance(
+    eventId: json['event_id'] as String,
+    calendarId: json['calendar_id'] as String,
+    title: json['title'] as String,
+    location: json['location'] as String,
+    colour: json['colour'] as String?,
+    allDay: json['all_day'] as bool,
+    start: _readDayOrMoment(json['start'] as String),
+    end: _readDayOrMoment(json['end'] as String),
+    status: json['status'] as String,
+    busy: json['busy'] as bool,
+  );
+
+  final String eventId;
+  final String calendarId;
+  final String title;
+  final String location;
+  final String? colour;
+  final bool allDay;
+
+  /// A UTC moment, or for an all-day event the day at 00:00 UTC.
+  final DateTime start;
+
+  /// Like [start]. An all-day event's end is the day after its last one.
+  final DateTime end;
+  final String status;
+  final bool busy;
+}
+
+DateTime _readDayOrMoment(String text) {
+  final isDay = !text.contains('T');
+  return DateTime.parse(isDay ? '${text}T00:00:00Z' : text);
+}
+
+/// A zone's distance from UTC, from a moment on.
+class ZoneOffset {
+  const ZoneOffset({required this.from, required this.minutes});
+
+  factory ZoneOffset.fromJson(Map<String, Object?> json) => ZoneOffset(
+    from: DateTime.parse(json['from'] as String),
+    minutes: json['offset_minutes'] as int,
+  );
+
+  final DateTime from;
+  final int minutes;
 }

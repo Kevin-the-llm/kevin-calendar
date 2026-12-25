@@ -7,6 +7,7 @@ import 'package:integration_test/integration_test.dart';
 import 'package:kevincalendar/main.dart' as app;
 import 'package:kevincalendar/ui/app.dart';
 import 'package:kevincalendar/ui/settings_screen.dart';
+import 'package:kevincalendar/ui/top_bar.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The words on the screen, so a failed run says where it stopped.
@@ -26,27 +27,33 @@ Never _failWith(String reason) {
   fail(reason);
 }
 
-/// Waits until [finder] finds something, and fails with its name if it never
-/// does. Not pumpAndSettle, which fails while a spinner turns.
-Future<void> _waitFor(WidgetTester tester, Finder finder) async {
+/// Waits until [isDone]. Fails with [reason] if that never happens. Not
+/// pumpAndSettle, which fails while a spinner turns.
+Future<void> _waitUntil(WidgetTester tester, bool Function() isDone, String reason) async {
   const timeout = Duration(seconds: 60);
   final deadline = DateTime.now().add(timeout);
-  while (finder.evaluate().isEmpty) {
+  while (!isDone()) {
     if (DateTime.now().isAfter(deadline)) {
-      _failWith(
-        'Not on the screen after ${timeout.inSeconds} seconds: $finder. '
-        'It shows: ${_wordsOnScreen()}',
-      );
+      _failWith('$reason after ${timeout.inSeconds} seconds. It shows: ${_wordsOnScreen()}');
     }
     await tester.pump(const Duration(milliseconds: 200));
   }
 }
+
+Future<void> _waitFor(WidgetTester tester, Finder finder) =>
+    _waitUntil(tester, () => finder.evaluate().isNotEmpty, 'Not on the screen: $finder');
+
+Future<void> _waitUntilGone(WidgetTester tester, Finder finder) =>
+    _waitUntil(tester, () => finder.evaluate().isEmpty, 'Still on the screen: $finder');
 
 /// Taps [finder] once it is on the screen.
 Future<void> _tapWhenShown(WidgetTester tester, Finder finder) async {
   await _waitFor(tester, finder);
   await tester.ensureVisible(finder);
   await tester.pump();
+  // Something else can be over it while a screen or a message slides in.
+  final reachable = finder.hitTestable();
+  await _waitUntil(tester, () => reachable.evaluate().isNotEmpty, 'Can not be tapped: $finder');
   await tester.tap(finder);
 }
 
@@ -60,17 +67,45 @@ Future<void> _openApp(WidgetTester tester) async {
 /// Opens the demo, because the QA has no Kevin server to sign in to.
 Future<void> _startDemo(WidgetTester tester) async {
   await _tapWhenShown(tester, find.textContaining('Try the demo'));
-  await _waitFor(tester, find.text('Nothing on your calendar yet.'));
+  await _waitFor(tester, find.text('Call Grandma'));
+}
+
+/// Opens an event and reads what is in it.
+Future<void> _readAnEvent(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.text('Call Grandma'));
+  await _waitFor(tester, find.textContaining('11:00 to 11:45 am'));
+  await _tapWhenShown(tester, find.byTooltip('Close'));
+  await _waitUntilGone(tester, find.byTooltip('Close'));
+}
+
+/// Hides a calendar, which takes its events away, and shows it again.
+Future<void> _hideACalendar(WidgetTester tester) async {
+  await _openPanel(tester);
+  await _tapWhenShown(tester, find.text('Family'));
+  await _waitUntilGone(tester, find.text('Call Grandma'));
+  await _tapWhenShown(tester, find.text('Family'));
+  await _waitFor(tester, find.text('Call Grandma'));
 }
 
 /// Picks the dark theme in settings and goes back to the calendar.
 Future<void> _chooseDarkTheme(WidgetTester tester) async {
-  await _tapWhenShown(tester, find.byTooltip('Settings'));
+  await _tapWhenShown(tester, _settingsButton());
   await _tapWhenShown(tester, find.text('Dark'));
   await _waitFor(tester, _darkSettingsScreen());
   await _tapWhenShown(tester, find.byTooltip('Back'));
-  await _waitFor(tester, find.text('Nothing on your calendar yet.'));
+  await _waitFor(tester, find.text('Call Grandma'));
 }
+
+/// A phone has the calendars and the settings in a drawer. A wide window shows
+/// them all the time.
+bool _hasDrawer() => find.byType(PhoneTopBar).evaluate().isNotEmpty;
+
+Future<void> _openPanel(WidgetTester tester) async {
+  if (_hasDrawer()) await _tapWhenShown(tester, find.byTooltip('Menu'));
+  await _waitFor(tester, find.text('My calendars'));
+}
+
+Finder _settingsButton() => _hasDrawer() ? find.text('Settings') : find.byTooltip('Settings');
 
 Finder _darkSettingsScreen() => find.byElementPredicate((element) {
   if (element.widget is! SettingsScreen) return false;
@@ -80,9 +115,11 @@ Finder _darkSettingsScreen() => find.byElementPredicate((element) {
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('a person opens the demo and changes a setting', (tester) async {
+  testWidgets('a person looks around in the demo', (tester) async {
     await _openApp(tester);
     await _startDemo(tester);
+    await _readAnEvent(tester);
+    await _hideACalendar(tester);
     await _chooseDarkTheme(tester);
   }, timeout: const Timeout(Duration(minutes: 10)));
 }

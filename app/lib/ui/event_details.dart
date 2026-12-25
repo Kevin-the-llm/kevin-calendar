@@ -1,0 +1,192 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../data/calendar_data.dart';
+import '../data/days.dart';
+import '../data/models.dart';
+import 'dates.dart';
+import 'event_colours.dart';
+import 'look.dart';
+import 'popover.dart';
+import 'widgets.dart';
+
+/// Shows an event: next to [place] on a wide screen, or over the whole screen
+/// on a phone.
+Future<void> showEventDetails(
+  BuildContext context,
+  CalendarData data,
+  CalendarEntry entry,
+  Rect place, {
+  required bool isWide,
+}) {
+  if (isWide) {
+    return showPopover(
+      context,
+      place,
+      (_) => SingleChildScrollView(
+        child: EventDetails(data: data, entry: entry),
+      ),
+    );
+  }
+  return Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => Scaffold(
+        body: SafeArea(
+          child: SingleChildScrollView(
+            child: EventDetails(data: data, entry: entry),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Everything about an event, to read.
+class EventDetails extends StatefulWidget {
+  const EventDetails({super.key, required this.data, required this.entry});
+
+  final CalendarData data;
+  final CalendarEntry entry;
+
+  @override
+  State<EventDetails> createState() => _EventDetailsState();
+}
+
+class _EventDetailsState extends State<EventDetails> {
+  /// Null until it is loaded. The entry fills most of the screen until then.
+  Event? _event;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final event = await callHome(
+      context,
+      () => widget.data.api.event(widget.entry.instance.eventId),
+    );
+    if (event != null && mounted) setState(() => _event = event);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final entry = widget.entry;
+    final event = _event;
+    final timeWords = TimeWords.of(widget.data.settings.timeFormat);
+    final otherZoneTime = event == null ? null : _otherZoneTime(event, timeWords);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 8, 20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              IconButton(
+                tooltip: 'Close',
+                icon: const Icon(Icons.close),
+                onPressed: () => Navigator.of(context).pop(),
+              ),
+            ],
+          ),
+          _DetailRow(
+            mark: _ColourSquare(eventColours(context, entry.colour).fill),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SelectableText(
+                  entry.title,
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 4),
+                Text(timeWords.entryDayAndTime(entry)),
+                if (otherZoneTime != null)
+                  Text(otherZoneTime, style: TextStyle(color: context.palette.soft)),
+              ],
+            ),
+          ),
+          if (entry.instance.location.isNotEmpty)
+            _DetailRow(
+              mark: const _DetailIcon(Icons.place_outlined),
+              child: SelectableText(entry.instance.location),
+            ),
+          if (event != null && event.description.isNotEmpty)
+            _DetailRow(
+              mark: const _DetailIcon(Icons.notes),
+              child: SelectableText(event.description),
+            ),
+          _DetailRow(
+            mark: const _DetailIcon(Icons.calendar_today_outlined),
+            child: Text(entry.calendar.name),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The times as they were typed, when they were typed in another zone.
+  String? _otherZoneTime(Event event, TimeWords timeWords) {
+    final startZone = event.timeZone;
+    final endZone = event.endTimeZone ?? startZone;
+    final ownZone = widget.data.settings.timeZone;
+    if (startZone == null || endZone == null) return null;
+    if (startZone == ownZone && endZone == ownZone) return null;
+    final start = readDayOrClockTime(event.start);
+    final end = readDayOrClockTime(event.end);
+    if (startZone == endZone) {
+      return '${timeWords.range(start, end)} in ${zoneWords(startZone)}';
+    }
+    return '${timeWords.time(start)} in ${zoneWords(startZone)} to '
+        '${timeWords.time(end)} in ${zoneWords(endZone)}';
+  }
+}
+
+/// A row with a sign on the left and words beside it.
+class _DetailRow extends StatelessWidget {
+  const _DetailRow({required this.mark, required this.child});
+
+  final Widget mark;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 14, right: 12),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 36,
+          child: Align(alignment: Alignment.topLeft, child: mark),
+        ),
+        Expanded(
+          child: DefaultTextStyle.merge(style: const TextStyle(fontSize: 15), child: child),
+        ),
+      ],
+    ),
+  );
+}
+
+class _ColourSquare extends StatelessWidget {
+  const _ColourSquare(this.colour);
+
+  final Color colour;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(top: 6, left: 2),
+    width: 16,
+    height: 16,
+    decoration: BoxDecoration(color: colour, borderRadius: BorderRadius.circular(4)),
+  );
+}
+
+class _DetailIcon extends StatelessWidget {
+  const _DetailIcon(this.icon);
+
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) => Icon(icon, size: 20, color: context.palette.soft);
+}

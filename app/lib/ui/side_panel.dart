@@ -1,26 +1,108 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_api.dart';
+import '../data/calendar_data.dart';
 import '../data/models.dart';
+import 'event_colours.dart';
 import 'look.dart';
 
 /// The panel on the left on a wide screen, and the drawer on a phone.
 class SidePanel extends StatelessWidget {
-  const SidePanel({super.key, required this.api});
+  const SidePanel({super.key, required this.data, this.top});
 
-  final CalendarApi api;
+  final CalendarData data;
+
+  /// What only one of the two has, above the calendars.
+  final Widget? top;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = this.top;
+    return ListenableBuilder(
+      listenable: data,
+      builder: (context, _) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(vertical: 20),
+              children: [
+                if (top != null) ...[top, const SizedBox(height: 22)],
+                const PanelHeading('My calendars'),
+                for (final calendar in data.calendars)
+                  _CalendarRow(
+                    calendar: calendar,
+                    onChanged: (shown) => data.setShown(calendar, shown),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+            child: ConnectionRow(api: data.api),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A small title over a part of the panel.
+class PanelHeading extends StatelessWidget {
+  const PanelHeading(this.words, {super.key});
+
+  final String words;
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Spacer(),
-        ConnectionRow(api: api),
-      ],
+    padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+    child: Semantics(
+      header: true,
+      child: Text(
+        words,
+        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: context.palette.soft),
+      ),
     ),
   );
+}
+
+/// A calendar with a tick box in its colour.
+class _CalendarRow extends StatelessWidget {
+  const _CalendarRow({required this.calendar, required this.onChanged});
+
+  final Calendar calendar;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colours = eventColours(context, calendar.colour);
+    return MergeSemantics(
+      child: Semantics(
+        checked: calendar.shown,
+        child: InkWell(
+          onTap: () => onChanged(!calendar.shown),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: Row(
+              spacing: 10,
+              children: [
+                Container(
+                  width: 16,
+                  height: 16,
+                  decoration: BoxDecoration(
+                    color: calendar.shown ? colours.fill : null,
+                    border: Border.all(color: colours.fill, width: 2),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                ),
+                Expanded(child: Text(calendar.name, overflow: TextOverflow.ellipsis)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Says whether the app reaches home, and how.

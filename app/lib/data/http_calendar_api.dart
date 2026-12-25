@@ -2,6 +2,7 @@
 import 'dart:convert';
 
 import 'calendar_api.dart';
+import 'days.dart';
 import 'home_http.dart';
 import 'kevin_login.dart';
 import 'models.dart';
@@ -26,6 +27,43 @@ class HttpCalendarApi implements CalendarApi {
   @override
   Future<Settings> changeSettings(Map<String, Object?> changes) =>
       _call('PUT', '/v1/settings', Settings.fromJson, body: changes);
+
+  @override
+  Future<List<Calendar>> calendars() =>
+      _call('GET', '/v1/calendars', (answer) => _readList(answer['calendars'], Calendar.fromJson));
+
+  @override
+  Future<Calendar> changeMyCalendar(String calendarId, Map<String, Object?> changes) =>
+      _call('PUT', '/v1/calendars/$calendarId/mine', Calendar.fromJson, body: changes);
+
+  @override
+  Future<List<Instance>> instances(DateTime firstDay, DateTime dayAfter) => _call(
+    'GET',
+    '/v1/instances?from=${writeDay(firstDay)}&to=${writeDay(dayAfter)}',
+    (answer) => _readList(answer['instances'], Instance.fromJson),
+  );
+
+  @override
+  Future<Event> event(String eventId) => _call('GET', '/v1/events/$eventId', Event.fromJson);
+
+  @override
+  Future<List<ZoneOffset>> zoneOffsets(String timeZone, DateTime firstDay, DateTime dayAfter) {
+    final zone = Uri.encodeQueryComponent(timeZone);
+    final days = 'from=${writeDay(firstDay)}&to=${writeDay(dayAfter)}';
+    return _call(
+      'GET',
+      '/v1/zone-offsets?zone=$zone&$days',
+      (answer) => _readList(answer['offsets'], ZoneOffset.fromJson),
+    );
+  }
+
+  List<T> _readList<T>(Object? items, T Function(Map<String, Object?>) read) {
+    final list = <T>[];
+    for (final item in items as List) {
+      list.add(read(item as Map<String, Object?>));
+    }
+    return list;
+  }
 
   /// Makes one call and reads its JSON answer with [read]. A refused token is
   /// renewed once, and the call is made again.
