@@ -47,6 +47,25 @@ void main() {
     expect(draft.changesFrom(standup), {'title': 'Morning call'});
   });
 
+  test('a rule moves along with the start, and back again', () {
+    final standup = Event.fromJson({
+      ..._lunch.toJson(),
+      'start': '2026-12-28T10:00',
+      'end': '2026-12-28T10:15',
+      'rrule': 'FREQ=WEEKLY;BYDAY=MO,TU',
+    });
+    final draft = _draftOf(standup)..moveStart(DateTime.utc(2026, 12, 30, 10));
+    expect(draft.rrule, 'FREQ=WEEKLY;BYDAY=TU,WE');
+    expect(draft.picksOtherRuleThan(standup), isFalse);
+
+    draft.moveStart(DateTime.utc(2026, 12, 29, 10));
+    draft.moveStart(DateTime.utc(2026, 12, 28, 10));
+    expect(draft.changesFrom(standup), isEmpty);
+
+    draft.rrule = 'FREQ=DAILY';
+    expect(draft.picksOtherRuleThan(standup), isTrue);
+  });
+
   test('moving the start keeps the length', () {
     final draft = _draftOf(_lunch)..moveStart(DateTime.utc(2026, 12, 27, 23));
 

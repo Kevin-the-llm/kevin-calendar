@@ -19,8 +19,9 @@ class EventDraft {
     this.colour,
     this.busy = true,
     this.visibility = 'default',
-    this.rrule,
-  });
+    String? rrule,
+  }) : _pickedRule = rrule,
+       _pickedRuleOn = start;
 
   /// [ownTimeZone] is for an all-day event that becomes a timed one.
   factory EventDraft.of(Event event, {required String ownTimeZone}) {
@@ -61,16 +62,30 @@ class EventDraft {
   bool busy;
   String visibility;
 
-  /// How it repeats, as the API writes it, or null.
-  String? rrule;
+  /// The rule that the event had or the person picked, and the start at that time.
+  String? _pickedRule;
+  DateTime _pickedRuleOn;
 
-  /// Moves the start. The end moves along, so the length stays, and "every
-  /// Monday" becomes "every Tuesday" with it.
+  /// How it repeats, as the API writes it, or null. "Every Monday" becomes
+  /// "every Tuesday" when the start moves to a Tuesday.
+  String? get rrule {
+    final pickedRule = _pickedRule;
+    if (pickedRule == null || dayOf(start) == dayOf(_pickedRuleOn)) return pickedRule;
+    final rule = RepeatRule.read(pickedRule);
+    return rule?.movedWith(_pickedRuleOn, start).write() ?? pickedRule;
+  }
+
+  set rrule(String? rule) {
+    _pickedRule = rule;
+    _pickedRuleOn = start;
+  }
+
+  /// Whether the person picked another rule than [event] has. A rule that only
+  /// moved along with the start doesn't count.
+  bool picksOtherRuleThan(Event event) => _pickedRule != event.rrule;
+
+  /// Moves the start. The end moves along, so the length stays.
   void moveStart(DateTime newStart) {
-    final rrule = this.rrule;
-    if (rrule != null && dayOf(newStart) != dayOf(start)) {
-      this.rrule = RepeatRule.read(rrule)?.movedWith(start, newStart).write() ?? rrule;
-    }
     end = end.add(newStart.difference(start));
     start = newStart;
   }

@@ -135,6 +135,8 @@ class _EventEditorState extends State<EventEditor> {
     if (event == null) return widget.data.createEvent(_draft.toEvent(_newId));
     final changes = _draft.changesFrom(event);
     if (changes.isEmpty) return event;
+    // The others of the series stay on their days.
+    if (covers == RepeatScope.one && widget.instance?.seriesId != null) changes.remove('rrule');
     return widget.data.changeEvent(event, changes, instance: widget.instance, covers: covers);
   }
 
@@ -146,7 +148,7 @@ class _EventEditorState extends State<EventEditor> {
     final changes = _draft.changesFrom(event).keys.toSet();
     if (changes.isEmpty) return RepeatScope.one;
     // One event can't repeat by itself, or leave the calendar of its series.
-    final isForSeries = changes.contains('rrule') || changes.contains('calendar_id');
+    final isForSeries = _draft.picksOtherRuleThan(event) || changes.contains('calendar_id');
     final isOnlyColour = changes.length == 1 && changes.contains('colour');
     return askRepeatScope(
       context,
