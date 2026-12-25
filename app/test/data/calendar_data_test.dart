@@ -56,6 +56,19 @@ void main() {
     expect(data.entriesBetween(firstDay, dayAfter), hasLength(keys.length));
   });
 
+  test('after a first load without home, another day tries everything again', () async {
+    api.isAway = true;
+    final lateData = CalendarData(api, onSignInNeeded: () {}, now: _now);
+    await lateData.start();
+    await lateData.show(_today, _tomorrow);
+    expect(lateData.cantReachHome, isTrue);
+
+    api.isAway = false;
+    await lateData.show(_tomorrow, DateTime.utc(2026, 12, 27));
+    expect(lateData.cantReachHome, isFalse);
+    expect(lateData.calendars, isNotEmpty);
+  });
+
   test('away from home it keeps what it has and says so', () async {
     api.isAway = true;
     await data.refresh();

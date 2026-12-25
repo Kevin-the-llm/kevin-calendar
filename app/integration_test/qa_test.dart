@@ -51,6 +51,9 @@ Future<void> _tapWhenShown(WidgetTester tester, Finder finder) async {
   await _waitFor(tester, finder);
   await tester.ensureVisible(finder);
   await tester.pump();
+  // Something else can be over it while a screen or a message slides in.
+  final reachable = finder.hitTestable();
+  await _waitUntil(tester, () => reachable.evaluate().isNotEmpty, 'Can not be tapped: $finder');
   await tester.tap(finder);
 }
 
@@ -72,6 +75,7 @@ Future<void> _readAnEvent(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('Call Grandma'));
   await _waitFor(tester, find.textContaining('11:00 to 11:45 am'));
   await _tapWhenShown(tester, find.byTooltip('Close'));
+  await _waitUntilGone(tester, find.byTooltip('Close'));
 }
 
 /// Hides a calendar, which takes its events away, and shows it again.

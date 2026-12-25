@@ -1,6 +1,4 @@
 // The week and day views: a column of hours for each day.
-import 'dart:async';
-
 import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_data.dart';
@@ -43,18 +41,9 @@ class TimeGrid extends StatefulWidget {
 class _TimeGridState extends State<TimeGrid> {
   // A little further, so half a label is never cut off at the top.
   final _scroll = ScrollController(initialScrollOffset: _firstHourShown * _hourHeight + 8);
-  late final Timer _everyMinute;
-
-  @override
-  void initState() {
-    super.initState();
-    // Moves the line that shows the time.
-    _everyMinute = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
-  }
 
   @override
   void dispose() {
-    _everyMinute.cancel();
     _scroll.dispose();
     super.dispose();
   }

@@ -63,6 +63,9 @@ class CalendarData extends ChangeNotifier {
   /// The days that a screen shows now.
   DateTime? _firstDay, _dayAfter;
 
+  /// True once [start] has loaded everything.
+  bool _hasStarted = false;
+
   bool _isClosed = false;
 
   /// The time on the person's clock.
@@ -81,6 +84,7 @@ class CalendarData extends ChangeNotifier {
     await _useSettings(await api.settings());
     calendars = await api.calendars();
     await _loadShownDays();
+    _hasStarted = true;
   });
 
   /// Saves the settings named in [changes], by their API names. Unlike the
@@ -110,6 +114,8 @@ class CalendarData extends ChangeNotifier {
   Future<void> show(DateTime firstDay, DateTime dayAfter) {
     _firstDay = firstDay;
     _dayAfter = dayAfter;
+    // The first try failed, so the settings and calendars are missing too.
+    if (cantReachHome && !_hasStarted) return start();
     return _callHome(_loadShownDays);
   }
 

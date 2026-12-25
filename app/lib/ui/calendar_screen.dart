@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_data.dart';
@@ -28,12 +30,26 @@ class CalendarScreen extends StatefulWidget {
 class _CalendarScreenState extends State<CalendarScreen> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   bool _showsSidePanel = true;
+  late final Timer _everyMinute;
 
   /// What the person picked. Null follows the settings.
   CalendarView? _pickedView;
 
   /// The day that the view is on. Null is today.
   DateTime? _pickedDay;
+
+  @override
+  void initState() {
+    super.initState();
+    // Moves the line that shows the time, and goes to the new day at midnight.
+    _everyMinute = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _everyMinute.cancel();
+    super.dispose();
+  }
 
   DateTime get _day => _pickedDay ?? widget.data.today;
 
