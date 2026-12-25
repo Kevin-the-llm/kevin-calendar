@@ -1,0 +1,84 @@
+{
+  "cursor": "4182",
+  "reset": false,
+  "settings": {
+    "time_zone": "Europe/Paris",
+    "secondary_time_zone": "America/New_York",
+    "week_start": "monday",
+    "time_format": "12h",
+    "default_view": "automatic",
+    "custom_view_days": 4,
+    "event_length_minutes": 60,
+    "show_weekends": true,
+    "show_week_numbers": false,
+    "show_declined_events": true,
+    "dim_past_events": true,
+    "theme": "system"
+  },
+  "calendars": [
+    {
+      "id": "c_personal",
+      "name": "Personal",
+      "description": "",
+      "time_zone": "Europe/Paris",
+      "kind": "own",
+      "role": "owner",
+      "colour": "indigo",
+      "shown": true,
+      "position": 0
+    },
+    {
+      "id": "c_family",
+      "name": "Family",
+      "description": "What we all do",
+      "time_zone": "Europe/Paris",
+      "kind": "own",
+      "role": "owner",
+      "colour": "teal",
+      "shown": false,
+      "position": 1
+    }
+  ],
+  "event_ids": [
+    "0b8f3c1e-6a0d-4c57-9a53-1f0f5a5d2a11",
+    "5f1d7a52-3c4e-4a7c-8d6b-7a1f2c9e4b10"
+  ],
+  "events": [
+    {
+      "id": "0b8f3c1e-6a0d-4c57-9a53-1f0f5a5d2a11",
+      "revision": 3,
+      "calendar_id": "c_personal",
+      "title": "Flight to New York",
+      "description": "Seat 14A",
+      "location": "Charles de Gaulle, Terminal 2E",
+      "all_day": false,
+      "start": "2026-12-28T10:30",
+      "end": "2026-12-28T13:05",
+      "time_zone": "Europe/Paris",
+      "end_time_zone": "America/New_York",
+      "colour": "red",
+      "busy": true,
+      "visibility": "default",
+      "status": "confirmed",
+      "rrule": null,
+      "series_id": null,
+      "recurrence_id": null
+    }
+  ],
+  "instances": [
+    {
+      "event_id": "0b8f3c1e-6a0d-4c57-9a53-1f0f5a5d2a11",
+      "calendar_id": "c_personal",
+      "title": "Flight to New York",
+      "location": "Charles de Gaulle, Terminal 2E",
+      "colour": "red",
+      "all_day": false,
+      "start": "2026-12-28T09:30:00Z",
+      "end": "2026-12-28T18:05:00Z",
+      "status": "confirmed",
+      "busy": true,
+      "series_id": null,
+      "recurrence_id": null
+    }
+  ]
+}

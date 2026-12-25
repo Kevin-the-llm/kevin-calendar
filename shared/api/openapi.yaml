@@ -13,6 +13,11 @@ info:
 
     A thing the person may not see is answered 404, the same as a thing that
     does not exist.
+
+
+    Every write takes an Idempotency-Key header. A write that is sent again with
+    the same key, because its answer got lost, is not done twice: it gets the
+    first answer again. Keys are remembered for 7 days.
 servers:
   - url: https://calendar.example.com
 security:
@@ -195,6 +200,64 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/InstanceList"}
         "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/sync:
+    get:
+      summary: What changed since the last time.
+      description: >
+        The app keeps a copy of some months and the cursor of the last answer.
+        This call says what to replace in that copy. The settings and calendars
+        are always there in full.
+
+
+        Without a cursor, or with one that is too old, reset is true. Then the
+        app throws its copy away and gets the months again with /v1/instances,
+        and the lists of events are empty.
+      parameters:
+        - name: cursor
+          in: query
+          description: The cursor of the last answer. Left out the first time.
+          schema: {type: string}
+        - {name: from, in: query, required: true, schema: {type: string, format: date}}
+        - name: to
+          in: query
+          required: true
+          description: >
+            The day after the last one that the app keeps. At most 1200 days after
+            from.
+          schema: {type: string, format: date}
+      responses:
+        "200":
+          description: The changes.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Changes"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/live:
+    get:
+      summary: A connection that stays open and says when something changed.
+      description: >
+        Server-sent events. There is one kind, changed. It holds no words, only
+        an id, and means "call /v1/sync". A comment every 25 seconds shows that
+        the connection still works.
+
+
+        After a break the browser or app sends the last id as Last-Event-ID. If
+        something changed since, the first event comes at once.
+      parameters:
+        - {name: Last-Event-ID, in: header, schema: {type: string}}
+      responses:
+        "200":
+          description: The stream.
+          content:
+            text/event-stream:
+              schema: {type: string}
+              example: "id: 4182\nevent: changed\ndata: {}\n\n"
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
@@ -663,6 +726,36 @@ components:
         error: {type: string}
         code: {type: string, enum: [changed_elsewhere, deleted_elsewhere]}
         event: {$ref: "#/components/schemas/Event"}
+
+    Changes:
+      type: object
+      required: [cursor, reset, settings, calendars, event_ids, events, instances]
+      properties:
+        cursor: {type: string, description: For the next call.}
+        reset:
+          type: boolean
+          description: True when the app has to start its copy again.
+        settings: {$ref: "#/components/schemas/Settings"}
+        calendars:
+          type: array
+          description: >
+            All of the person's calendars. What the app keeps of any other
+            calendar has to go.
+          items: {$ref: "#/components/schemas/Calendar"}
+        event_ids:
+          type: array
+          description: >
+            The events that changed. The app removes all their instances, and adds
+            the ones below.
+          items: {type: string}
+        events:
+          type: array
+          description: The changed events in full, without the deleted ones.
+          items: {$ref: "#/components/schemas/Event"}
+        instances:
+          type: array
+          description: When the changed events happen, from from until before to.
+          items: {$ref: "#/components/schemas/Instance"}
 
     InstanceList:
       type: object
