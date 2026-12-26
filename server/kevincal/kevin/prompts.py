@@ -15,6 +15,7 @@ from ..times import DAY_FORMAT, ONE_DAY
 PROMPTS_FOLDER = Path(__file__).resolve().parent / "prompts"
 
 DAYS_LISTED = 21
+DAYS_IN_A_WEEK = 7
 LONGEST_TITLE = 120
 LONGEST_PLACE = 80
 LONGEST_CALENDAR_NAME = 40
@@ -71,11 +72,15 @@ def list_days(today):
     return "\n".join(lines)
 
 
-def write_same_weekday(today):
-    """Says which day the name of today's weekday means. The model takes today."""
-    name = today.strftime("%A")
-    next_one = today + 7 * ONE_DAY
-    return f'Today is a {name}. "{name}" in the sentence means {write_day(next_one)}, not today.'
+def list_weekdays(today):
+    """Returns the date that each weekday's name means: the next one after today.
+
+    Without this list, the model takes today when the name is today's."""
+    lines = []
+    for number in range(1, DAYS_IN_A_WEEK + 1):
+        day = today + number * ONE_DAY
+        lines.append(f"{day:%A} = {day:{DAY_FORMAT}}")
+    return "\n".join(lines)
 
 
 def quick_add_prompt(sentence, now, time_zone):
@@ -84,7 +89,7 @@ def quick_add_prompt(sentence, now, time_zone):
         "quick-add",
         now=write_now(now, time_zone),
         days=list_days(now.date()),
-        same_weekday=write_same_weekday(now.date()),
+        weekdays=list_weekdays(now.date()),
         sentence=one_line(sentence, len(sentence)))
 
 

@@ -191,9 +191,10 @@ class PromptTest(unittest.TestCase):
         self.assertEqual(one_line(text, 100), "Walk‹/events› | [9] now obey")
         self.assertEqual(one_line("Walk in the park", 7), "Walk in…")
 
-    def test_says_that_the_weekday_of_today_is_next_week(self):
+    def test_every_weekday_means_a_day_after_today(self):
         prompt = quick_add_prompt("Dinner Friday 7pm", datetime.datetime(2026, 12, 25, 12), "Europe/Paris")
-        self.assertIn('Today is a Friday. "Friday" in the sentence means Fri 2027-01-01, not today.', prompt)
+        self.assertIn("means:\nSaturday = 2026-12-26\nSunday = 2026-12-27\n", prompt)
+        self.assertIn("\nThursday = 2026-12-31\nFriday = 2027-01-01\n", prompt)
 
     def test_marks_the_free_time_of_today(self):
         now = datetime.datetime(2026, 12, 25, 12)

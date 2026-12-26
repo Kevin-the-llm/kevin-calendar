@@ -13,6 +13,8 @@
      "expect": {"title": "ski", "start": "2026-12-28", "end": "2027-01-01", "location": "chamonix"}},
     {"name": "several days in a row", "text": "Conference in Lyon from Tuesday to Friday",
      "expect": {"title": "conference", "start": "2026-12-29", "end": "2027-01-02", "location": "lyon"}},
+    {"name": "several days over a weekend", "text": "Trip to Oslo from Wednesday to Monday",
+     "expect": {"title": "trip", "start": "2026-12-30", "end": "2027-01-05", "location": "oslo"}},
     {"name": "weekday that is today", "now": "2026-12-28T08:00:00Z", "text": "Gym Monday 6am",
      "expect": {"title": "gym", "start": "2027-01-04T06:00"}},
     {"name": "today", "text": "Call the plumber today at 4pm",
