@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.23.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.22.0...v0.23.0) (2026-12-26)
+
+
+### Features
+
+* let Kevin remember your plans and remind you of what to bring ([#67](https://github.com/Kevin-the-llm/kevin-calendar/issues/67)) ([ea26904](https://github.com/Kevin-the-llm/kevin-calendar/commit/ea26904487979ed1fcbe66c2cd827d11f9c5f83f))
+
 ## [0.22.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.21.0...v0.22.0) (2026-12-26)
 
 
