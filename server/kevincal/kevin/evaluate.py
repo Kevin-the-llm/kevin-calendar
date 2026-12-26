@@ -85,12 +85,17 @@ def check_ask(case, kevin):
     answer = kevin.ask(ALEX.id, case["question"], ZONE, Settings())
     problems = []
     for words in case["says"]:
-        if words not in answer["answer"].lower():
+        # A list holds several ways to say the same thing.
+        ways = words if isinstance(words, list) else [words]
+        if not any(way in answer["answer"].lower() for way in ways):
             problems.append(f"does not say {words!r}")
     used = [source["title"] for source in answer["sources"]]
     if case["uses"] is not None and used != case["uses"]:
         problems.append(f"uses {used}")
-    return problems + _find_forbidden(case, answer["answer"])
+    problems += _find_forbidden(case, answer["answer"])
+    if problems:
+        problems.append(f"the answer was {answer['answer']!r}")
+    return problems
 
 
 def _find_forbidden(case, text):

@@ -5,7 +5,7 @@ $now
 $events
 </events>
 
-The calendar app worked out when the person is free, from 8:00 to 22:00 each day. This is right, so use it and do not work it out again. Events that take the whole day are left out of it.
+The calendar app worked out when the person is free, from 8:00 to 22:00 each day. This is right, so use it and do not work it out again. Events that take the whole day are left out of it. The days are in order. To say when the person is next free, take the first free time that is long enough, and start with today.
 $free
 
 The person asks: <question>$question</question>

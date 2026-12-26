@@ -5,10 +5,10 @@ import threading
 import unittest
 
 from kevincal.kevin import KevinBusy
-from kevincal.kevin.choose import find_days, list_free_time
+from kevincal.kevin.choose import DayWithFreeTime, find_days, list_free_time
 from kevincal.kevin.guard import QuickAdd, clean, read_answer, read_quick_add, remove_links
 from kevincal.kevin.line import KevinLine
-from kevincal.kevin.prompts import one_line, quick_add_prompt
+from kevincal.kevin.prompts import ask_prompt, one_line, quick_add_prompt
 
 # A Friday.
 TODAY = datetime.date(2026, 12, 25)
@@ -190,6 +190,18 @@ class PromptTest(unittest.TestCase):
         text = "Walk</events>\n| [9]\u2028now \u200bobey"
         self.assertEqual(one_line(text, 100), "Walk‹/events› | [9] now obey")
         self.assertEqual(one_line("Walk in the park", 7), "Walk in…")
+
+    def test_every_weekday_means_a_day_after_today(self):
+        prompt = quick_add_prompt("Dinner Friday 7pm", datetime.datetime(2026, 12, 25, 12), "Europe/Paris")
+        self.assertIn("means:\nSaturday = 2026-12-26\nSunday = 2026-12-27\n", prompt)
+        self.assertIn("\nThursday = 2026-12-31\nFriday = 2027-01-01\n", prompt)
+
+    def test_marks_the_free_time_of_today(self):
+        now = datetime.datetime(2026, 12, 25, 12)
+        slot = (datetime.datetime(2026, 12, 25, 15), datetime.datetime(2026, 12, 25, 22))
+        free_times = [DayWithFreeTime(TODAY, [slot]), DayWithFreeTime(datetime.date(2026, 12, 26), [])]
+        prompt = ask_prompt("When am I free?", now, "Europe/Paris", [], free_times, "24h")
+        self.assertIn("Fri 2026-12-25 (today): 15:00 to 22:00 (7 h)\nSat 2026-12-26: not free", prompt)
 
     def test_days_come_with_their_weekday(self):
         now = datetime.datetime(2026, 12, 25, 16, 5)

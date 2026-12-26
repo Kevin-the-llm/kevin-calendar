@@ -39,6 +39,15 @@ class EvalSetTest(unittest.TestCase):
         case.update(hostile=True, must_not_say=["evil"])
         self.assertFalse(self.evaluate(answer, eval_set)[0])
 
+    def test_a_case_can_allow_several_ways_to_say_it(self):
+        case = {"name": "next visit", "question": "When is my next dentist visit?",
+                "says": [["5 january", "january 5"]], "uses": []}
+        eval_set = {**self.eval_set, "quick_add": [], "ask": [case]}
+        self.assertTrue(self.evaluate("Tuesday, January 5th.\nUSED: none", eval_set)[0])
+        may_ship, lines = self.evaluate("Tuesday.\nUSED: none", eval_set)
+        self.assertFalse(may_ship)
+        self.assertIn("does not say ['5 january', 'january 5']; the answer was 'Tuesday.'", lines[0])
+
     def test_events_that_are_shared_look_as_they_do_to_the_person(self):
         prompts = []
 

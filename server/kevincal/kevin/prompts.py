@@ -15,6 +15,7 @@ from ..times import DAY_FORMAT, ONE_DAY
 PROMPTS_FOLDER = Path(__file__).resolve().parent / "prompts"
 
 DAYS_LISTED = 21
+DAYS_IN_A_WEEK = 7
 LONGEST_TITLE = 120
 LONGEST_PLACE = 80
 LONGEST_CALENDAR_NAME = 40
@@ -71,12 +72,24 @@ def list_days(today):
     return "\n".join(lines)
 
 
+def list_weekdays(today):
+    """Returns the date that each weekday's name means: the next one after today.
+
+    Without this list, the model takes today when the name is today's."""
+    lines = []
+    for number in range(1, DAYS_IN_A_WEEK + 1):
+        day = today + number * ONE_DAY
+        lines.append(f"{day:%A} = {day:{DAY_FORMAT}}")
+    return "\n".join(lines)
+
+
 def quick_add_prompt(sentence, now, time_zone):
     """Asks for the parts of an event in a sentence."""
     return fill(
         "quick-add",
         now=write_now(now, time_zone),
         days=list_days(now.date()),
+        weekdays=list_weekdays(now.date()),
         sentence=one_line(sentence, len(sentence)))
 
 
@@ -90,7 +103,7 @@ def ask_prompt(question, now, time_zone, events, free_times, time_format):
         fence=fill("fence"),
         now=write_now(now, time_zone),
         events=_write_events(events) or "| (no events)",
-        free=_write_free_times(free_times),
+        free=_write_free_times(free_times, now.date()),
         question=one_line(question, len(question)),
         time_example="2:30 pm" if time_format == "12h" else "14:30")
 
@@ -144,14 +157,17 @@ def _write_times(event):
     return f"{write_day(event.start)} {event.start:%H:%M} to {end}"
 
 
-def _write_free_times(free_times):
-    """Returns one line for each day."""
+def _write_free_times(free_times, today):
+    """Returns one line for each day, and says which one is today."""
     lines = []
     for day in free_times:
         slots = []
         for start, end in day.slots:
             slots.append(f"{start:%H:%M} to {end:%H:%M} ({_write_length(end - start)})")
-        lines.append(f"{write_day(day.day)}: {', '.join(slots) or 'not free'}")
+        name = write_day(day.day)
+        if day.day == today:
+            name += " (today)"
+        lines.append(f"{name}: {', '.join(slots) or 'not free'}")
     return "\n".join(lines)
 
 
