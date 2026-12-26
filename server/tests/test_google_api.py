@@ -198,6 +198,22 @@ class GoogleApiTest(ImportTestCase):
         self.assertEqual((status, answer["code"]), (wanted_status, wanted_code))
         self.assertNotIn(TOKEN, json.dumps(answer))
 
+    def test_a_slow_google_leaves_time_for_the_importer(self):
+        now = 0
+        timeouts = []
+
+        def answer_slowly(request, timeout):
+            nonlocal now
+            timeouts.append(timeout)
+            now += 12
+            return self.google.open_url(request, timeout)
+
+        self.service.services.google = GoogleCalendarClient(answer_slowly, clock=lambda: now)
+        body = {"access_token": TOKEN, "google_calendar_id": FAMILY, "calendar_id": self.calendar_id}
+        status, _answer = self.service.call("POST", "/v1/google/import", body)
+        self.assertEqual(status, 502)
+        self.assertEqual(timeouts, [15, 15, 6])
+
     def test_google_is_not_asked_for_a_calendar_of_someone_else(self):
         body = {"access_token": TOKEN, "google_calendar_id": FAMILY, "calendar_id": self.calendar_id}
         status, _answer = self.service.call("POST", "/v1/google/import", body, token="sam")

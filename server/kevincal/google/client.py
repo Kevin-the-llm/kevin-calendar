@@ -58,19 +58,21 @@ class GoogleCalendarClient:
             page_query = dict(query)
             if page_token is not None:
                 page_query["pageToken"] = page_token
-            page = self._read(f"{API_URL}{path}?{urllib.parse.urlencode(page_query)}", access_token)
+            seconds_left = give_up_at - self._clock()
+            if len(items) > MOST_EVENTS or seconds_left <= 0:
+                raise GoogleDown()
+            url = f"{API_URL}{path}?{urllib.parse.urlencode(page_query)}"
+            page = self._read(url, access_token, min(seconds_left, REQUEST_TIMEOUT_SECONDS))
             items += page.get("items", [])
             page_token = page.get("nextPageToken")
             if page_token is None:
                 return items
-            if len(items) > MOST_EVENTS or self._clock() > give_up_at:
-                raise GoogleDown()
 
-    def _read(self, url, access_token):
+    def _read(self, url, access_token, timeout):
         """Returns the JSON object at an address."""
         request = urllib.request.Request(url, headers={"Authorization": f"Bearer {access_token}"})
         try:
-            with self._open_url(request, timeout=REQUEST_TIMEOUT_SECONDS) as response:
+            with self._open_url(request, timeout=timeout) as response:
                 content = response.read(MOST_ANSWER_BYTES + 1)
         except urllib.error.HTTPError as error:
             with error:
