@@ -30,6 +30,7 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         CalendarEngine.bridge.files.onActivityResult(requestCode, resultCode, data)
+        CalendarEngine.bridge.googleAccess.onActivityResult(requestCode, data)
     }
 
     override fun onDestroy() {

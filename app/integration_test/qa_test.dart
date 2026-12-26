@@ -418,6 +418,17 @@ Future<void> _importAndExport(WidgetTester tester) async {
   await _leaveSettings(tester);
 }
 
+/// Brings in the demo's calendars at Google. The real sign-in needs an account.
+Future<void> _importFromGoogle(WidgetTester tester) async {
+  await _openSettings(tester);
+  await _tapWhenShown(tester, find.text('Import from Google'));
+  await _waitFor(tester, find.text('2 added.'));
+  await _tapWhenShown(tester, find.text('Done'));
+  await _waitUntilGone(tester, find.text('Done'));
+  await _waitFor(tester, find.text('Football'));
+  await _leaveSettings(tester);
+}
+
 Future<void> _openSettings(WidgetTester tester) async {
   if (_hasDrawer()) await _openPanel(tester);
   await _tapWhenShown(tester, _settingsButton());
@@ -515,6 +526,7 @@ void main() {
     await _shareWithOtherApps(tester);
     await _chooseDarkTheme(tester);
     await _importAndExport(tester);
+    await _importFromGoogle(tester);
     await _sendDebugLogs(tester);
     if (onAndroid) await _ringOnThePhone(tester);
     _report(null);

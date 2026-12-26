@@ -16,8 +16,11 @@ import 'widgets.dart';
 const fileNotReadableWords = "This file can't be read, or it is larger than 10 MB.";
 
 /// Opens the import. [file] is one that another app shared.
-Future<void> openImport(BuildContext context, CalendarData data, {CalendarFile? file}) {
-  final view = ImportView(data: data, sharedFile: file);
+Future<void> openImport(BuildContext context, CalendarData data, {CalendarFile? file}) =>
+    openImportView(context, ImportView(data: data, sharedFile: file));
+
+/// Opens a view of an import, as a full screen or a dialog.
+Future<void> openImportView(BuildContext context, Widget view) {
   if (MediaQuery.sizeOf(context).width < wideLayoutWidth) {
     return Navigator.of(context)
         .push(MaterialPageRoute<void>(fullscreenDialog: true, builder: (_) => view));
@@ -104,33 +107,18 @@ class _ImportViewState extends State<ImportView> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Import'),
-      leading: IconButton(
-        tooltip: 'Close',
-        icon: const Icon(Icons.close),
-        onPressed: () => Navigator.of(context).pop(),
-      ),
-    ),
-    body: SafeArea(
-      child: ListenableBuilder(
-        listenable: Listenable.merge([_import]),
-        builder: (context, _) =>
-            ListView(padding: const EdgeInsets.all(16), children: _buildStep(context)),
-      ),
-    ),
-  );
+  Widget build(BuildContext context) =>
+      ImportFrame(title: 'Import', listenable: Listenable.merge([_import]), buildStep: _buildStep);
 
   List<Widget> _buildStep(BuildContext context) {
     final import = _import;
-    if (import == null) return _isBusy ? [_buildProgress('Reading the file', null)] : _buildStart();
+    if (import == null) return _isBusy ? [const ImportProgress('Reading the file')] : _buildStart();
     final report = import.report;
     if (_isBusy) {
       final share = report == null || report.total == 0 ? null : report.done / report.total;
-      return [_buildProgress('Bringing in ${eventWords(import.chosenCount)}', share)];
+      return [ImportProgress('Bringing in ${eventWords(import.chosenCount)}', share: share)];
     }
-    if (report != null && report.isFinished) return _buildReport(context, report);
+    if (report != null && report.isFinished) return buildImportReport(context, report);
     return _buildTargets(import);
   }
 
@@ -152,15 +140,6 @@ class _ImportViewState extends State<ImportView> {
       child: AccentButton(label: 'Choose a file', onPressed: _choose),
     ),
   ];
-
-  Widget _buildProgress(String words, double? share) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: 16,
-    children: [
-      Text(words, style: const TextStyle(fontSize: 15)),
-      LinearProgressIndicator(value: share, semanticsLabel: words),
-    ],
-  );
 
   List<Widget> _buildTargets(CalendarImport import) => [
     const Text('Choose where each calendar goes.', style: TextStyle(fontSize: 15)),
@@ -189,28 +168,82 @@ class _ImportViewState extends State<ImportView> {
       ),
     ),
   ];
+}
 
-  List<Widget> _buildReport(BuildContext context, ImportReport report) => [
-    Semantics(
-      header: true,
-      child: const Text(
-        'Your events are in',
-        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+/// The bar and the scrolling page of an import.
+class ImportFrame extends StatelessWidget {
+  const ImportFrame({
+    super.key,
+    required this.title,
+    required this.listenable,
+    required this.buildStep,
+  });
+
+  final String title;
+
+  /// Tells when [buildStep] has something else to show.
+  final Listenable listenable;
+  final List<Widget> Function(BuildContext context) buildStep;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(title),
+      leading: IconButton(
+        tooltip: 'Close',
+        icon: const Icon(Icons.close),
+        onPressed: () => Navigator.of(context).pop(),
       ),
     ),
-    const SizedBox(height: 8),
-    Text(reportWords(report), style: const TextStyle(fontSize: 15)),
-    if (report.notes.isNotEmpty) ...[
-      const SizedBox(height: 24),
-      EditorCard(rows: [for (final note in report.notes) _NoteRow(note: note)]),
-    ],
-    const SizedBox(height: 24),
-    Align(
-      alignment: Alignment.centerLeft,
-      child: AccentButton(label: 'Done', onPressed: () => Navigator.of(context).pop()),
+    body: SafeArea(
+      child: ListenableBuilder(
+        listenable: listenable,
+        builder: (context, _) =>
+            ListView(padding: const EdgeInsets.all(16), children: buildStep(context)),
+      ),
     ),
-  ];
+  );
 }
+
+/// Says what goes on. [share] is how much is done, from 0 to 1.
+class ImportProgress extends StatelessWidget {
+  const ImportProgress(this.words, {super.key, this.share});
+
+  final String words;
+  final double? share;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: 16,
+    children: [
+      Text(words, style: const TextStyle(fontSize: 15)),
+      LinearProgressIndicator(value: share, semanticsLabel: words),
+    ],
+  );
+}
+
+/// What came in, with a button to close the view.
+List<Widget> buildImportReport(BuildContext context, ImportReport report) => [
+  Semantics(
+    header: true,
+    child: const Text(
+      'Your events are in',
+      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+    ),
+  ),
+  const SizedBox(height: 8),
+  Text(reportWords(report), style: const TextStyle(fontSize: 15)),
+  if (report.notes.isNotEmpty) ...[
+    const SizedBox(height: 24),
+    EditorCard(rows: [for (final note in report.notes) _NoteRow(note: note)]),
+  ],
+  const SizedBox(height: 24),
+  Align(
+    alignment: Alignment.centerLeft,
+    child: AccentButton(label: 'Done', onPressed: () => Navigator.of(context).pop()),
+  ),
+];
 
 /// "1 event" or "214 events".
 String eventWords(int count) => count == 1 ? '1 event' : '$count events';

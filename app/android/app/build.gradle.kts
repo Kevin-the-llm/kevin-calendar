@@ -40,3 +40,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Google's sign-in, for the import from Google Calendar (GoogleAccess.kt).
+    implementation("com.google.android.gms:play-services-auth:21.6.0")
+}
