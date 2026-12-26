@@ -1,6 +1,7 @@
 $now
 The next days are:
 $days
+$same_weekday
 
 A person typed this to put one event in their calendar: <sentence>$sentence</sentence>
 
@@ -9,6 +10,6 @@ TITLE: what it is, in the person's own words, without the day, the time, the rep
 DATE: the day it starts, like 2026-12-25. Take it from the list when it is there. A weekday means the next one after today.
 START: the time it starts on a 24-hour clock, like 19:00, or none when it takes the whole day
 END: the time it ends on a 24-hour clock, or none
-LAST DAY: the last day, like 2026-12-27, only when it takes more than one day, or none
+LAST DAY: the last day, like 2026-12-27, only when it takes more than one day, or none. A weekday here means the first one after DATE
 REPEAT: none, daily, weekdays, weekly, monthly or yearly
 WHERE: the place, or none

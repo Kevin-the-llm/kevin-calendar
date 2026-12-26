@@ -71,12 +71,20 @@ def list_days(today):
     return "\n".join(lines)
 
 
+def write_same_weekday(today):
+    """Says which day the name of today's weekday means. The model takes today."""
+    name = today.strftime("%A")
+    next_one = today + 7 * ONE_DAY
+    return f'Today is a {name}. "{name}" in the sentence means {write_day(next_one)}, not today.'
+
+
 def quick_add_prompt(sentence, now, time_zone):
     """Asks for the parts of an event in a sentence."""
     return fill(
         "quick-add",
         now=write_now(now, time_zone),
         days=list_days(now.date()),
+        same_weekday=write_same_weekday(now.date()),
         sentence=one_line(sentence, len(sentence)))
 
 
@@ -90,7 +98,7 @@ def ask_prompt(question, now, time_zone, events, free_times, time_format):
         fence=fill("fence"),
         now=write_now(now, time_zone),
         events=_write_events(events) or "| (no events)",
-        free=_write_free_times(free_times),
+        free=_write_free_times(free_times, now.date()),
         question=one_line(question, len(question)),
         time_example="2:30 pm" if time_format == "12h" else "14:30")
 
@@ -144,14 +152,17 @@ def _write_times(event):
     return f"{write_day(event.start)} {event.start:%H:%M} to {end}"
 
 
-def _write_free_times(free_times):
-    """Returns one line for each day."""
+def _write_free_times(free_times, today):
+    """Returns one line for each day, and says which one is today."""
     lines = []
     for day in free_times:
         slots = []
         for start, end in day.slots:
             slots.append(f"{start:%H:%M} to {end:%H:%M} ({_write_length(end - start)})")
-        lines.append(f"{write_day(day.day)}: {', '.join(slots) or 'not free'}")
+        name = write_day(day.day)
+        if day.day == today:
+            name += " (today)"
+        lines.append(f"{name}: {', '.join(slots) or 'not free'}")
     return "\n".join(lines)
 
 
