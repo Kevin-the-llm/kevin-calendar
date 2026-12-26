@@ -21,6 +21,8 @@ PATHS_WITHOUT_LOGIN = {"/v1/health", "/feeds/{token}.ics"}
 CALLS_WITHOUT_KEY = {
     # Doing these again changes nothing.
     ("/v1/import", "post"),
+    ("/v1/google/calendars", "post"),
+    ("/v1/google/import", "post"),
     ("/v1/subscriptions/{id}/refresh", "post"),
     # This reads another server, and nobody else could write until it answers.
     ("/v1/subscriptions", "post"),
