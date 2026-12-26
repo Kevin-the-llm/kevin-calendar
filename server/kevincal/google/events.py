@@ -44,7 +44,8 @@ def make_found_calendar(google_events):
     """Returns the events of a calendar as a FoundCalendar for the importer."""
     series_uids = {}
     for google_event in google_events:
-        if "iCalUID" in google_event:
+        # A deleted day of a series that stays out must find no series either.
+        if "iCalUID" in google_event and google_event.get("eventType") != WORKING_LOCATION:
             series_uids[google_event["id"]] = google_event["iCalUID"]
     blocks = []
     for google_event in google_events:

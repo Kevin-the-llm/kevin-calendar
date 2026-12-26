@@ -132,6 +132,16 @@ class GoogleApiTest(ImportTestCase):
         self.import_google()
         self.assertEqual(self.list_starts("Office"), [])
 
+    def test_a_deleted_day_of_a_working_location_stays_out_too(self):
+        weekly_office = {**OFFICE, "recurrence": ["RRULE:FREQ=WEEKLY;COUNT=4"]}
+        deleted_office = {
+            "id": "office_20270112", "recurringEventId": "office", "status": "cancelled",
+            "originalStartTime": {"date": "2027-01-12"},
+        }
+        self.google.events = [LUNCH, weekly_office, deleted_office]
+        report = self.import_google()
+        self.assertEqual((report["total"], report["notes"]), (1, []))
+
     def test_the_second_import_changes_only_what_is_different(self):
         self.import_google()
         self.google.events = [{**LUNCH, "summary": "Dinner"}, AWAY, DELETED_SYNC, MOVED_SYNC, SYNC]
