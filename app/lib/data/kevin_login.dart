@@ -46,6 +46,9 @@ class KevinLogin implements Login {
   /// When [_token] came. It lasts 15 minutes by default.
   DateTime _tokenTime = DateTime.fromMillisecondsSinceEpoch(0);
 
+  /// Two apps that ask at the same time have to get the same id.
+  Future<String>? _findingId;
+
   Future<String>? _renewal;
 
   Uri _authUrl(String call) => Uri.parse('$authBase/api/auth/$call');
@@ -58,7 +61,9 @@ class KevinLogin implements Login {
 
   /// A random name for this sign-in. The apps that borrow it see from a new one
   /// that somebody signed in again.
-  Future<String> loginId() async {
+  Future<String> loginId() => _findingId ??= _findOrMakeId().whenComplete(() => _findingId = null);
+
+  Future<String> _findOrMakeId() async {
     final keptId = await store.read(_loginIdKey);
     if (keptId != null) return keptId;
     final random = Random.secure();
