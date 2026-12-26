@@ -1,5 +1,6 @@
 // The whole app in a test, on a phone or a computer.
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kevin_shared_login/kevin_shared_login.dart';
 import 'package:kevincalendar/data/secret_store.dart';
 import 'package:kevincalendar/platform/home.dart';
 import 'package:kevincalendar/ui/app.dart';
@@ -15,11 +16,20 @@ const computerSize = Size(1440, 900);
 DateTime testNow() => DateTime(2026, 12, 25, 12, 10);
 
 /// Opens the app on its sign-in screen.
-Future<void> openApp(WidgetTester tester, Size size, {ScriptedHttp? http}) async {
+Future<void> openApp(
+  WidgetTester tester,
+  Size size, {
+  ScriptedHttp? http,
+  SharedLogin? sharedLogin,
+}) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
   addTearDown(tester.view.reset);
-  final home = Home(http: http ?? ScriptedHttp(), store: MemorySecretStore());
+  final home = Home(
+    http: http ?? ScriptedHttp(),
+    store: MemorySecretStore(),
+    sharedLogin: sharedLogin,
+  );
   await tester.pumpWidget(KevinCalendarApp(home: home, isSignedIn: false, now: testNow));
 }
 

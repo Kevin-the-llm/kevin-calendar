@@ -78,6 +78,17 @@ print_phone_log() {
     ActivityManager:I AndroidRuntime:E DEBUG:F flutter:I lowmemorykiller:I | tail -n 200 || true
 }
 
+# Other apps on the phone must not get the login. The adb shell is no Kevin app.
+check_stranger_gets_no_login() {
+  local login_address="content://io.github.kevin_the_llm.kevincalendar.login"
+  local answer
+  answer=$("$adb" -s "$phone_serial" shell content call --uri "$login_address" --method borrow 2>&1 || true)
+  if ! grep -q "Only Kevin apps signed with the same key may ask" <<< "$answer"; then
+    echo "The app did not refuse a stranger who asked for the login. It said: $answer" >&2
+    exit 1
+  fi
+}
+
 main() {
   cd "$(dirname "$0")/.."
   if [ ! -f app/integration_test/qa_test.dart ]; then
@@ -97,6 +108,7 @@ main() {
   wait_until_phone_is_ready
   # With all permissions, so that Android asks nothing during the test.
   "$adb" -s "$phone_serial" install -g build/app/outputs/flutter-apk/app-debug.apk
+  check_stranger_gets_no_login
   if ! flutter test integration_test/qa_test.dart --device-id "$phone_serial"; then
     print_phone_log
     exit 1

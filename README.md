@@ -4,7 +4,10 @@ Kevin Calendar is a replacement for Google Calendar, with a website and a
 mobile app. It is a Flutter app for Android and the web, with a small Python
 server.
 
-You sign in with your Kevin login, or try the demo without a server.
+You sign in with your Kevin login, or try the demo without a server. On an
+Android phone where another Kevin app is signed in, it opens signed in, and
+signing out signs out all of them
+([kevin-shared-login](https://github.com/kevin-the-llm/kevin-shared-login)).
 
 - **Your days.** Schedule, day, 3 days, week, month and year. Events can repeat, be
   dragged, and be found by their words. Every screen works with a keyboard and a
