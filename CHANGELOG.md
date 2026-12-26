@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.2](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.20.1...v0.20.2) (2026-12-26)
+
+
+### Bug Fixes
+
+* get weekdays, last days and free time right with Kevin ([#62](https://github.com/Kevin-the-llm/kevin-calendar/issues/62)) ([23dc30d](https://github.com/Kevin-the-llm/kevin-calendar/commit/23dc30db58f762765cb655821eb9e6794aff62f6))
+
 ## [0.20.1](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.20.0...v0.20.1) (2026-12-26)
 
 
