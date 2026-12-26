@@ -24,6 +24,7 @@ CALLS_WITHOUT_KEY = {
     ("/v1/google/calendars", "post"),
     ("/v1/google/import", "post"),
     ("/v1/subscriptions/{id}/refresh", "post"),
+    ("/v1/kevin/memory", "put"),
     # This reads another server, and nobody else could write until it answers.
     ("/v1/subscriptions", "post"),
     # The answer has a secret in it, which must not be kept.
