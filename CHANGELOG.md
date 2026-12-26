@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.22.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.21.0...v0.22.0) (2026-12-26)
+
+
+### Features
+
+* import from Google with one tap on Android ([#69](https://github.com/Kevin-the-llm/kevin-calendar/issues/69)) ([d49934d](https://github.com/Kevin-the-llm/kevin-calendar/commit/d49934d306c48faf565156a413c945867587cad9))
+
 ## [0.21.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.20.2...v0.21.0) (2026-12-26)
 
 
