@@ -781,6 +781,43 @@ paths:
         "403": {$ref: "#/components/responses/KevinOff"}
         "503": {$ref: "#/components/responses/KevinBusy"}
 
+  /v1/kevin/memory:
+    get:
+      summary: Whether Kevin remembers things from the person's events.
+      description: >
+        While it is on, the service sends the person's coming events to Kevin's
+        inbox on the same home server. He saves facts and sets reminders from them.
+        The inbox keeps the switch, so it is the same on all of the person's devices.
+      responses:
+        "200":
+          description: The switch.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/KevinMemory"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/KevinBusy"}
+    put:
+      summary: Let Kevin remember things from the person's events, or stop him.
+      description: >
+        Off deletes what he has not read yet. Memories and reminders that are there
+        stay. Doing it again changes nothing. So this call takes no Idempotency-Key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/KevinMemoryChange"}
+      responses:
+        "200":
+          description: The switch as it is now.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/KevinMemory"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "403": {$ref: "#/components/responses/SharedLogin"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "503": {$ref: "#/components/responses/KevinBusy"}
+
   /v1/debug-reports:
     post:
       summary: Send the app's own log, to find out what went wrong.
@@ -930,6 +967,12 @@ components:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
           example: {error: You switched Kevin off., code: kevin_off}
+    SharedLogin:
+      description: Several people use this login, so Kevin keeps nothing for it. The body's code is shared_login.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: "Several people use this login, so Kevin keeps nothing for it.", code: shared_login}
     KevinBusy:
       description: >
         Kevin can't answer now, and the body's code is kevin_busy. Or the login
@@ -1570,6 +1613,21 @@ components:
           type: array
           description: The events that Kevin says he used, the first one first.
           items: {$ref: "#/components/schemas/Instance"}
+
+    KevinMemory:
+      type: object
+      required: [available, "on"]
+      properties:
+        available:
+          type: boolean
+          description: False when this home server has no inbox. The app then shows no switch.
+        "on": {type: boolean}
+
+    KevinMemoryChange:
+      type: object
+      required: ["on"]
+      properties:
+        "on": {type: boolean}
 
     NewDebugReport:
       type: object
