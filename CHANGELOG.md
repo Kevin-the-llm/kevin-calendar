@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.1](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.20.0...v0.20.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* keep the other Kevin apps signed in after a while ([#60](https://github.com/Kevin-the-llm/kevin-calendar/issues/60)) ([ae483b7](https://github.com/Kevin-the-llm/kevin-calendar/commit/ae483b71ab1d3e4f6a3e37a88a23d8c539d0c955))
+
 ## [0.20.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.19.1...v0.20.0) (2026-12-26)
 
 
