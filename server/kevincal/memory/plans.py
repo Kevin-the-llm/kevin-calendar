@@ -74,6 +74,19 @@ class PlanFinder:
             plans.append(Plan(plan_id, starts, ends, _put_together(event), is_own_words))
         return plans
 
+    def list_day(self, user_id, time_zone, day):
+        """Returns the title and start of all that is on one day. A whole day has
+        only its date as the start."""
+        day_after = day + ONE_DAY
+        instances = self.events.instances.list(
+            user_id, day.isoformat(), day_after.isoformat(), time_zone)
+        calendar_ids = self._list_own_calendars(user_id)
+        plans = []
+        for instance in instances:
+            if instance["calendar_id"] in calendar_ids and _is_plan(instance):
+                plans.append({"title": instance["title"], "start": instance["start"]})
+        return plans
+
     def _list_own_calendars(self, user_id):
         """Returns the calendars whose plans are the person's: those they can
         write in and their subscriptions, but no public holidays."""

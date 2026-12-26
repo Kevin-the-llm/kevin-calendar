@@ -204,6 +204,55 @@ class ReportTest(MemoryTestCase):
         self.assertNotIn("urprise", " ".join(row))
 
 
+
+class ServicePlansTest(MemoryTestCase):
+    PATH = "/v1/service/plans?day=2026-12-26"
+
+    def ask(self, secret="s3cret", address=ALEX_ADDRESS, path=PATH):
+        """Asks like Kevin's morning summary does."""
+        headers = {"X-MCP-Secret": secret, "X-User-Email": address}
+        return self.service.call("GET", path, token=None, headers=headers)
+
+    def test_gives_what_starts_on_that_day(self):
+        self.make_event(rrule="FREQ=DAILY")
+        self.make_event(TRIP_ID, title="Fair", all_day=True, start="2026-12-26",
+                        end="2026-12-27", time_zone=None)
+        status, answer = self.ask()
+        self.assertEqual(status, 200)
+        self.assert_matches_schema(answer, "DayPlans")
+        self.assertCountEqual(answer["plans"], [
+            {"title": "Lunch", "start": "2026-12-26T11:30:00Z"},
+            {"title": "Fair", "start": "2026-12-26"}])
+
+    def test_gives_nothing_while_the_memory_is_off(self):
+        self.make_event()
+        self.fake_inbox.people_with_memory = set()
+        self.assertEqual(self.ask(), (200, {"plans": []}))
+
+    def test_gives_nothing_of_a_stranger(self):
+        self.fake_inbox.people_with_memory = {"stranger@example.com"}
+        self.assertEqual(self.ask(address="stranger@example.com"), (200, {"plans": []}))
+
+    def test_a_calendar_that_someone_only_shows_stays_out(self):
+        self.make_event()
+        self.list_calendars(token="sam")
+        self.call_ok("PUT", f"/v1/calendars/{self.calendar_id}/shares",
+                     {"user_id": SAM.id, "role": "read"})
+        address = SAM.id.removeprefix("u_")
+        self.fake_inbox.people_with_memory = {address}
+        self.assertEqual(self.ask(address=address), (200, {"plans": []}))
+
+    def test_refuses_a_wrong_secret_and_a_login(self):
+        self.assertEqual(self.ask(secret="wrong")[0], 401)
+        self.assertEqual(self.ask(secret="")[0], 401)
+        self.assertEqual(self.service.call("GET", self.PATH)[0], 401)
+
+    def test_needs_an_inbox_and_a_day(self):
+        self.assertEqual(self.ask(path="/v1/service/plans")[0], 400)
+        self.reporter.inbox = None
+        self.assertEqual(self.ask()[0], 404)
+
+
 class SwitchTest(MemoryTestCase):
     def test_turns_the_memory_on_and_off(self):
         self.make_event()

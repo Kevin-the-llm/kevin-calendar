@@ -13,6 +13,7 @@ from . import (
     file_calls,
     google_calls,
     kevin_calls,
+    service_calls,
     share_calls,
     sync_calls,
     validate,
@@ -69,7 +70,8 @@ def put_settings(request):
 
 
 HEALTH_PATH = "/v1/health"
-PATHS_WITHOUT_LOGIN = (HEALTH_PATH, feed_calls.FEED_PATH)
+# service_calls.py looks at a secret instead.
+PATHS_WITHOUT_LOGIN = (HEALTH_PATH, feed_calls.FEED_PATH, service_calls.PLANS_PATH)
 
 # (method, path template, call function)
 ROUTES = [
@@ -85,6 +87,7 @@ ROUTES = [
     *google_calls.ROUTES,
     *kevin_calls.ROUTES,
     *debug_calls.ROUTES,
+    *service_calls.ROUTES,
     *share_calls.ROUTES,
     *sync_calls.ROUTES,
     *zone_calls.ROUTES,
