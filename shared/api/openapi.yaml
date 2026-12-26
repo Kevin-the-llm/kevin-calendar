@@ -890,6 +890,29 @@ paths:
         "404": {$ref: "#/components/responses/Missing"}
         "503": {$ref: "#/components/responses/KevinBusy"}
 
+  /v1/service/plans:
+    get:
+      summary: A person's plans on one day, for Kevin's other services.
+      description: >
+        Not for apps. The caller proves itself with the secret that Kevin's services
+        share, and names the person. Kevin's morning summary uses it. The list is
+        empty while the person has Kevin's memory for the calendar off. 404 means
+        that this home server has no inbox.
+      security: [{kevinService: []}]
+      parameters:
+        - {name: X-User-Email, in: header, required: true, schema: {type: string}}
+        - {name: day, in: query, required: true, schema: {type: string, format: date}}
+      responses:
+        "200":
+          description: What is on that day, in the time zone of the person's settings.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DayPlans"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "503": {$ref: "#/components/responses/KevinBusy"}
+
   /v1/debug-reports:
     post:
       summary: Send the app's own log, to find out what went wrong.
@@ -964,6 +987,7 @@ paths:
 components:
   securitySchemes:
     kevinLogin: {type: http, scheme: bearer}
+    kevinService: {type: apiKey, in: header, name: X-MCP-Secret}
 
   parameters:
     IdempotencyKey:
@@ -1774,6 +1798,21 @@ components:
           type: boolean
           description: False when this home server has no inbox. The app then shows no switch.
         "on": {type: boolean}
+
+    DayPlans:
+      type: object
+      required: [plans]
+      properties:
+        plans:
+          type: array
+          items:
+            type: object
+            required: [title, start]
+            properties:
+              title: {type: string}
+              start:
+                type: string
+                description: A UTC moment, or only the date for a whole day.
 
     KevinMemoryChange:
       type: object

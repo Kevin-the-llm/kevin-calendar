@@ -61,6 +61,17 @@ class PlanReporter:
         self._last_looks.pop(user_id, None)
         return is_on_now
 
+    def list_day(self, user_id, day):
+        """Returns what a person has on one day, for their morning summary.
+
+        Nothing while Kevin may not read their calendar. Raises InboxDown."""
+        if not self.auth.is_owner(user_id):
+            return []
+        settings = self.people.settings(user_id)
+        if not settings.kevin or not self.inbox.is_on(user_id):
+            return []
+        return self.plans.list_day(user_id, settings.time_zone, day)
+
     def _run(self):
         """Works until stop() is called."""
         while not self._is_stopping.wait(SECONDS_BETWEEN_LOOKS):

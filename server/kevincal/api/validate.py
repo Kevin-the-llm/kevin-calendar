@@ -362,6 +362,11 @@ def day_range(query, longest_in_days):
     return first_day, day_after
 
 
+def one_day(query):
+    """Returns the "day" of a query as a date."""
+    return datetime.date.fromisoformat(day("day", _one_value(query, "day")))
+
+
 def search_query(query):
     """Returns (words, (first day, day after the last), calendar id).
 

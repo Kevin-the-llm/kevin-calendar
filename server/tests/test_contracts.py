@@ -18,6 +18,9 @@ WRITING_METHODS = HTTP_METHODS - {"get"}
 IDEMPOTENCY_KEY = {"$ref": "#/components/parameters/IdempotencyKey"}
 PATHS_WITHOUT_LOGIN = {"/v1/health", "/feeds/{token}.ics"}
 
+# Kevin's other services make this call, with a secret.
+SERVICE_PATHS = {"/v1/service/plans"}
+
 CALLS_WITHOUT_KEY = {
     # Doing these again changes nothing.
     ("/v1/import", "post"),
@@ -72,11 +75,14 @@ class ApiFileTest(unittest.TestCase):
                 }
                 OAS30Validator(schema).validate(json.loads(example_file.read_text()))
 
-    def test_every_call_but_two_needs_a_login(self):
+    def test_every_other_call_needs_a_login(self):
         for path, method, operation in list_operations(self.spec):
             with self.subTest(path=path, method=method):
                 if path in PATHS_WITHOUT_LOGIN:
                     self.assertEqual(operation["security"], [])
+                    continue
+                if path in SERVICE_PATHS:
+                    self.assertEqual(operation["security"], [{"kevinService": []}])
                     continue
                 self.assertNotIn("security", operation, "uses the global login")
                 self.assertIn("401", operation["responses"])
