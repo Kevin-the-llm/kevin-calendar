@@ -195,4 +195,15 @@ MIGRATIONS = [
     -- 1 when the person's apps have to start their copy again.
     ALTER TABLE changes ADD COLUMN starts_again INTEGER NOT NULL DEFAULT 0;
     """,
+    """
+    -- Where a person's calendars at Google went. google_key is a blind token of
+    -- Google's id, which is often an email address.
+    CREATE TABLE google_links (
+        user_id TEXT NOT NULL,
+        google_key TEXT NOT NULL,
+        calendar_id TEXT NOT NULL REFERENCES calendars (id) ON DELETE CASCADE,
+        PRIMARY KEY (user_id, google_key)
+    );
+    CREATE INDEX google_links_by_calendar ON google_links (calendar_id);
+    """,
 ]

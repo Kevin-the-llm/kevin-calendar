@@ -89,7 +89,7 @@ def read_calendar(content, file_name=""):
         description=_first_text(found, ("X-WR-CALDESC", "DESCRIPTION"))[:8000],
         time_zone=time_zone,
         colour=read_colour(colour),
-        groups=_group_by_uid(file.events),
+        groups=group_by_uid(file.events),
         zone_blocks=file.time_zones)
 
 
@@ -111,7 +111,7 @@ def _name_of_file(file_name):
     return name.strip() or "Imported"
 
 
-def _group_by_uid(event_blocks):
+def group_by_uid(event_blocks):
     """Returns lists of the events with the same UID: a series and its changed
     occurrences. An event without a UID is alone."""
     groups = {}
