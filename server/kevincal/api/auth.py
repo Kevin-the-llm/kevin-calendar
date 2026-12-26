@@ -62,15 +62,20 @@ def user_id_for(address):
 
 
 def check_chat_url(chat_url):
+    """Checks the address of LibreChat."""
+    check_service_url(chat_url, "KEVINCAL_CHAT_URL")
+
+
+def check_service_url(url, setting):
     """Allows https, or http to a Service that never leaves the cluster."""
-    parts = urllib.parse.urlsplit(chat_url)
+    parts = urllib.parse.urlsplit(url)
     host = parts.hostname or ""
     if parts.scheme == "https" and host:
         return
     if parts.scheme == "http" and host.endswith((".svc", ".svc.cluster.local")):
         return
     raise ValueError(
-        "KEVINCAL_CHAT_URL must be https://, or http:// to a *.svc.cluster.local Service")
+        f"{setting} must be https://, or http:// to a *.svc.cluster.local Service")
 
 
 def open_without_redirects(ca_file=None):

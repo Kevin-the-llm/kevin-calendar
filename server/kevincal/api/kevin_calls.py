@@ -1,8 +1,9 @@
-"""The calls that ask Kevin. They change and keep nothing."""
+"""The calls that ask Kevin, which keep nothing, and the switch for his memory."""
 
 from ..kevin import KevinBusy
+from ..memory import InboxDown, SharedLogin
 from . import validate
-from .errors import kevin_busy, kevin_off
+from .errors import kevin_busy, kevin_off, not_found, shared_login
 
 
 def post_quick_add(request):
@@ -25,6 +26,31 @@ def post_ask(request):
         raise kevin_busy() from None
 
 
+def get_memory(request):
+    """GET /v1/kevin/memory"""
+    reporter = request.services.plan_reporter
+    if reporter.inbox is None:
+        return 200, {"available": False, "on": False}
+    try:
+        return 200, {"available": True, "on": reporter.is_on(request.person.id)}
+    except InboxDown:
+        raise kevin_busy() from None
+
+
+def put_memory(request):
+    """PUT /v1/kevin/memory"""
+    is_on = validate.memory_switch(request.read_json())
+    reporter = request.services.plan_reporter
+    if reporter.inbox is None:
+        raise not_found()
+    try:
+        return 200, {"available": True, "on": reporter.switch(request.person.id, is_on)}
+    except SharedLogin:
+        raise shared_login() from None
+    except InboxDown:
+        raise kevin_busy() from None
+
+
 def _settings_with_kevin(request):
     """Returns the person's settings, unless they switched Kevin off."""
     settings = request.services.people.settings(request.person.id)
@@ -36,4 +62,6 @@ def _settings_with_kevin(request):
 ROUTES = [
     ("POST", "/v1/kevin/quick-add", post_quick_add),
     ("POST", "/v1/kevin/ask", post_ask),
+    ("GET", "/v1/kevin/memory", get_memory),
+    ("PUT", "/v1/kevin/memory", put_memory),
 ]

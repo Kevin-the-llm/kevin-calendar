@@ -58,6 +58,18 @@ class KevinDraft {
   final Set<DraftPart> unsure;
 }
 
+/// The switch for what Kevin remembers of the person's events.
+class KevinMemory {
+  const KevinMemory({required this.isAvailable, required this.isOn});
+
+  factory KevinMemory.fromJson(Map<String, Object?> json) =>
+      KevinMemory(isAvailable: json['available'] as bool, isOn: json['on'] as bool);
+
+  /// False when this home server has no inbox for Kevin.
+  final bool isAvailable;
+  final bool isOn;
+}
+
 /// What Kevin says to a question, and the events that he used.
 class KevinAnswer {
   const KevinAnswer({required this.answer, required this.sources});

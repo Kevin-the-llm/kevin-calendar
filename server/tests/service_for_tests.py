@@ -12,6 +12,8 @@ from kevincal.feeds.subscriber import Subscriber
 from kevincal.housekeeping import Housekeeping
 from kevincal.kevin.choose import EventChooser
 from kevincal.kevin.service import CalendarKevin
+from kevincal.memory.plans import PlanFinder
+from kevincal.memory.reporter import PlanReporter
 from kevincal.metrics import Registry
 from kevincal.models import Person
 from kevincal.store.answers import AnswerStore
@@ -25,6 +27,7 @@ from kevincal.store.exporter import Exporter
 from kevincal.store.feed_tokens import FeedTokenStore
 from kevincal.store.importer import Importer
 from kevincal.store.people import PeopleStore
+from kevincal.store.reported_plans import ReportedPlanStore
 from kevincal.store.series import SeriesStore
 from kevincal.store.shares import ShareStore
 from kevincal.store.subscriptions import SubscriptionStore
@@ -72,13 +75,15 @@ class ServiceForTests:
         events = EventStore(self.database, changes, calendars)
         importer = Importer(self.database, calendars, events)
         subscriptions = SubscriptionStore(self.database, changes)
+        people = PeopleStore(self.database, changes, "Europe/Paris")
+        plans = PlanFinder(self.database, calendars, events, subscriptions)
         metrics = Registry()
         debug_folder = tempfile.TemporaryDirectory()
         test_case.addCleanup(debug_folder.cleanup)
         self.services = Services(
             auth=self.auth,
             database=self.database,
-            people=PeopleStore(self.database, changes, "Europe/Paris"),
+            people=people,
             calendars=calendars,
             shares=ShareStore(self.database, changes, calendars),
             events=events,
@@ -91,6 +96,8 @@ class ServiceForTests:
             changes=changes,
             answers=AnswerStore(self.database),
             kevin=CalendarKevin(None, EventChooser(calendars, events), metrics),
+            plan_reporter=PlanReporter(
+                None, self.auth, people, changes, plans, ReportedPlanStore(self.database)),
             debug_reports=DebugReportStore(debug_folder.name),
             metrics=metrics,
             vpn_networks=parse_networks(DEFAULT_VPN_NETWORKS))

@@ -195,4 +195,15 @@ MIGRATIONS = [
     -- 1 when the person's apps have to start their copy again.
     ALTER TABLE changes ADD COLUMN starts_again INTEGER NOT NULL DEFAULT 0;
     """,
+    """
+    -- The plans that Kevin's inbox has. plan_id is an event, or a series for the
+    -- next time it happens. content_key is a blind token of what was sent.
+    CREATE TABLE reported_plans (
+        user_id TEXT NOT NULL,
+        plan_id TEXT NOT NULL,
+        content_key TEXT NOT NULL,
+        ends TEXT NOT NULL,
+        PRIMARY KEY (user_id, plan_id)
+    );
+    """,
 ]

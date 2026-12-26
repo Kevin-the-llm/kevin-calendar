@@ -224,6 +224,13 @@ class HttpCalendarApi implements CalendarApi {
   );
 
   @override
+  Future<KevinMemory> kevinMemory() => _call('GET', '/v1/kevin/memory', KevinMemory.fromJson);
+
+  @override
+  Future<KevinMemory> changeKevinMemory(bool isOn) =>
+      _call('PUT', '/v1/kevin/memory', KevinMemory.fromJson, body: {'on': isOn});
+
+  @override
   Future<DebugReport> sendDebugReport(NewDebugReport report) => _call(
     'POST',
     '/v1/debug-reports',

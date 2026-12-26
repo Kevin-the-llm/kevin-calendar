@@ -380,6 +380,12 @@ def words_for_kevin(body, name):
     return fields[name], fields["zone"]
 
 
+def memory_switch(body):
+    """Returns whether Kevin's memory should be on."""
+    checks = {"on": switch}
+    return checked_fields(body, checks, required=checks)["on"]
+
+
 def new_debug_report(body):
     """Returns a log that the app sends, with what it says about it."""
     checks = {

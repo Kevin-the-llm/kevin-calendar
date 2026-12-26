@@ -15,6 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ..feeds.subscriber import Subscriber
 from ..kevin.service import CalendarKevin
 from ..logjson import hide_id, log
+from ..memory.reporter import PlanReporter
 from ..metrics import Registry
 from ..store.answers import AnswerStore
 from ..store.calendars import CalendarStore, NotAllowed, NotFound, ReadOnlyCalendar
@@ -59,6 +60,8 @@ CALLS_WITHOUT_KEY = (
     feed_calls.refresh_subscription,
     kevin_calls.post_quick_add,
     kevin_calls.post_ask,
+    # Nobody else could write while this waits for Kevin's inbox.
+    kevin_calls.put_memory,
     debug_calls.post_debug_report,
 )
 
@@ -89,6 +92,7 @@ class Services:
     changes: ChangeStore
     answers: AnswerStore
     kevin: CalendarKevin
+    plan_reporter: PlanReporter
     debug_reports: DebugReportStore
     metrics: Registry
     vpn_networks: list
