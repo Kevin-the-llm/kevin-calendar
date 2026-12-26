@@ -26,6 +26,7 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
     private val channel = MethodChannel(messenger, CHANNEL)
 
     val files = CalendarFiles(context)
+    val googleAccess = GoogleAccess(context)
 
     /** The screen, or null while there is none. */
     var activity: Activity? = null
@@ -103,6 +104,8 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
             "deviceFacts" -> answerFromDisk(result) { describeDevice() }
             "chooseFile" -> chooseFile(result)
             "saveFile" -> saveFile(call, result)
+            "askGoogleForToken" -> askGoogleForToken(result)
+            "forgetGoogleToken" -> forgetGoogleToken(call, result)
             else -> result.notImplemented()
         }
     }
@@ -130,6 +133,22 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
         }
     }
 
+    /** Answers a token, or null when the person said no. */
+    private fun askGoogleForToken(result: MethodChannel.Result) {
+        val screen = activity ?: return result.success(null)
+        googleAccess.askForToken(screen, object : GoogleAccess.Listener {
+            override fun onToken(token: String?) = result.success(token)
+
+            override fun onFailure(error: Exception) = answerFailure(result, error)
+        })
+    }
+
+    private fun forgetGoogleToken(call: MethodCall, result: MethodChannel.Result) {
+        googleAccess.forgetToken(call.argument<String>("token")!!) { error ->
+            if (error == null) result.success(null) else answerFailure(result, error)
+        }
+    }
+
     private fun describeDevice(): Map<String, String> {
         val app = context.packageManager.getPackageInfo(context.packageName, 0)
         return mapOf(
@@ -152,12 +171,17 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
                 val answer = work()
                 mainThread.post { result.success(answer) }
             } catch (error: Exception) {
-                // The class name only: the message could hold private data.
-                val errorName = error.javaClass.simpleName
-                Log.w(TAG, "A call from Dart failed: $errorName")
-                mainThread.post { result.error("platform", errorName, null) }
+                mainThread.post { answerFailure(result, error) }
             }
         }
+    }
+
+    /** Tells Dart that a call failed. */
+    private fun answerFailure(result: MethodChannel.Result, error: Exception) {
+        // The class name only: the message could hold private data.
+        val errorName = error.javaClass.simpleName
+        Log.w(TAG, "A call from Dart failed: $errorName")
+        result.error("platform", errorName, null)
     }
 
     companion object {

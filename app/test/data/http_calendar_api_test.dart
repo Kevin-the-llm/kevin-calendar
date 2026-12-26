@@ -126,6 +126,23 @@ void main() {
     });
   });
 
+  test('Google gets its token in the body, and can want a new one', () async {
+    http.answer(400, '{"error": "Google asks you to sign in again.", "code": "google_sign_in"}');
+
+    await expectLater(
+      api.importGoogleCalendar('lent', 'family@google', 'c_home', startAtEvent: 'b'),
+      throwsA(isA<GoogleSignInNeeded>()),
+    );
+    expect(http.sent.last.url.path, '/v1/google/import');
+    expect(jsonDecode(http.sent.last.body!), {
+      'access_token': 'lent',
+      'google_calendar_id': 'family@google',
+      'calendar_id': 'c_home',
+      'start_at_event': 'b',
+    });
+    expect(await login.hasLogin(), isTrue);
+  });
+
   test('Kevin gets the words and the zone, and says when he is busy', () async {
     http.answer(503, '{"error": "Kevin is busy. Try again in a moment.", "code": "kevin_busy"}');
 

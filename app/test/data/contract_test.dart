@@ -6,6 +6,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevincalendar/data/calendar_file.dart';
 import 'package:kevincalendar/data/debug_report.dart';
+import 'package:kevincalendar/data/google_calendar.dart';
 import 'package:kevincalendar/data/kevin.dart';
 import 'package:kevincalendar/data/models.dart';
 
@@ -71,6 +72,22 @@ void main() {
     expect((report.added, report.updated, report.unchanged, report.skipped), (240, 2, 1, 2));
     expect(report.notes.first.skipped, isTrue);
     expect(report.notes.first.day, DateTime.utc(2019, 5, 6));
+  });
+
+  test('GoogleCalendarList reads its example', () {
+    final answer = _readExample('GoogleCalendarList');
+    final calendars = readList(answer['calendars'], GoogleCalendar.fromJson);
+
+    expect(calendars.first.name, 'Alex');
+    expect(calendars.first.calendarId, isNotNull);
+    expect((calendars.last.colour, calendars.last.calendarId), ('green', null));
+  });
+
+  test('GoogleImportReport reads its example', () {
+    final step = GoogleImportStep.fromJson(_readExample('GoogleImportReport'));
+
+    expect((step.report.done, step.report.total, step.report.skipped), (1200, 3100, 1));
+    expect(step.nextEvent, '4f0ab7c2@google.com');
   });
 
   test('Calendar keeps every field of its examples', () {

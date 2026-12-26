@@ -12,6 +12,7 @@ import 'dates.dart';
 import 'debug_log.dart';
 import 'editor_rows.dart';
 import 'export.dart';
+import 'google_import_screen.dart';
 import 'import_screen.dart';
 import 'setting_rows.dart';
 import 'side_panel.dart';
@@ -121,6 +122,13 @@ class SettingsScreen extends StatelessWidget {
   ];
 
   List<Widget> _buildFileRows(BuildContext context) => [
+    if (googleAccessFor(data).isOffered)
+      EditorRow(
+        icon: Icons.cloud_download_outlined,
+        onTap: () => openGoogleImport(context, data),
+        trailing: const EditorIcon(Icons.chevron_right),
+        child: const Text('Import from Google'),
+      ),
     EditorRow(
       icon: Icons.file_upload_outlined,
       onTap: () => openImport(context, data),

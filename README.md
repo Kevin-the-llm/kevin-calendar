@@ -15,9 +15,9 @@ signing out signs out all of them
 - **Away from home.** The Android app shows its own sealed copy, takes changes, and
   sends them when it is back. It reminds you with the app closed, without any push
   service.
-- **Your calendars.** Bring them in from Google and other apps as files, and take
-  them out the same way. Subscribe to a calendar from a link, or to a country's
-  holidays.
+- **Your calendars.** Bring them in from Google with one tap on Android, or from other
+  apps as files, and take them out as files. Subscribe to a calendar from a link, or
+  to a country's holidays.
 - **Sharing.** People at home can share calendars, and each chooses who sees what.
 - **Kevin.** He fills in an event from a sentence, and answers questions about your
   days, on your own model. He only writes words. You save.
@@ -80,6 +80,29 @@ network. If it is wrong, the whole household shares one limit.
 Kevin's prompts are in `server/kevincal/kevin/prompts/`. After a change to one, run
 `python -m kevincal.kevin.evaluate` where the service runs. It tries made-up cases
 on the real model.
+
+## Import from Google
+
+The Android app's settings have "Import from Google". It needs no computer: Google
+asks the person once, and the app brings in every calendar that they can change
+there. The web app doesn't have it.
+
+Google only answers an app that it knows. Whoever signs the APK registers it once, at
+[console.cloud.google.com](https://console.cloud.google.com):
+
+1. Make a project, and turn on the **Google Calendar API** in it.
+2. In **Google Auth Platform**, make an app with the audience **External**, and publish
+   it (**In production**). In testing, Google ends each permission after 7 days.
+3. Under **Data access**, add the scope
+   `https://www.googleapis.com/auth/calendar.readonly`.
+4. Under **Clients**, make one of the type **Android** with the package name
+   `io.github.kevin_the_llm.kevincalendar` and the SHA-1 of the certificate that signs
+   the APK. `apksigner verify --print-certs` shows it. No key goes into the app.
+
+Until Google has verified the app, it warns each person that it is not, and lets 100
+people in for as long as the project exists.
+
+The home server must be able to reach `www.googleapis.com`.
 
 ## Debug reports
 

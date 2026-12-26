@@ -6,6 +6,7 @@ import 'calendar_api.dart';
 import 'calendar_file.dart';
 import 'days.dart';
 import 'debug_report.dart';
+import 'google_calendar.dart';
 import 'home_http.dart';
 import 'kevin.dart';
 import 'live_connection.dart';
@@ -280,6 +281,34 @@ class HttpCalendarApi implements CalendarApi {
     timeout: _fileTimeout,
   );
 
+  @override
+  Future<List<GoogleCalendar>> googleCalendars(String accessToken) => _call(
+    'POST',
+    '/v1/google/calendars',
+    (answer) => readList(answer['calendars'], GoogleCalendar.fromJson),
+    body: {'access_token': accessToken},
+    timeout: _fileTimeout,
+  );
+
+  @override
+  Future<GoogleImportStep> importGoogleCalendar(
+    String accessToken,
+    String googleCalendarId,
+    String calendarId, {
+    String? startAtEvent,
+  }) => _call(
+    'POST',
+    '/v1/google/import',
+    GoogleImportStep.fromJson,
+    body: {
+      'access_token': accessToken,
+      'google_calendar_id': googleCalendarId,
+      'calendar_id': calendarId,
+      'start_at_event': ?startAtEvent,
+    },
+    timeout: _fileTimeout,
+  );
+
   /// The service takes 200 characters. The ending is not needed.
   String _shortName(CalendarFile file) =>
       file.name.length <= 200 ? file.name : file.name.substring(0, 200);
@@ -397,10 +426,9 @@ class HttpCalendarApi implements CalendarApi {
     if (answer is! Map<String, Object?>) throw const NotHome();
     final isRefused = response.status >= 400 && response.status != 409;
     if (isRefused) {
-      throw CalendarRefused(
-        answer['error'] as String? ?? "That didn't work. Try again.",
-        isTemporary: response.status >= 500,
-      );
+      final message = answer['error'] as String? ?? "That didn't work. Try again.";
+      if (answer['code'] == 'google_sign_in') throw GoogleSignInNeeded(message);
+      throw CalendarRefused(message, isTemporary: response.status >= 500);
     }
     return answer;
   }

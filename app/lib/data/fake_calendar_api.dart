@@ -6,10 +6,12 @@ import 'days.dart';
 import 'demo_events.dart';
 import 'demo_kevin.dart';
 import 'demo_files.dart';
+import 'demo_google.dart';
 import 'demo_series.dart';
 import 'demo_shares.dart';
 import 'demo_subscriptions.dart';
 import 'event_draft.dart';
+import 'google_calendar.dart';
 import 'home_http.dart';
 import 'live_connection.dart';
 import 'debug_report.dart';
@@ -43,6 +45,9 @@ class FakeCalendarApi implements CalendarApi {
   }
 
   final _shares = DemoShares();
+
+  /// Where each calendar of the demo's Google went.
+  final _googleTargets = <String, String>{};
 
   /// The tests set these to see what the app asks the person.
   bool offersFamily = false;
@@ -134,6 +139,36 @@ class FakeCalendarApi implements CalendarApi {
     _checkHome();
     final demoFile = DemoFile.read(file, _settings.timeZone);
     return [FoundCalendar(name: demoFile.name, eventCount: demoFile.events.length)];
+  }
+
+  @override
+  Future<List<GoogleCalendar>> googleCalendars(String accessToken) async {
+    _checkHome();
+    return [
+      for (final googleCalendar in demoGoogleCalendars)
+        GoogleCalendar(
+          googleCalendarId: googleCalendar.googleCalendarId,
+          name: googleCalendar.name,
+          colour: googleCalendar.colour,
+          calendarId: _googleTargets[googleCalendar.googleCalendarId],
+        ),
+    ];
+  }
+
+  @override
+  Future<GoogleImportStep> importGoogleCalendar(
+    String accessToken,
+    String googleCalendarId,
+    String calendarId, {
+    String? startAtEvent,
+  }) async {
+    _checkHome();
+    final isFirstTime = !_googleTargets.containsKey(googleCalendarId);
+    _googleTargets[googleCalendarId] = calendarId;
+    if (!isFirstTime) return const GoogleImportStep(ImportReport(done: 1, total: 1, unchanged: 1));
+    final event = makeDemoGoogleEvent(googleCalendarId, calendarId, _now());
+    _events[event.id] = event;
+    return const GoogleImportStep(ImportReport(done: 1, total: 1, added: 1));
   }
 
   @override

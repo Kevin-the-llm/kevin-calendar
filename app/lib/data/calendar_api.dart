@@ -2,6 +2,7 @@
 // calendar service. FakeCalendarApi powers the demo and the tests.
 import 'calendar_file.dart';
 import 'debug_report.dart';
+import 'google_calendar.dart';
 import 'kevin.dart';
 import 'live_connection.dart';
 import 'models.dart';
@@ -18,6 +19,11 @@ class CalendarRefused implements Exception {
 
   /// True when the same call can work later, like after a restart.
   final bool isTemporary;
+}
+
+/// Google refused the access token. The person's Kevin login is fine.
+class GoogleSignInNeeded extends CalendarRefused {
+  const GoogleSignInNeeded(super.message);
 }
 
 /// The event was changed or deleted elsewhere since the person opened it.
@@ -158,6 +164,20 @@ abstract class CalendarApi {
     CalendarFile file,
     Map<int, String> calendarIds, {
     required int startAt,
+  });
+
+  /// The person's calendars at Google that they can change. [accessToken] is from
+  /// Google's sign-in. This and the next call throw [GoogleSignInNeeded] when
+  /// Google refuses it.
+  Future<List<GoogleCalendar>> googleCalendars(String accessToken);
+
+  /// Brings in the events of one of [googleCalendars]. When the answer has a next
+  /// event, call it again with that as [startAtEvent].
+  Future<GoogleImportStep> importGoogleCalendar(
+    String accessToken,
+    String googleCalendarId,
+    String calendarId, {
+    String? startAtEvent,
   });
 
   /// One calendar as an .ics file.
