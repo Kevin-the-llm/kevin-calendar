@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.21.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.20.2...v0.21.0) (2026-12-26)
+
+
+### Features
+
+* let the home server read calendars from Google ([#66](https://github.com/Kevin-the-llm/kevin-calendar/issues/66)) ([b778263](https://github.com/Kevin-the-llm/kevin-calendar/commit/b778263ee73f7737d1ba306f8d6cd0ea860e118e))
+
 ## [0.20.2](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.20.1...v0.20.2) (2026-12-26)
 
 
