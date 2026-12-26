@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.20.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.19.1...v0.20.0) (2026-12-26)
+
+
+### Features
+
+* open signed in when another Kevin app on the phone is ([#58](https://github.com/Kevin-the-llm/kevin-calendar/issues/58)) ([66e08e0](https://github.com/Kevin-the-llm/kevin-calendar/commit/66e08e02858b61b59b87738599fb203c6a1d5d6a))
+
 ## [0.19.1](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.19.0...v0.19.1) (2026-12-25)
 
 
