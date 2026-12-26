@@ -38,7 +38,7 @@ class CalendarApiTestCase(unittest.TestCase):
     def list_calendars(self, token="alex"):
         return self.call_ok("GET", "/v1/calendars", schema="CalendarList", token=token)["calendars"]
 
-    def make_event(self, event_id=LUNCH_ID, **fields):
+    def make_event(self, event_id=LUNCH_ID, token="alex", **fields):
         event = {
             "id": event_id,
             "calendar_id": self.calendar_id,
@@ -49,7 +49,7 @@ class CalendarApiTestCase(unittest.TestCase):
             "time_zone": "Europe/Paris",
         }
         event.update(fields)
-        return self.call_ok("POST", "/v1/events", event, schema="Event")
+        return self.call_ok("POST", "/v1/events", event, schema="Event", token=token)
 
     def list_titles(self, first_day, day_after, token="alex"):
         path = f"/v1/instances?from={first_day}&to={day_after}"

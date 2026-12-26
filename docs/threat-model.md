@@ -33,6 +33,15 @@ reads events only when a person asks him something, and only those that the pers
 see. That runs on your own model; nothing goes to a cloud AI. Questions and answers
 are not kept.
 
+Kevin's memory is off until a person turns it on. Then the service sends their events of
+the next 60 days to Kevin's inbox on the same home server: the title, place, description
+and times. It leaves out calendars that others only show them, private events of others,
+public holidays, and what happens more often than once a week. The inbox checks each
+event for orders and secrets, and deletes its words once Kevin has read them, after a
+week at the latest. An event counts as the person's own words only when nobody else ever
+changed it, so what others wrote needs the person's yes before Kevin keeps it. The secret for the inbox lets this service speak for every person
+there, so whoever takes over the service could read and change what Kevin remembers.
+
 ## Debug reports
 
 The app's log says what the app did, like `call path=/v1/sync status=200`, with stack

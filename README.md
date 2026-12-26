@@ -20,7 +20,8 @@ signing out signs out all of them
   to a country's holidays.
 - **Sharing.** People at home can share calendars, and each chooses who sees what.
 - **Kevin.** He fills in an event from a sentence, and answers questions about your
-  days, on your own model. He only writes words. You save.
+  days, on your own model. He only writes words. You save. If you turn on Kevin's
+  memory, he also reads your coming events and reminds you of what to bring.
 
 Not there yet: inviting guests, finding a time that suits everyone, tasks, and
 calendar apps that connect with CalDAV.
@@ -59,6 +60,7 @@ Every setting is an environment variable.
 | `KEVINCAL_DB` | The store's file, default `/data/kevincal.db` |
 | `KEVINCAL_TZ` | The time zone of people who never picked one, default `TZ`, then UTC |
 | `KEVINCAL_LIBRECHAT_EMAIL`, `KEVINCAL_LIBRECHAT_PASSWORD` | Optional: the service's own LibreChat login, to ask Kevin. Its `calendar-helper` entry must have no tools. Without them all but Kevin works |
+| `KEVINCAL_INBOX_URL`, `KEVINCAL_INBOX_SECRET` | Optional: kevin-server's inbox, and the secret its services share (`MCP_TRUSTED_SECRET`). Then each person can turn on Kevin's memory, and he gets their coming events. `https://`, or `http://` to a Service inside the cluster |
 | `KEVINCAL_DEBUG_DIR` | Where the app's debug reports are kept, default `debug-reports` next to the store's file |
 | `KEVINCAL_VPN_NETS` | Your VPN's client networks, so the app can say how it connected |
 | `KEVINCAL_LOG_KEY` | Optional: the key that hides ids in the logs, so they match across restarts |

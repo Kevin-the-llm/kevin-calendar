@@ -399,6 +399,20 @@ class FakeCalendarApi implements CalendarApi {
     analysis: 'This is the demo, so nothing was sent. The log shows no error.',
   );
 
+  bool _kevinRemembers = false;
+
+  @override
+  Future<KevinMemory> kevinMemory() async {
+    _checkHome();
+    return KevinMemory(isAvailable: true, isOn: _kevinRemembers);
+  }
+
+  @override
+  Future<KevinMemory> changeKevinMemory(bool isOn) {
+    _kevinRemembers = isOn;
+    return kevinMemory();
+  }
+
   @override
   Future<KevinDraft> quickAdd(String sentence, String timeZone) async {
     _checkHome();

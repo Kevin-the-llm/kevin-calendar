@@ -206,4 +206,21 @@ MIGRATIONS = [
     );
     CREATE INDEX google_links_by_calendar ON google_links (calendar_id);
     """,
+    """
+    -- The plans that Kevin's inbox has. plan_id is an event, or a series for the
+    -- next time it happens. content_key is a blind token of what was sent.
+    CREATE TABLE reported_plans (
+        user_id TEXT NOT NULL,
+        plan_id TEXT NOT NULL,
+        content_key TEXT NOT NULL,
+        ends TEXT NOT NULL,
+        PRIMARY KEY (user_id, plan_id)
+    );
+
+    -- Who wrote an event, if that was one person of this household.
+    CREATE TABLE event_authors (
+        event_id TEXT PRIMARY KEY REFERENCES events (id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL
+    );
+    """,
 ]

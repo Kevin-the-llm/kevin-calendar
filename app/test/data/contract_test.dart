@@ -38,6 +38,12 @@ void main() {
     expect(Settings.fromJson(example).toJson(), example);
   });
 
+  test('KevinMemory reads its example', () {
+    final memory = KevinMemory.fromJson(_readExample('KevinMemory'));
+
+    expect((memory.isAvailable, memory.isOn), (true, true));
+  });
+
   test('Changes reads its example', () {
     final example = _readExample('Changes');
     final changes = Changes.fromJson(example);

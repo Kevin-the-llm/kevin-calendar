@@ -193,6 +193,12 @@ abstract class CalendarApi {
   /// Asks Kevin about the person's calendar.
   Future<KevinAnswer> askKevin(String question, String timeZone);
 
+  /// Whether Kevin remembers things from the person's events.
+  Future<KevinMemory> kevinMemory();
+
+  /// Lets Kevin remember, or stops him. Returns the switch as it is now.
+  Future<KevinMemory> changeKevinMemory(bool isOn);
+
   /// Sends the app's log home, where Kevin looks at it.
   Future<DebugReport> sendDebugReport(NewDebugReport report);
 

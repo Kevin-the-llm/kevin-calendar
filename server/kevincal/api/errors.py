@@ -40,6 +40,12 @@ def kevin_off():
     return ApiError(403, "You switched Kevin off.", code="kevin_off")
 
 
+def shared_login():
+    """Kevin's memory can't be on for a login that several people use."""
+    return ApiError(
+        403, "Several people use this login, so Kevin keeps nothing for it.", code="shared_login")
+
+
 def kevin_busy():
     """Kevin can't answer, and everything else still works."""
     return ApiError(

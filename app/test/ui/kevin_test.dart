@@ -1,10 +1,14 @@
 // Kevin's help, on both sizes. The demo has answers of its own.
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kevincalendar/data/fake_calendar_api.dart';
+import 'package:kevincalendar/data/kevin.dart';
 import 'package:kevincalendar/ui/ask_kevin.dart';
+import 'package:kevincalendar/ui/editor_rows.dart';
 import 'package:kevincalendar/ui/event_details.dart';
 import 'package:kevincalendar/ui/event_editor.dart';
 import 'package:kevincalendar/ui/kevin_help.dart';
+import 'package:kevincalendar/ui/memory_switch.dart';
 import 'package:kevincalendar/ui/quick_create.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -118,4 +122,33 @@ void main() {
     await tapOn(tester, find.byTooltip('Create event'));
     expect(find.text('Let Kevin fill this in'), findsNothing);
   });
+
+  testWidgets("Kevin's memory is off until the person turns it on", (tester) async {
+    await openDemo(tester, phoneSize);
+    await openSettings(tester);
+    final memorySwitch = find.widgetWithText(EditorSwitch, "Kevin's memory");
+    expect(tester.widget<EditorSwitch>(memorySwitch).value, isFalse);
+
+    await tapOn(tester, memorySwitch);
+    expect(tester.widget<EditorSwitch>(memorySwitch).value, isTrue);
+
+    await tapOn(tester, find.byTooltip('Back'));
+    await openSettings(tester);
+    expect(tester.widget<EditorSwitch>(memorySwitch).value, isTrue);
+
+    await tapOn(tester, find.widgetWithText(EditorSwitch, 'Kevin'));
+    expect(memorySwitch, findsNothing);
+  });
+
+  testWidgets('a server without an inbox shows no switch', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: MemorySwitch(api: _ApiWithoutInbox())));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(EditorSwitch), findsNothing);
+  });
+}
+
+class _ApiWithoutInbox extends FakeCalendarApi {
+  @override
+  Future<KevinMemory> kevinMemory() async => const KevinMemory(isAvailable: false, isOn: false);
 }

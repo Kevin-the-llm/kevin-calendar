@@ -14,6 +14,7 @@ import 'editor_rows.dart';
 import 'export.dart';
 import 'google_import_screen.dart';
 import 'import_screen.dart';
+import 'memory_switch.dart';
 import 'setting_rows.dart';
 import 'side_panel.dart';
 import 'widgets.dart';
@@ -59,6 +60,7 @@ class SettingsScreen extends StatelessWidget {
                   const SettingsHeading('General'),
                   EditorCard(rows: _buildGeneralRows(context)),
                   const SizedBox(height: 24),
+                  if (data.settings.kevin) MemorySwitch(api: data.api),
                   const SettingsHeading('Calendars'),
                   EditorCard(rows: _buildCalendarRows(context)),
                   const SizedBox(height: 24),

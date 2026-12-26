@@ -157,6 +157,16 @@ void main() {
     expect(await login.hasLogin(), isTrue);
   });
 
+  test("the switch for Kevin's memory goes home", () async {
+    http.answer(200, '{"available": true, "on": true}');
+
+    final memory = await api.changeKevinMemory(true);
+
+    expect(memory.isOn, isTrue);
+    expect((http.sent.last.method, http.sent.last.url.path), ('PUT', '/v1/kevin/memory'));
+    expect(jsonDecode(http.sent.last.body!), {'on': true});
+  });
+
   test('an exported file is not read as JSON', () async {
     http.answer(200, 'BEGIN:VCALENDAR');
 
