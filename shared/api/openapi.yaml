@@ -787,7 +787,9 @@ paths:
       description: >
         While it is on, the service sends the person's coming events to Kevin's
         inbox on the same home server. He saves facts and sets reminders from them.
-        The inbox keeps the switch, so it is the same on all of the person's devices.
+        It is off until the person turns it on. The inbox keeps the switch, so it is
+        the same on all of the person's devices. For a login that several people use
+        it is always off, and turning it on is a 403.
       responses:
         "200":
           description: The switch.
@@ -801,6 +803,7 @@ paths:
       description: >
         Off deletes what he has not read yet. Memories and reminders that are there
         stay. Doing it again changes nothing. So this call takes no Idempotency-Key.
+        404 means that this home server has no inbox, so available is false.
       requestBody:
         required: true
         content:
@@ -997,7 +1000,9 @@ components:
             For the app to act on, where one status can mean two things.
             login_check_down: the service couldn't check the login. kevin_busy:
             only Kevin can't answer, and all else works. kevin_off: the person
-            switched him off. More may be added; treat an unknown code as absent.
+            switched him off. shared_login: several people use this login, so
+            Kevin keeps nothing for it. More may be added; treat an unknown code
+            as absent.
 
     Person:
       type: object

@@ -22,9 +22,9 @@ CALLS_WITHOUT_KEY = {
     # Doing these again changes nothing.
     ("/v1/import", "post"),
     ("/v1/subscriptions/{id}/refresh", "post"),
+    ("/v1/kevin/memory", "put"),
     # This reads another server, and nobody else could write until it answers.
     ("/v1/subscriptions", "post"),
-    ("/v1/kevin/memory", "put"),
     # The answer has a secret in it, which must not be kept.
     ("/v1/calendars/{id}/feed", "post"),
     # These keep nothing.
