@@ -8,8 +8,8 @@ import 'days.dart';
 import 'debug_report.dart';
 import 'home_http.dart';
 import 'kevin.dart';
-import 'kevin_login.dart';
 import 'live_connection.dart';
+import 'login.dart';
 import 'models.dart';
 
 const _timeout = Duration(seconds: 30);
@@ -30,7 +30,7 @@ class HttpCalendarApi implements CalendarApi {
   /// Like "https://calendar.example.com", with no slash at the end.
   final String base;
   final HomeHttp http;
-  final KevinLogin login;
+  final Login login;
 
   @override
   Future<Me> me() => _call('GET', '/v1/me', Me.fromJson);

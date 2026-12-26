@@ -24,6 +24,7 @@ class SignInScreen extends StatefulWidget {
     required this.asksAddress,
     required this.cas,
     this.onUsePhoneCas,
+    this.borrowProblem,
   });
 
   final SignIn onSignIn;
@@ -36,6 +37,9 @@ class SignInScreen extends StatefulWidget {
 
   /// Null hides the switch, on the web.
   final UsePhoneCas? onUsePhoneCas;
+
+  /// Why the login of another Kevin app could not be used, or null.
+  final String? borrowProblem;
 
   @override
   State<SignInScreen> createState() => _SignInScreenState();
@@ -107,6 +111,7 @@ class _SignInScreenState extends State<SignInScreen> {
   @override
   Widget build(BuildContext context) {
     final onUsePhoneCas = widget.onUsePhoneCas;
+    final problem = _problem ?? widget.borrowProblem;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -120,7 +125,7 @@ class _SignInScreenState extends State<SignInScreen> {
                 children: [
                   const _Welcome(),
                   _buildFields(),
-                  if (_problem != null) _ProblemText(_problem!),
+                  if (problem != null) _ProblemText(problem),
                   AccentButton(
                     label: _isSigningIn ? 'Signing in…' : 'Sign in',
                     onPressed: _isSigningIn ? null : _signIn,

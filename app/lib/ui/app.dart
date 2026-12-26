@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:kevin_shared_login/kevin_shared_login.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_data.dart';
@@ -55,6 +56,19 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
   /// A calendar file that another app shared before the person signed in.
   CalendarFile? _waitingFile;
 
+  /// Asking the other Kevin apps for a login. True when this app then opened.
+  Future<bool>? _borrowing;
+
+  /// Why another app's login could not be used, for the sign-in screen.
+  String? _borrowProblem;
+
+  /// True from the start until the other apps have answered for the first time.
+  /// The sign-in screen would only flash by.
+  bool _isFirstLook = false;
+
+  /// Meanwhile another app can still have a login, which must not come back.
+  bool _isSigningOut = false;
+
   late final AppLifecycleListener _lifecycle;
 
   /// False while the phone runs this without a screen, for SyncJob.kt.
@@ -69,7 +83,13 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
     _isVisible = !onAndroid || _isOnScreen(WidgetsBinding.instance.lifecycleState);
     _lifecycle = AppLifecycleListener(onStateChange: _changeVisibility);
     if (onAndroid) platformChannel.setMethodCallHandler(_answerAndroid);
-    if (widget.isSignedIn) _open(_makeHomeData());
+    unawaited(widget.home.sharedLogin?.startLending(_makeLender()));
+    if (widget.isSignedIn) {
+      _open(_makeHomeData());
+    } else {
+      _isFirstLook = widget.home.sharedLogin != null;
+      _lookForLogin();
+    }
   }
 
   @override
@@ -92,6 +112,7 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
     if (isVisible) {
       unawaited(_data?.resume());
       unawaited(_askForNoticesOnce());
+      _lookForLogin();
     } else {
       _data?.pause();
     }
@@ -146,7 +167,7 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
   /// The person's own calendar.
   CalendarData _makeHomeData() => CalendarData(
     widget.home.api!,
-    onSignInNeeded: _showSignIn,
+    onSignInNeeded: _askForLogin,
     cache: widget.home.cache,
     now: widget.now,
   );
@@ -154,6 +175,7 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
   /// Loads a calendar, and starts reminding of what is in it.
   void _open(CalendarData data) {
     _data = data;
+    _borrowProblem = null;
     unawaited(data.start(listens: _isVisible));
     // The demo must not ring once it is closed.
     final ringer = onAndroid && !_isDemo ? const AndroidRinger() : PageRinger(now: widget.now);
@@ -180,7 +202,40 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
     if (await readNoticeState() == NoticeState.canAsk) await askForNotices();
   }
 
+  /// Opens the calendar with the login of another Kevin app, if there is one.
+  /// Only while the person looks at the app: after a sign-out of all the apps,
+  /// one in the background must not find a login that is about to end.
+  void _lookForLogin() {
+    if (!_isVisible || _isSigningOut || _data != null || _borrowing != null) return;
+    if (widget.home.sharedLogin == null) return;
+    _borrowing = _borrowLogin().whenComplete(() => _borrowing = null);
+  }
+
+  Future<bool> _borrowLogin() async {
+    final result = await widget.home.borrowLogin();
+    // The person can have started the demo meanwhile.
+    if (!mounted || _data != null) return false;
+    setState(() {
+      _isFirstLook = false;
+      _borrowProblem = _wordsForBorrowing(result);
+      if (result == BorrowResult.borrowed) _open(_makeHomeData());
+    });
+    return result == BorrowResult.borrowed;
+  }
+
+  String? _wordsForBorrowing(BorrowResult result) => switch (result) {
+    BorrowResult.borrowed || BorrowResult.nothing => null,
+    BorrowResult.notHome =>
+      "You are signed in to another Kevin app, but Kevin can't be reached. Are you at home or on "
+          'the VPN?',
+    BorrowResult.notAllowed =>
+      "The account of your other Kevin apps can't use $appTitle. Sign in with another one.",
+  };
+
   Future<void> _signIn(String typedAddress, String email, String password) async {
+    // Two logins at the same time would mix up whose calendar is kept.
+    final hasBorrowed = await _borrowing ?? false;
+    if (hasBorrowed) return;
     await widget.home.signIn(typedAddress, email, password);
     if (mounted) setState(() => _open(_makeHomeData()));
   }
@@ -190,17 +245,53 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
     setState(() => _open(CalendarData(api, onSignInNeeded: _showSignIn, now: widget.now)));
   }
 
+  /// Signs out this app and the other Kevin apps on the phone.
   Future<void> _signOut() async {
-    if (!await _agreesToLoseChanges()) return;
+    if (_isDemo) {
+      _showSignIn();
+      return;
+    }
+    final sharedLogin = widget.home.sharedLogin;
+    final otherCount = await sharedLogin?.countOtherWaitingChanges() ?? 0;
+    if (!await _agreesToLoseChanges(otherCount)) return;
+    _isSigningOut = true;
+    await _signOutHere();
+    final stillSignedIn = await sharedLogin?.signOutOthers() ?? const [];
+    _isSigningOut = false;
+    if (stillSignedIn.isEmpty || !mounted) return;
+    showMessage(
+      _navigatorKey.currentContext!,
+      'Another Kevin app did not answer. Open it to sign out there too.',
+    );
+  }
+
+  Future<void> _signOutHere() async {
     // Before the phone forgets its reminders, so that none are planned again.
     _reminderWatch?.stop();
-    if (!_isDemo) await widget.home.signOut();
+    await widget.home.signOut();
     _showSignIn();
   }
 
-  /// Asks before a sign-out wipes changes that home doesn't have.
-  Future<bool> _agreesToLoseChanges() async {
-    final waitingCount = _data?.waitingCount ?? 0;
+  /// How this app answers the other Kevin apps.
+  LoginLender _makeLender() => LoginLender(
+    lend: widget.home.lendLogin,
+    countWaitingChanges: () async => _isDemo ? 0 : _data?.waitingCount ?? 0,
+    signOut: _signOutForOtherApp,
+  );
+
+  Future<void> _signOutForOtherApp() async {
+    await _borrowing;
+    // The demo has no login to end.
+    if (_data == null || _isDemo) return;
+    _isSigningOut = true;
+    await _signOutHere();
+    _isSigningOut = false;
+  }
+
+  /// Asks before a sign-out wipes changes that home doesn't have, here or in
+  /// the other Kevin apps.
+  Future<bool> _agreesToLoseChanges(int otherCount) async {
+    final waitingCount = (_data?.waitingCount ?? 0) + otherCount;
     if (waitingCount == 0) return true;
     final changes = waitingCount == 1 ? 'A change was' : '$waitingCount changes were';
     return askYesOrNo(
@@ -209,6 +300,12 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
       yes: 'Sign out',
       no: 'Stay signed in',
     );
+  }
+
+  /// The login has expired. Another Kevin app may have a newer one.
+  void _askForLogin() {
+    _showSignIn();
+    _lookForLogin();
   }
 
   /// Closes every screen and goes back to sign-in.
@@ -244,7 +341,7 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
       theme: calendarTheme(Brightness.light),
       darkTheme: calendarTheme(Brightness.dark),
       themeMode: _themeMode,
-      builder: (context, child) => SignInNeeded(onSignInNeeded: _showSignIn, child: child!),
+      builder: (context, child) => SignInNeeded(onSignInNeeded: _askForLogin, child: child!),
       home: _buildFirstScreen(),
     ),
   );
@@ -252,11 +349,13 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
   Widget _buildFirstScreen() {
     final data = _data;
     if (data == null) {
+      if (_isFirstLook) return const Scaffold(body: Center(child: CircularProgressIndicator()));
       return SignInScreen(
         onSignIn: _signIn,
         onDemo: _startDemo,
         asksAddress: !kIsWeb,
         cas: widget.home.cas,
+        borrowProblem: _borrowProblem,
         onUsePhoneCas: kIsWeb ? null : widget.home.usePhoneCas,
       );
     }

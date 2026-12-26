@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_data.dart';
+import '../data/fake_calendar_api.dart';
+import '../platform/channel.dart';
 import '../platform/notices.dart';
 import 'add_calendar.dart';
 import 'calendar_settings.dart';
@@ -87,6 +89,10 @@ class SettingsScreen extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: OutlinedButton(onPressed: onSignOut, child: const Text('Sign out')),
                   ),
+                  if (_sharesLogin) ...[
+                    const SizedBox(height: 8),
+                    const SmallText('This also signs out the other Kevin apps on this phone.'),
+                  ],
                 ],
               ),
             ),
@@ -95,6 +101,9 @@ class SettingsScreen extends StatelessWidget {
       ),
     ),
   );
+
+  /// The demo has no login, and a browser doesn't share one.
+  bool get _sharesLogin => onAndroid && data.api is! FakeCalendarApi;
 
   List<Widget> _buildCalendarRows(BuildContext context) => [
     for (final calendar in data.calendars)

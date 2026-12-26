@@ -21,6 +21,7 @@ What Kevin Calendar protects, from whom, and what it can't protect.
 | A hostile subscription address | Use the server to reach the home network | Https and public addresses only, checked at every redirect and pinned for the connection. Hosts at home need `KEVINCAL_HOST_ALLOWLIST` |
 | Hostile words in an event | Run code, load something from the internet, or make Kevin do something | Flutter draws them as plain text: no web view, no remote pictures. For Kevin they are fenced data, his entry has no tools, code checks each date he gives, and a person saves |
 | A stolen phone | Read the kept events, or reminders on the lock screen | The copy and the list of alarms are sealed with a key in the Android Keystore. A locked phone shows that there is a reminder and not its title, unless Android's settings allow it. The Kevin login can be revoked in LibreChat |
+| Another app on the phone | Ask for the login, or pose as a Kevin app and lend a false one | Both sides check that the other is a known Kevin app signed with the same key. What is lent is a token that lasts 15 minutes by default; only the Kevin app gets the renewal key too, for its pictures |
 | A stolen backup disk | Read the store | The words of events and calendars, and the addresses of subscriptions, are sealed with AES-256-GCM. The key is in a Kubernetes Secret, not in the backup |
 | Someone with the server's logs | Learn what people do | Logs and metrics hold the kind of call and hashed ids. Never titles, places or addresses |
 
