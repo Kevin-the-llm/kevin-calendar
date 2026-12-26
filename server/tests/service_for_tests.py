@@ -23,6 +23,7 @@ from kevincal.store.debug_reports import DebugReportStore
 from kevincal.store.events import EventStore
 from kevincal.store.exporter import Exporter
 from kevincal.store.feed_tokens import FeedTokenStore
+from kevincal.store.google_links import GoogleLinkStore
 from kevincal.store.importer import Importer
 from kevincal.store.people import PeopleStore
 from kevincal.store.series import SeriesStore
@@ -88,6 +89,8 @@ class ServiceForTests:
             subscriptions=subscriptions,
             subscriber=Subscriber(calendars, subscriptions, importer, fetcher=None, metrics=metrics),
             feed_tokens=FeedTokenStore(self.database, changes, calendars),
+            google=None,
+            google_links=GoogleLinkStore(self.database, calendars),
             changes=changes,
             answers=AnswerStore(self.database),
             kevin=CalendarKevin(None, EventChooser(calendars, events), metrics),
