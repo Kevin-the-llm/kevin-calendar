@@ -97,7 +97,7 @@ class SeriesStore:
         changed_occurrence = dataclasses.replace(
             changed, id=str(uuid.uuid4()), revision=1, rrule=None, exdates=(), rdates=(),
             series_id=series.id, recurrence_id=recurrence_id)
-        self.events.write(changed_occurrence, field_revisions={})
+        self.events.write(changed_occurrence, field_revisions={}, author_id=self._find_author(user_id, series))
         return changed_occurrence
 
     def _require_not_changed_by_itself(self, user_id, series_id, recurrence_id):
@@ -133,8 +133,9 @@ class SeriesStore:
             changed, id=str(uuid.uuid4()), revision=1, rrule=rule,
             exdates=_shift_all(later_exdates, shift, changed.all_day),
             rdates=_shift_all(later_rdates, shift, changed.all_day))
+        author_id = self._find_author(user_id, series)
         self._end_series(user_id, series_row, recurrence_id)
-        self.events.write(new_series, field_revisions={})
+        self.events.write(new_series, field_revisions={}, author_id=author_id)
         self.events.reminders.copy(series.id, new_series.id)
         self.events.origins.copy_extra(series.id, new_series.id)
         self._change_occurrences(user_id, series, new_series, shift, first=recurrence_id)
@@ -185,7 +186,9 @@ class SeriesStore:
             own_fields.update(
                 rrule=None, exdates=(), rdates=(), calendar_id=new_series.calendar_id,
                 series_id=new_series.id, recurrence_id=new_recurrence_id, revision=event.revision + 1)
-            self.events.write(dataclasses.replace(new_occurrence, **own_fields), field_revisions={})
+            self.events.write(
+                dataclasses.replace(new_occurrence, **own_fields), field_revisions={},
+                author_id=self._find_author(user_id, new_series))
 
     def delete(self, user_id, series_id, scope, recurrence_id):
         """Deletes what scope says."""
@@ -210,6 +213,11 @@ class SeriesStore:
             _require_occurrence(series, recurrence_id)
             exdates = tuple(exdate for exdate in series.exdates if exdate != recurrence_id)
             return self.events.replace(user_id, row, dataclasses.replace(series, exdates=exdates))
+
+    def _find_author(self, user_id, series):
+        """Returns the person if they wrote all of a series, else None: an event
+        that is made from it has the words of the series."""
+        return user_id if self.events.authors.is_only_author(user_id, series.id) else None
 
     def _end_series(self, user_id, series_row, recurrence_id):
         """Ends a series before an occurrence."""

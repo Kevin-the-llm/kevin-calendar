@@ -63,9 +63,15 @@ class PlanFinder:
                 coming.setdefault(plan_id, []).append((starts, ends, instance))
         plans = []
         for plan_id, times in coming.items():
-            if not _is_routine(times):
-                starts, ends, instance = times[0]
-                plans.append(self._make_plan(user_id, plan_id, starts, ends, instance))
+            if _is_routine(times):
+                continue
+            starts, ends, instance = times[0]
+            event = self.events.get(user_id, instance["event_id"])
+            is_own_words = self.events.authors.is_only_author(user_id, event.id)
+            is_secret = event.visibility == "private" and not is_own_words
+            if is_secret and self._has_other_writers(user_id, event.calendar_id):
+                continue
+            plans.append(Plan(plan_id, starts, ends, _put_together(event), is_own_words))
         return plans
 
     def _list_own_calendars(self, user_id):
@@ -80,29 +86,22 @@ class PlanFinder:
                 calendar_ids.add(calendar_id)
         return calendar_ids
 
-    def _make_plan(self, user_id, plan_id, starts, ends, instance):
-        """Puts the words of an event together for Kevin."""
-        event = self.events.get(user_id, instance["event_id"])
-        lines = [event.title]
-        if event.location:
-            lines.append("Place: " + event.location)
-        if event.description:
-            lines.append(event.description)
-        text = "\n".join(lines)[:MOST_LETTERS]
-        return Plan(plan_id, starts, ends, text, self._is_own_words(event))
-
-    def _is_own_words(self, event):
-        """Returns whether nobody else can have written the event."""
-        if self.subscriptions.find(event.calendar_id) is not None:
-            return False
+    def _has_other_writers(self, user_id, calendar_id):
+        """Returns whether an event of a calendar can be somebody else's."""
         rows = self.database.rows(
-            "SELECT role FROM calendar_users WHERE calendar_id = ?", (event.calendar_id,))
-        writers = [row for row in rows if row["role"] in ROLES_THAT_WRITE]
-        if len(writers) > 1:
-            return False
-        origin = self.database.row(
-            "SELECT 1 FROM event_origins WHERE event_id IN (?, ?)", (event.id, event.series_id))
-        return origin is None
+            "SELECT role FROM calendar_users WHERE calendar_id = ? AND user_id != ?",
+            (calendar_id, user_id))
+        return any(row["role"] in ROLES_THAT_WRITE for row in rows)
+
+
+def _put_together(event):
+    """Returns the words of an event for Kevin."""
+    lines = [event.title]
+    if event.location:
+        lines.append("Place: " + event.location)
+    if event.description:
+        lines.append(event.description)
+    return "\n".join(lines)[:MOST_LETTERS]
 
 
 def _is_plan(instance):

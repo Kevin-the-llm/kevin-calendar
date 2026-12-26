@@ -6,6 +6,7 @@ import time
 
 from ..access import sees_details
 from ..models import Event
+from .authors import AuthorStore
 from .calendars import NotAllowed, NotFound
 from .instances import InstanceStore
 from .origins import OriginStore
@@ -46,6 +47,7 @@ class EventStore:
         self.reminders = ReminderStore(database, changes)
         self.words = SearchIndex(database)
         self.origins = OriginStore(database)
+        self.authors = AuthorStore(database)
         self.instances = InstanceStore(database, changes, self.read, self.reminders)
 
     def get(self, user_id, event_id):
@@ -92,7 +94,7 @@ class EventStore:
             if self.database.row("SELECT 1 FROM events WHERE id = ?", (event.id,)):
                 return self.read(self.find_row(user_id, event.id)), False
             self.calendars.require_writable(user_id, event.calendar_id)
-            self.write(event, field_revisions={})
+            self.write(event, field_revisions={}, author_id=user_id)
         return event, True
 
     def change(self, user_id, event_id, base_revision, make_changed):
@@ -119,7 +121,7 @@ class EventStore:
         self.require_changeable(user_id, self.read(row))
         self.calendars.require_writable(user_id, changed_event.calendar_id)
         next_event, field_revisions = next_version
-        self.write(next_event, field_revisions)
+        self.write(next_event, field_revisions, author_id=user_id)
         return next_event
 
     def require_changeable(self, user_id, event):
@@ -189,14 +191,18 @@ class EventStore:
             raise NotFound()
         return row
 
-    def write(self, event, field_revisions):
+    def write(self, event, field_revisions, author_id=None):
         """Saves an event over the one it replaces, and when it happens."""
-        self.save(event, field_revisions)
+        self.save(event, field_revisions, author_id)
         self.write_instances(event)
 
-    def save(self, event, field_revisions):
+    def save(self, event, field_revisions, author_id=None):
         """Saves an event over the one it replaces. Call write_instances() after
-        the last one of a series."""
+        the last one of a series.
+
+        author_id is the person whose words are new in it. None means that they
+        may be anybody's."""
+        is_new = self.database.row("SELECT 1 FROM events WHERE id = ?", (event.id,)) is None
         words = {name: getattr(event, name) for name in SEALED_FIELDS}
         values = {
             "id": event.id,
@@ -226,6 +232,10 @@ class EventStore:
         self.database.execute(
             f"INSERT INTO events ({columns}) VALUES ({places}) ON CONFLICT (id) DO UPDATE SET {updates}",
             values)
+        if not is_new:
+            self.authors.forget_others(event.id, author_id)
+        elif author_id is not None:
+            self.authors.start(event.id, author_id)
         self.words.write(event)
 
     def read(self, row):

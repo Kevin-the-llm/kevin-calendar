@@ -143,13 +143,42 @@ class ReportTest(MemoryTestCase):
         [item] = self.report()
         self.assertEqual((item["person"], item["written_by"]), ("sam@example.com", "others"))
 
+    def share_with_sam(self, role):
+        """Gives Sam a role in Alex's calendar. None takes Sam off it."""
+        self.list_calendars(token="sam")
+        self.call_ok("PUT", f"/v1/calendars/{self.calendar_id}/shares",
+                     {"user_id": SAM.id, "role": role})
+
     def test_leaves_out_private_events_of_others(self):
         self.make_event(visibility="private")
         self.fake_inbox.people_with_memory = {SAM.id.removeprefix("u_")}
-        self.list_calendars(token="sam")
-        self.call_ok("PUT", f"/v1/calendars/{self.calendar_id}/shares",
-                     {"user_id": SAM.id, "role": "write"})
-        self.assertEqual(self.report(), [])
+        for role in ("write", "manage"):
+            with self.subTest(role=role):
+                self.share_with_sam(role)
+                self.assertEqual(self.report(), [])
+
+    def test_the_words_of_someone_who_left_stay_theirs(self):
+        self.share_with_sam("write")
+        self.make_event(token="sam")
+        self.share_with_sam(None)
+        self.assertEqual([item["written_by"] for item in self.report()], ["others"])
+
+    def test_one_change_by_someone_else_makes_an_event_shared_words(self):
+        event = self.make_event()
+        self.share_with_sam("write")
+        self.assertEqual([item["written_by"] for item in self.report()], ["person"])
+        self.call_ok("PATCH", f"/v1/events/{LUNCH_ID}",
+                     {"base_revision": event["revision"], "title": "Brunch"}, token="sam")
+        self.share_with_sam(None)
+        self.assertEqual([item["written_by"] for item in self.report()], ["others"])
+
+    def test_a_copy_of_somebody_elses_series_is_not_a_persons_own_words(self):
+        self.share_with_sam("write")
+        series = self.make_event(token="sam", rrule="FREQ=WEEKLY")
+        self.call_ok("PATCH", f"/v1/events/{LUNCH_ID}?scope=this&at={series['start']}",
+                     {"base_revision": series["revision"], "location": "Home"})
+        self.share_with_sam(None)
+        self.assertEqual([item["written_by"] for item in self.report()], ["others"])
 
     def test_sends_nothing_while_the_memory_or_kevin_is_off(self):
         self.make_event()

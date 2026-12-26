@@ -216,5 +216,11 @@ MIGRATIONS = [
         ends TEXT NOT NULL,
         PRIMARY KEY (user_id, plan_id)
     );
+
+    -- Who wrote an event, if that was one person of this household.
+    CREATE TABLE event_authors (
+        event_id TEXT PRIMARY KEY REFERENCES events (id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL
+    );
     """,
 ]
