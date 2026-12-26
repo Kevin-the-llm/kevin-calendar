@@ -242,6 +242,15 @@ class ServicePlansTest(MemoryTestCase):
         self.fake_inbox.people_with_memory = {address}
         self.assertEqual(self.ask(address=address), (200, {"plans": []}))
 
+    def test_leaves_out_private_events_of_others(self):
+        self.list_calendars(token="sam")
+        self.call_ok("PUT", f"/v1/calendars/{self.calendar_id}/shares",
+                     {"user_id": SAM.id, "role": "write"})
+        self.make_event(rrule="FREQ=DAILY", visibility="private", token="sam")
+        self.make_event(TRIP_ID, title="Fair", rrule="FREQ=DAILY", visibility="private")
+        titles = [plan["title"] for plan in self.ask()[1]["plans"]]
+        self.assertEqual(titles, ["Fair"])
+
     def test_refuses_a_wrong_secret_and_a_login(self):
         self.assertEqual(self.ask(secret="wrong")[0], 401)
         self.assertEqual(self.ask(secret="")[0], 401)

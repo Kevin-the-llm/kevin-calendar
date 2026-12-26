@@ -67,10 +67,9 @@ class PlanFinder:
                 continue
             starts, ends, instance = times[0]
             event = self.events.get(user_id, instance["event_id"])
-            is_own_words = self.events.authors.is_only_author(user_id, event.id)
-            is_secret = event.visibility == "private" and not is_own_words
-            if is_secret and self._has_other_writers(user_id, event.calendar_id):
+            if self._is_secret_of_others(user_id, event):
                 continue
+            is_own_words = self.events.authors.is_only_author(user_id, event.id)
             plans.append(Plan(plan_id, starts, ends, _put_together(event), is_own_words))
         return plans
 
@@ -83,8 +82,12 @@ class PlanFinder:
         calendar_ids = self._list_own_calendars(user_id)
         plans = []
         for instance in instances:
-            if instance["calendar_id"] in calendar_ids and _is_plan(instance):
-                plans.append({"title": instance["title"], "start": instance["start"]})
+            if instance["calendar_id"] not in calendar_ids or not _is_plan(instance):
+                continue
+            event = self.events.get(user_id, instance["event_id"])
+            if self._is_secret_of_others(user_id, event):
+                continue
+            plans.append({"title": instance["title"], "start": instance["start"]})
         return plans
 
     def _list_own_calendars(self, user_id):
@@ -98,6 +101,14 @@ class PlanFinder:
             if subscription is None or subscription[1].holidays is None:
                 calendar_ids.add(calendar_id)
         return calendar_ids
+
+    def _is_secret_of_others(self, user_id, event):
+        """Returns whether an event is private and can be somebody else's."""
+        if event.visibility != "private":
+            return False
+        if self.events.authors.is_only_author(user_id, event.id):
+            return False
+        return self._has_other_writers(user_id, event.calendar_id)
 
     def _has_other_writers(self, user_id, calendar_id):
         """Returns whether an event of a calendar can be somebody else's."""
