@@ -10,6 +10,7 @@ from .api.connection import DEFAULT_VPN_NETWORKS, parse_networks
 from .api.server import Services, make_api_server, make_metrics_server
 from .feeds.fetcher import FeedFetcher, make_tls_context, parse_allowed_hosts
 from .feeds.subscriber import Subscriber
+from .google.client import GoogleCalendarClient
 from .housekeeping import Housekeeping
 from .kevin.choose import EventChooser
 from .kevin.client import LibreChatKevin
@@ -28,6 +29,7 @@ from .store.debug_reports import DebugReportStore
 from .store.events import EventStore
 from .store.exporter import Exporter
 from .store.feed_tokens import FeedTokenStore
+from .store.google_links import GoogleLinkStore
 from .store.importer import Importer
 from .store.people import PeopleStore
 from .store.reported_plans import ReportedPlanStore
@@ -118,6 +120,8 @@ def make_services(environment):
         subscriptions=subscriptions,
         subscriber=Subscriber(calendars, subscriptions, importer, make_fetcher(environment), metrics),
         feed_tokens=FeedTokenStore(database, changes, calendars),
+        google=GoogleCalendarClient(open_without_redirects()),
+        google_links=GoogleLinkStore(database, calendars),
         changes=changes,
         answers=AnswerStore(database),
         kevin=CalendarKevin(make_asker(environment), EventChooser(calendars, events), metrics),

@@ -13,6 +13,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from ..feeds.subscriber import Subscriber
+from ..google.client import GoogleCalendarClient
 from ..kevin.service import CalendarKevin
 from ..logjson import hide_id, log
 from ..memory.reporter import PlanReporter
@@ -25,12 +26,13 @@ from ..store.debug_reports import DebugReportStore
 from ..store.events import EventStore
 from ..store.exporter import Exporter
 from ..store.feed_tokens import FeedTokenStore
+from ..store.google_links import GoogleLinkStore
 from ..store.importer import Importer
 from ..store.series import SeriesStore
 from ..store.people import PeopleStore
 from ..store.shares import ShareStore
 from ..store.subscriptions import SubscriptionStore
-from . import debug_calls, feed_calls, file_calls, kevin_calls, validate
+from . import debug_calls, feed_calls, file_calls, google_calls, kevin_calls, validate
 from .auth import LibreChatAuth, LoginCheckDown
 from .calls import PATHS_WITHOUT_LOGIN, ROUTES
 from .connection import is_post_quantum
@@ -58,6 +60,8 @@ CALLS_WITHOUT_KEY = (
     # Nobody else could write while these wait for another server.
     feed_calls.post_subscription,
     feed_calls.refresh_subscription,
+    google_calls.post_google_calendars,
+    google_calls.post_google_import,
     kevin_calls.post_quick_add,
     kevin_calls.post_ask,
     # Nobody else could write while this waits for Kevin's inbox.
@@ -89,6 +93,8 @@ class Services:
     subscriptions: SubscriptionStore
     subscriber: Subscriber
     feed_tokens: FeedTokenStore
+    google: GoogleCalendarClient
+    google_links: GoogleLinkStore
     changes: ChangeStore
     answers: AnswerStore
     kevin: CalendarKevin

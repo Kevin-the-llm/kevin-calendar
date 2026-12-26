@@ -62,3 +62,13 @@ def login_check_down():
     return ApiError(
         503, "Can't check your login right now. Try again in a minute.",
         code="login_check_down", headers={"Retry-After": "30"})
+
+
+def google_sign_in():
+    """Google wants a new access token. The person's Kevin login is fine."""
+    return ApiError(400, "Google asks you to sign in again.", code="google_sign_in")
+
+
+def google_down():
+    """Google doesn't answer, and everything else still works."""
+    return ApiError(502, "Google can't be reached right now. Try again in a minute.", code="google_down")

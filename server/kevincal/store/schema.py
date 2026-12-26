@@ -196,6 +196,17 @@ MIGRATIONS = [
     ALTER TABLE changes ADD COLUMN starts_again INTEGER NOT NULL DEFAULT 0;
     """,
     """
+    -- Where a person's calendars at Google went. google_key is a blind token of
+    -- Google's id, which is often an email address.
+    CREATE TABLE google_links (
+        user_id TEXT NOT NULL,
+        google_key TEXT NOT NULL,
+        calendar_id TEXT NOT NULL REFERENCES calendars (id) ON DELETE CASCADE,
+        PRIMARY KEY (user_id, google_key)
+    );
+    CREATE INDEX google_links_by_calendar ON google_links (calendar_id);
+    """,
+    """
     -- The plans that Kevin's inbox has. plan_id is an event, or a series for the
     -- next time it happens. content_key is a blind token of what was sent.
     CREATE TABLE reported_plans (
