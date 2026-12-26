@@ -57,6 +57,11 @@ class GoogleAccess(private val context: Context) {
         if (request != REQUEST) return
         val listener = waiting ?: return
         waiting = null
+        // Going back can close the window without an answer.
+        if (data == null) {
+            listener.onToken(null)
+            return
+        }
         try {
             val result = Identity.getAuthorizationClient(context).getAuthorizationResultFromIntent(data)
             listener.onToken(result.accessToken)
