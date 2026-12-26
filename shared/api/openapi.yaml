@@ -402,6 +402,75 @@ paths:
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
+  /v1/google/calendars:
+    post:
+      summary: List the person's calendars at Google that can be brought in.
+      description: >
+        The phone signs in at Google and gets an access token that can only read
+        calendars and ends after about an hour. The service uses it for this one
+        call. It is not kept, and never in a log.
+
+
+        Only calendars that the person owns or can change at Google are listed.
+        Holidays and other calendars to look at are subscriptions here.
+
+
+        This call has no Idempotency-Key, because it changes nothing.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/GoogleAccess"}
+      responses:
+        "200":
+          description: The calendars, with the main one first.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GoogleCalendarList"}
+        "400": {$ref: "#/components/responses/GoogleRefused"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "502": {$ref: "#/components/responses/GoogleDown"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/google/import:
+    post:
+      summary: Bring in the events of one calendar at Google.
+      description: >
+        Nothing at Google changes. The app makes a new calendar itself, before this
+        call. Events are matched and brought in like those of a file, see /v1/import.
+        An event that was deleted at Google after it came in stays here.
+
+
+        A large calendar takes more than one call. When the answer has a next_event,
+        the app sends the same body again with start_at_event set to it. Each call
+        reads Google again and goes through the events in the order of their UIDs,
+        so one that is added or deleted at Google in between moves no other out of
+        the import. A new one can be missed, and comes with the next import.
+
+
+        The service remembers which calendar this one went to, for the next
+        /v1/google/calendars. The access token is not kept, and never in a log.
+
+
+        This call has no Idempotency-Key, because it can be sent again anyway.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/GoogleImportRequest"}
+      responses:
+        "200":
+          description: What was done.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GoogleImportReport"}
+        "400": {$ref: "#/components/responses/GoogleRefused"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "502": {$ref: "#/components/responses/GoogleDown"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
   /v1/export.zip:
     get:
       summary: Every calendar that the person owns, as a ZIP of iCalendar files.
@@ -987,6 +1056,21 @@ components:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
           example: {error: Kevin is busy. Try again in a minute., code: kevin_busy}
+    GoogleRefused:
+      description: >
+        The request is not valid. Or Google refused the access token, and the
+        body's code is google_sign_in: the app asks Google for a new one. The
+        person's Kevin login is fine.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: Google asks you to sign in again., code: google_sign_in}
+    GoogleDown:
+      description: Google can't be reached, or has a problem of its own. Trying again later can help.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: Google can't be reached right now. Try again in a minute., code: google_down}
 
   schemas:
     Error:
@@ -1001,8 +1085,9 @@ components:
             login_check_down: the service couldn't check the login. kevin_busy:
             only Kevin can't answer, and all else works. kevin_off: the person
             switched him off. shared_login: several people use this login, so
-            Kevin keeps nothing for it. More may be added; treat an unknown code
-            as absent.
+            Kevin keeps nothing for it. google_sign_in: Google wants a new access
+            token. google_down: Google can't be reached. More may be added; treat an
+            unknown code as absent.
 
     Person:
       type: object
@@ -1511,6 +1596,68 @@ components:
               day: {type: string, format: date, nullable: true}
               skipped: {type: boolean}
               text: {type: string, description: "Plain words, safe to show."}
+
+    GoogleAccess:
+      type: object
+      required: [access_token]
+      properties:
+        access_token:
+          type: string
+          maxLength: 4096
+          description: From Google's sign-in on the phone, for the scope calendar.readonly.
+
+    GoogleImportRequest:
+      allOf:
+        - $ref: "#/components/schemas/GoogleAccess"
+        - type: object
+          required: [google_calendar_id, calendar_id]
+          properties:
+            google_calendar_id: {type: string, maxLength: 1000, description: From the list of calendars.}
+            calendar_id: {type: string, description: The calendar here that the events go to.}
+            start_at_event:
+              type: string
+              maxLength: 2000
+              description: The next_event of the answer before. Left out in the first call.
+
+    GoogleImportReport:
+      description: >
+        Here done and total are for showing how far it is. They can shift when
+        something changes at Google, so only next_event says whether it is finished.
+      allOf:
+        - $ref: "#/components/schemas/ImportReport"
+        - type: object
+          required: [next_event]
+          properties:
+            next_event:
+              type: string
+              nullable: true
+              description: Where the next call starts. Null when everything is in.
+
+    GoogleCalendarList:
+      type: object
+      required: [calendars]
+      properties:
+        calendars:
+          type: array
+          items:
+            type: object
+            required: [google_calendar_id, name, description, time_zone, colour, calendar_id]
+            properties:
+              google_calendar_id: {type: string}
+              name: {type: string, description: The person's own name for it at Google.}
+              description: {type: string}
+              time_zone: {type: string, nullable: true, description: Null when Google names none.}
+              colour:
+                nullable: true
+                type: string
+                description: The nearest one that the app has.
+                enum: [indigo, teal, plum, olive, brown, red, rust, green, blue, violet, rose, grey, null]
+              calendar_id:
+                type: string
+                nullable: true
+                description: >
+                  The calendar here that it went to before. Null when it never came in,
+                  or when the person can't change that calendar any more.
 
     Changes:
       type: object

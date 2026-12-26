@@ -1,0 +1,20 @@
+{
+  "calendars": [
+    {
+      "google_calendar_id": "alex@example.com",
+      "name": "Alex",
+      "description": "",
+      "time_zone": "Europe/Paris",
+      "colour": "blue",
+      "calendar_id": "5b0e7c52-8f0f-4a8e-9a55-0d6f2f3f1c11"
+    },
+    {
+      "google_calendar_id": "family123@group.calendar.google.com",
+      "name": "Family",
+      "description": "Who is where",
+      "time_zone": "Europe/Paris",
+      "colour": "green",
+      "calendar_id": null
+    }
+  ]
+}

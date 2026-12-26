@@ -1,0 +1,12 @@
+{
+  "done": 1200,
+  "total": 3100,
+  "added": 1199,
+  "updated": 0,
+  "unchanged": 0,
+  "skipped": 1,
+  "notes": [
+    {"title": "Old meeting", "day": "2019-05-06", "skipped": true, "text": "Its time can't be read."}
+  ],
+  "next_event": "4f0ab7c2@google.com"
+}
