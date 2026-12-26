@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.24.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.23.0...v0.24.0) (2026-12-26)
+
+
+### Features
+
+* Kevin's morning summary can include your plans for the day ([#71](https://github.com/Kevin-the-llm/kevin-calendar/issues/71)) ([0400f05](https://github.com/Kevin-the-llm/kevin-calendar/commit/0400f05b8291531f3b288266d11bbe2d7df70908))
+
 ## [0.23.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.22.0...v0.23.0) (2026-12-26)
 
 
