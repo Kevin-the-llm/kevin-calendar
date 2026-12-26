@@ -50,6 +50,32 @@ void main() {
     expect(await store.read('kevin.refresh'), 'second-key');
   });
 
+  test('two apps that ask at the same time get the same login id', () async {
+    final ids = await Future.wait([login.loginId(), login.loginId()]);
+
+    expect(ids.first, ids.last);
+    expect(await login.loginId(), ids.first);
+  });
+
+  test('a token that another app was refused also ends an old token here', () async {
+    var time = DateTime(2026);
+    login = KevinLogin(
+      http: http,
+      authBase: 'https://kevin.example.com',
+      store: store,
+      now: () => time,
+    );
+    await signIn();
+    http.answer(200, '{"token": "second-token"}', cookies: {'refreshToken': 'second-key'});
+
+    login.dropOldToken('older-token');
+    expect(await login.token(), 'first-token');
+
+    time = time.add(const Duration(minutes: 20));
+    login.dropOldToken('older-token');
+    expect(await login.token(), 'second-token');
+  });
+
   test('a busy server does not sign the person out', () async {
     await signIn();
     http.answer(503, '');

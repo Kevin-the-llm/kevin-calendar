@@ -212,7 +212,7 @@ class Home {
   Future<BorrowAnswer> lendLogin(String? refusedToken) async {
     final login = _login;
     if (login is! KevinLogin || !await login.hasLogin()) return const BorrowAnswer.signedOut();
-    if (refusedToken != null) login.dropToken(refusedToken);
+    if (refusedToken != null) login.dropOldToken(refusedToken);
     try {
       return BorrowAnswer.lent(
         LentLogin(

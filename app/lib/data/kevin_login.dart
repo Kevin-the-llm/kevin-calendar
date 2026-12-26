@@ -18,7 +18,12 @@ class SignInFailed implements Exception {
 }
 
 class KevinLogin implements Login {
-  KevinLogin({required this.http, required this.authBase, required this.store});
+  KevinLogin({
+    required this.http,
+    required this.authBase,
+    required this.store,
+    this.now = DateTime.now,
+  });
 
   final HomeHttp http;
 
@@ -27,6 +32,9 @@ class KevinLogin implements Login {
   final String authBase;
   final SecretStore store;
 
+  /// The time. Tests move it.
+  final DateTime Function() now;
+
   static const _renewalCookieKey = 'kevin.refresh';
   static const _loginIdKey = 'kevin.login_id';
 
@@ -34,6 +42,13 @@ class KevinLogin implements Login {
   static const _longestGoodbye = Duration(seconds: 10);
 
   String? _token;
+
+  /// When [_token] came. It lasts 15 minutes by default.
+  DateTime _tokenTime = DateTime.fromMillisecondsSinceEpoch(0);
+
+  /// Two apps that ask at the same time have to get the same id.
+  Future<String>? _findingId;
+
   Future<String>? _renewal;
 
   Uri _authUrl(String call) => Uri.parse('$authBase/api/auth/$call');
@@ -46,7 +61,9 @@ class KevinLogin implements Login {
 
   /// A random name for this sign-in. The apps that borrow it see from a new one
   /// that somebody signed in again.
-  Future<String> loginId() async {
+  Future<String> loginId() => _findingId ??= _findOrMakeId().whenComplete(() => _findingId = null);
+
+  Future<String> _findOrMakeId() async {
     final keptId = await store.read(_loginIdKey);
     if (keptId != null) return keptId;
     final random = Random.secure();
@@ -78,6 +95,7 @@ class KevinLogin implements Login {
       throw SignInFailed('Sign-in did not work (code ${response.status}).');
     }
     _token = token;
+    _tokenTime = now();
     await store.write(_loginIdKey, null);
     await _keepRenewalCookie(response);
   }
@@ -105,6 +123,7 @@ class KevinLogin implements Login {
     final token = _readJsonMap(response.body)['token'];
     if (response.status == 200 && token is String) {
       _token = token;
+      _tokenTime = now();
       await _keepRenewalCookie(response);
       return token;
     }
@@ -120,6 +139,13 @@ class KevinLogin implements Login {
   @override
   void dropToken(String refusedToken) {
     if (_token == refusedToken) _token = null;
+  }
+
+  /// Another app was refused [refusedToken], which it got earlier. This app's
+  /// token can have expired since then too, so only a new one is kept.
+  void dropOldToken(String refusedToken) {
+    final age = now().difference(_tokenTime);
+    if (_token == refusedToken || age > const Duration(minutes: 1)) _token = null;
   }
 
   /// Signs out here and at the server. Works away from home too.
