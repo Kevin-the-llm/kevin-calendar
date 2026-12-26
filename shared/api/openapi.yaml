@@ -441,8 +441,11 @@ paths:
         An event that was deleted at Google after it came in stays here.
 
 
-        A large calendar takes more than one call. When done is less than total, the
-        app sends the same body again with start_at set to done.
+        A large calendar takes more than one call. When the answer has a next_event,
+        the app sends the same body again with start_at_event set to it. Each call
+        reads Google again and goes through the events in the order of their UIDs,
+        so one that is added or deleted at Google in between moves no other out of
+        the import. A new one can be missed, and comes with the next import.
 
 
         The service remembers which calendar this one went to, for the next
@@ -460,7 +463,7 @@ paths:
           description: What was done.
           content:
             application/json:
-              schema: {$ref: "#/components/schemas/ImportReport"}
+              schema: {$ref: "#/components/schemas/GoogleImportReport"}
         "400": {$ref: "#/components/responses/GoogleRefused"}
         "401": {$ref: "#/components/responses/SignIn"}
         "403": {$ref: "#/components/responses/NotAllowed"}
@@ -1563,11 +1566,24 @@ components:
           properties:
             google_calendar_id: {type: string, maxLength: 1000, description: From the list of calendars.}
             calendar_id: {type: string, description: The calendar here that the events go to.}
-            start_at:
-              type: integer
-              minimum: 0
-              default: 0
-              description: How many events earlier calls have done.
+            start_at_event:
+              type: string
+              maxLength: 2000
+              description: The next_event of the answer before. Left out in the first call.
+
+    GoogleImportReport:
+      description: >
+        Here done and total are for showing how far it is. They can shift when
+        something changes at Google, so only next_event says whether it is finished.
+      allOf:
+        - $ref: "#/components/schemas/ImportReport"
+        - type: object
+          required: [next_event]
+          properties:
+            next_event:
+              type: string
+              nullable: true
+              description: Where the next call starts. Null when everything is in.
 
     GoogleCalendarList:
       type: object
