@@ -1,7 +1,9 @@
 package io.github.kevin_the_llm.kevincalendar
 
 import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -104,9 +106,27 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
             "deviceFacts" -> answerFromDisk(result) { describeDevice() }
             "chooseFile" -> chooseFile(result)
             "saveFile" -> saveFile(call, result)
+            "openKevinTasks" -> result.success(openKevinTasks(call.argument<String>("website")))
             "askGoogleForToken" -> askGoogleForToken(result)
             "forgetGoogleToken" -> forgetGoogleToken(call, result)
             else -> result.notImplemented()
+        }
+    }
+
+    /** Opens the app if this phone has it, and else its website. Answers whether
+     * one of them opened. */
+    private fun openKevinTasks(website: String?): Boolean {
+        val screen = activity ?: return false
+        var intent = context.packageManager.getLaunchIntentForPackage(KEVIN_TASKS)
+        if (intent == null && website != null) {
+            intent = Intent(Intent.ACTION_VIEW, Uri.parse(website))
+        }
+        if (intent == null) return false
+        return try {
+            screen.startActivity(intent)
+            true
+        } catch (error: ActivityNotFoundException) {
+            false
         }
     }
 
@@ -186,6 +206,7 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
 
     companion object {
         private const val TAG = "KevinCalendar"
+        private const val KEVIN_TASKS = "io.github.kevin_the_llm.kevintasks"
         private const val CHANNEL = "io.github.kevin_the_llm.kevincalendar/platform"
     }
 }

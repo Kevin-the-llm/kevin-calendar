@@ -10,6 +10,7 @@ import 'demo_google.dart';
 import 'demo_series.dart';
 import 'demo_shares.dart';
 import 'demo_subscriptions.dart';
+import 'demo_tasks.dart';
 import 'event_draft.dart';
 import 'google_calendar.dart';
 import 'home_http.dart';
@@ -20,7 +21,7 @@ import 'models.dart';
 import 'word_search.dart';
 
 class FakeCalendarApi implements CalendarApi {
-  FakeCalendarApi({DateTime Function()? now}) : _now = now ?? DateTime.now {
+  FakeCalendarApi({DateTime Function()? now, this.hasTasks = false}) : _now = now ?? DateTime.now {
     final localNow = _now().toLocal();
     for (final event in demoEventsAround(
       DateTime.utc(localNow.year, localNow.month, localNow.day),
@@ -30,6 +31,9 @@ class FakeCalendarApi implements CalendarApi {
   }
 
   final DateTime Function() _now;
+
+  /// Whether this home has Kevin Tasks.
+  final bool hasTasks;
 
   Settings _settings = const Settings(timeZone: demoTimeZone);
   final _calendars = {for (final calendar in demoCalendars) calendar.id: calendar};
@@ -287,6 +291,18 @@ class FakeCalendarApi implements CalendarApi {
       if (!startsTooLate && !endsTooEarly) instances.add(instance);
     }
     return instances;
+  }
+
+  @override
+  Future<DayTasks> tasks(DateTime firstDay, DateTime dayAfter) async {
+    _checkHome();
+    if (!hasTasks) return const DayTasks(isOn: false);
+    final tasks = <DayTask>[];
+    for (final task in demoTasksAround(dayOf(_now().toLocal()))) {
+      final isInDays = !task.day.isBefore(firstDay) && task.day.isBefore(dayAfter);
+      if (isInDays) tasks.add(task);
+    }
+    return DayTasks(isOn: true, tasks: tasks);
   }
 
   @override

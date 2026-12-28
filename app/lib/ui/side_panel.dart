@@ -34,6 +34,13 @@ class SidePanel extends StatelessWidget {
                   if (top != null) ...[top, const SizedBox(height: 22)],
                   const PanelHeading('My calendars'),
                   for (final calendar in data.ownCalendars) _buildRow(context, calendar),
+                  if (data.hasTasks)
+                    _TickRow(
+                      name: 'Tasks',
+                      colour: 'green',
+                      isOn: data.settings.showTasks,
+                      onChanged: data.setShowsTasks,
+                    ),
                   if (otherCalendars.isNotEmpty) ...[
                     const SizedBox(height: 16),
                     const PanelHeading('Other calendars'),
@@ -114,13 +121,36 @@ class _CalendarRow extends StatelessWidget {
     );
   }
 
-  Widget _buildTickBox(BuildContext context) {
-    final colours = eventColours(context, calendar.colour);
+  Widget _buildTickBox(BuildContext context) => _TickRow(
+    name: calendar.name,
+    colour: calendar.colour,
+    isOn: calendar.shown,
+    onChanged: onChanged,
+  );
+}
+
+/// A name with a tick box in its colour.
+class _TickRow extends StatelessWidget {
+  const _TickRow({
+    required this.name,
+    required this.colour,
+    required this.isOn,
+    required this.onChanged,
+  });
+
+  final String name;
+  final String colour;
+  final bool isOn;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final colours = eventColours(context, colour);
     return MergeSemantics(
       child: Semantics(
-        checked: calendar.shown,
+        checked: isOn,
         child: InkWell(
-          onTap: () => onChanged(!calendar.shown),
+          onTap: () => onChanged(!isOn),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: Row(
@@ -130,12 +160,12 @@ class _CalendarRow extends StatelessWidget {
                   width: 16,
                   height: 16,
                   decoration: BoxDecoration(
-                    color: calendar.shown ? colours.fill : null,
+                    color: isOn ? colours.fill : null,
                     border: Border.all(color: colours.fill, width: 2),
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
-                Expanded(child: Text(calendar.name, overflow: TextOverflow.ellipsis)),
+                Expanded(child: Text(name, overflow: TextOverflow.ellipsis)),
               ],
             ),
           ),

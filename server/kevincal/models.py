@@ -27,6 +27,7 @@ class Settings:
     show_declined_events: bool = True
     dim_past_events: bool = False
     kevin: bool = True
+    show_tasks: bool = True
     declined_family: bool = False
     theme: str = "system"
 

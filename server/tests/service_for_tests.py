@@ -101,6 +101,7 @@ class ServiceForTests:
             kevin=CalendarKevin(None, EventChooser(calendars, events), metrics),
             plan_reporter=PlanReporter(
                 None, self.auth, people, changes, plans, ReportedPlanStore(self.database)),
+            kevin_tasks=None,
             debug_reports=DebugReportStore(debug_folder.name),
             metrics=metrics,
             vpn_networks=parse_networks(DEFAULT_VPN_NETWORKS))

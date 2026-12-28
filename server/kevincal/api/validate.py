@@ -80,6 +80,7 @@ SETTINGS_CHECKS = {
     "show_declined_events": switch,
     "dim_past_events": switch,
     "kevin": switch,
+    "show_tasks": switch,
     "declined_family": switch,
     "theme": one_of(("system", "light", "dark")),
 }

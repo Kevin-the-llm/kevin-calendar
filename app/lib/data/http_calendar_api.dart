@@ -151,6 +151,13 @@ class HttpCalendarApi implements CalendarApi {
   );
 
   @override
+  Future<DayTasks> tasks(DateTime firstDay, DateTime dayAfter) => _call(
+    'GET',
+    '/v1/tasks?from=${writeDay(firstDay)}&to=${writeDay(dayAfter)}',
+    DayTasks.fromJson,
+  );
+
+  @override
   Future<Event> event(String eventId) => _call('GET', '/v1/events/$eventId', Event.fromJson);
 
   @override

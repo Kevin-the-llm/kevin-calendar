@@ -38,6 +38,14 @@ void main() {
     expect(Settings.fromJson(example).toJson(), example);
   });
 
+  test('DayTasks reads its example', () {
+    final answer = DayTasks.fromJson(_readExample('DayTasks'));
+
+    expect((answer.isOn, answer.website), (true, 'https://tasks.example.com'));
+    expect((answer.tasks.first.day, answer.tasks.first.time), (DateTime.utc(2027, 1, 4), null));
+    expect(answer.tasks.last.time, '18:00');
+  });
+
   test('KevinMemory reads its example', () {
     final memory = KevinMemory.fromJson(_readExample('KevinMemory'));
 

@@ -241,7 +241,7 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
   }
 
   void _startDemo() {
-    final api = FakeCalendarApi(now: widget.now);
+    final api = FakeCalendarApi(now: widget.now, hasTasks: true);
     setState(() => _open(CalendarData(api, onSignInNeeded: _showSignIn, now: widget.now)));
   }
 

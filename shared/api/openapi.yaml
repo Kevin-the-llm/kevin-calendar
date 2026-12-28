@@ -310,6 +310,29 @@ paths:
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
+  /v1/tasks:
+    get:
+      summary: The person's open tasks from Kevin Tasks in a range of days.
+      description: >
+        Only to look at. The calendar keeps none of them. is_on is false when this
+        home has no Kevin Tasks, and also when it can't be reached.
+      parameters:
+        - {name: from, in: query, required: true, schema: {type: string, format: date}}
+        - name: to
+          in: query
+          required: true
+          description: The day after the last one. At most 62 days after from.
+          schema: {type: string, format: date}
+      responses:
+        "200":
+          description: The tasks, the earliest first.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DayTasks"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
   /v1/search:
     get:
       summary: Finds events by the words in their title, place and description.
@@ -1241,6 +1264,9 @@ components:
         show_declined_events: {type: boolean}
         dim_past_events: {type: boolean}
         kevin: {type: boolean, description: Whether the app offers Kevin's help. It starts on.}
+        show_tasks:
+          type: boolean
+          description: Whether the person's tasks from Kevin Tasks are drawn. It starts on.
         declined_family:
           type: boolean
           description: Ends the offer in offers_family of /v1/me. The app only sends it.
@@ -1857,6 +1883,33 @@ components:
         reports:
           type: array
           items: {$ref: "#/components/schemas/DebugReport"}
+
+    DayTasks:
+      type: object
+      required: [is_on, website, tasks]
+      properties:
+        is_on: {type: boolean}
+        website:
+          type: string
+          nullable: true
+          description: Where a browser opens Kevin Tasks. Null when home has no address for it.
+          example: https://tasks.example.com
+        tasks:
+          type: array
+          items: {$ref: "#/components/schemas/DayTask"}
+
+    DayTask:
+      type: object
+      required: [id, title, date, time]
+      properties:
+        id: {type: string}
+        title: {type: string}
+        date: {type: string, format: date, description: The day where the person is.}
+        time:
+          type: string
+          nullable: true
+          description: A clock time where the person is. Null for a task without one.
+          example: "18:00"
 
     InstanceList:
       type: object

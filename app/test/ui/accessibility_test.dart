@@ -90,7 +90,7 @@ void main() {
     await pickViewOnComputer(tester, 'Day');
 
     final walked = <String?>[];
-    for (var press = 0; press < 4; press++) {
+    for (var press = 0; press < 3; press++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
       await tester.pumpAndSettle();
       walked.add(_focusedWords());
@@ -106,6 +106,8 @@ void main() {
     // Low, or the evening ends before the morning is out of sight.
     await openDemo(tester, const Size(1440, 700));
     await pickViewOnComputer(tester, 'Day');
+    // The task without a time would be the first one.
+    await tapOn(tester, find.text('Tasks'));
     // From 7 am to noon, so Call Grandma at 11 am is behind the name of the day.
     await tester.drag(find.byType(TimeGrid), const Offset(0, -5 * hourHeight));
     await tester.pumpAndSettle();

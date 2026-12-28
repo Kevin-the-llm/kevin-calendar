@@ -15,6 +15,7 @@ from .housekeeping import Housekeeping
 from .kevin.choose import EventChooser
 from .kevin.client import LibreChatKevin
 from .kevin.service import CalendarKevin
+from .kevin_tasks import KevinTasks
 from .logjson import log
 from .memory.inbox import Inbox
 from .memory.plans import PlanFinder
@@ -87,6 +88,19 @@ def make_inbox(environment):
     return Inbox(url, secret, open_without_redirects(ca_file))
 
 
+def make_kevin_tasks(environment):
+    """Makes what asks Kevin Tasks, or returns None without it."""
+    url = environment.get("KEVINCAL_TASKS_URL")
+    secret = environment.get("KEVINCAL_TASKS_SECRET")
+    if not url or not secret:
+        return None
+    website = environment.get("KEVINCAL_TASKS_WEBSITE") or None
+    if website is not None and not website.startswith("https://"):
+        raise SystemExit("KEVINCAL_TASKS_WEBSITE must be https://.")
+    ca_file = environment.get("KEVINCAL_CA_FILE") or None
+    return KevinTasks(url, secret, website, open_without_redirects(ca_file))
+
+
 def find_debug_folder(environment):
     """Returns where debug reports go: next to the store, if nothing else is set."""
     store_folder = Path(environment.get("KEVINCAL_DB", DEFAULT_DATABASE)).parent
@@ -127,6 +141,7 @@ def make_services(environment):
         kevin=CalendarKevin(make_asker(environment), EventChooser(calendars, events), metrics),
         plan_reporter=PlanReporter(
             make_inbox(environment), auth, people, changes, plans, ReportedPlanStore(database)),
+        kevin_tasks=make_kevin_tasks(environment),
         debug_reports=DebugReportStore(find_debug_folder(environment)),
         metrics=metrics,
         vpn_networks=parse_networks(environment.get("KEVINCAL_VPN_NETS", DEFAULT_VPN_NETWORKS)))

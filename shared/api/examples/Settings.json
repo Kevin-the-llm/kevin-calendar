@@ -11,5 +11,6 @@
   "show_declined_events": true,
   "dim_past_events": true,
   "kevin": true,
+  "show_tasks": true,
   "theme": "system"
 }
