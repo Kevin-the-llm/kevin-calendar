@@ -8,6 +8,7 @@ class CalendarEntry {
     required this.calendar,
     required this.start,
     required this.end,
+    this.isTask = false,
   });
 
   final Instance instance;
@@ -16,6 +17,9 @@ class CalendarEntry {
   /// Clock times, as in days.dart. For an all-day event they are days, and
   /// [end] is the day after the last one.
   final DateTime start, end;
+
+  /// True for a task from Kevin Tasks. It is only there to look at.
+  final bool isTask;
 
   String get title => instance.title.isEmpty ? '(No title)' : instance.title;
 

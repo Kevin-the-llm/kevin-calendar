@@ -16,9 +16,10 @@ import 'popover.dart';
 import 'reminder_rows.dart';
 import 'reminder_words.dart';
 import 'repeat_words.dart';
+import 'task_details.dart';
 import 'widgets.dart';
 
-/// Shows an event: next to [place] on a wide screen, or over the whole screen
+/// Shows an event or a task: next to [place] on a wide screen, or over the whole screen
 /// on a phone.
 Future<void> showEventDetails(
   BuildContext context,
@@ -27,23 +28,16 @@ Future<void> showEventDetails(
   Rect place, {
   required bool isWide,
 }) {
+  final details = entry.isTask
+      ? TaskDetails(data: data, entry: entry)
+      : EventDetails(data: data, entry: entry);
   if (isWide) {
-    return showPopover(
-      context,
-      place,
-      (_) => SingleChildScrollView(
-        child: EventDetails(data: data, entry: entry),
-      ),
-    );
+    return showPopover(context, place, (_) => SingleChildScrollView(child: details));
   }
   return Navigator.of(context).push(
     MaterialPageRoute<void>(
       builder: (_) => Scaffold(
-        body: SafeArea(
-          child: SingleChildScrollView(
-            child: EventDetails(data: data, entry: entry),
-          ),
-        ),
+        body: SafeArea(child: SingleChildScrollView(child: details)),
       ),
     ),
   );

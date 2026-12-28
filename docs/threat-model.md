@@ -44,6 +44,11 @@ same secret, Kevin's morning summary asks for the titles and times of one day, a
 them only while the person's memory is on. The secret for the inbox lets this service speak for every person
 there, so whoever takes over the service could read and change what Kevin remembers.
 
+With Kevin Tasks at home, the service asks it for the open tasks of the person who is
+signed in, for the days on their screen. It passes on the titles, days and times, and
+keeps none of them. The secret for that lets this service speak for every person there
+too, so whoever takes over the service could read and change everyone's tasks.
+
 ## Debug reports
 
 The app's log says what the app did, like `call path=/v1/sync status=200`, with stack

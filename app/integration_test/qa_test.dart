@@ -298,6 +298,19 @@ Future<void> _hideACalendar(WidgetTester tester) async {
   await _waitFor(tester, find.text('Call Grandma'));
 }
 
+/// Looks at a task from Kevin Tasks, and hides the tasks and shows them again.
+Future<void> _seeATask(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.text('Return library books'));
+  await _waitFor(tester, find.text('Open in Kevin Tasks'));
+  await _tapWhenShown(tester, find.byTooltip('Close'));
+  await _waitUntilGone(tester, find.byTooltip('Close'));
+  await _openPanel(tester);
+  await _tapWhenShown(tester, find.text('Tasks'));
+  await _waitUntilGone(tester, find.text('Return library books'));
+  await _tapWhenShown(tester, find.text('Tasks'));
+  await _waitFor(tester, find.text('Return library books'));
+}
+
 /// Makes a calendar, and deletes it again.
 Future<void> _addAndDeleteACalendar(WidgetTester tester) async {
   await _openPanel(tester);
@@ -519,6 +532,7 @@ void main() {
     await _searchForAnEvent(tester);
     await _askKevin(tester);
     await _letKevinFillInAnEvent(tester);
+    await _seeATask(tester);
     await _hideACalendar(tester);
     await _addAndDeleteACalendar(tester);
     await _addAndRemoveHolidays(tester);

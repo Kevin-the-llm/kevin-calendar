@@ -388,7 +388,8 @@ class _MonthEntry extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: isNarrow ? 3 : 6),
       child: Row(
         children: [
-          if (!isFilled) ...[
+          // A task brings its own round mark.
+          if (!isFilled && !entry.isTask) ...[
             Container(
               width: 8,
               height: 8,

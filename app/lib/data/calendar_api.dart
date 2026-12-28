@@ -123,6 +123,10 @@ abstract class CalendarApi {
   /// What happens from [firstDay] until before [dayAfter], at most 400 days.
   Future<List<Instance>> instances(DateTime firstDay, DateTime dayAfter);
 
+  /// The open tasks from Kevin Tasks from [firstDay] until before [dayAfter], at
+  /// most 62 days.
+  Future<DayTasks> tasks(DateTime firstDay, DateTime dayAfter);
+
   /// Finds events by their words, in one calendar when [calendarId] is given,
   /// and from [firstDay] until before [dayAfter] when those are.
   Future<SearchResults> search(

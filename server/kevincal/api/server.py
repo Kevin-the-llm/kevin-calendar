@@ -16,6 +16,7 @@ from ..feeds.subscriber import Subscriber
 from ..google.client import GoogleCalendarClient
 from ..kevin.service import CalendarKevin
 from ..logjson import hide_id, log
+from ..kevin_tasks import KevinTasks
 from ..memory.reporter import PlanReporter
 from ..metrics import Registry
 from ..store.answers import AnswerStore
@@ -99,6 +100,7 @@ class Services:
     answers: AnswerStore
     kevin: CalendarKevin
     plan_reporter: PlanReporter
+    kevin_tasks: KevinTasks | None
     debug_reports: DebugReportStore
     metrics: Registry
     vpn_networks: list

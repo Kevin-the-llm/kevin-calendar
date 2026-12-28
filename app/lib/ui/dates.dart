@@ -88,6 +88,7 @@ class TimeWords {
 
   /// When an entry happens, for a list under its day.
   String entryTime(CalendarEntry entry) {
+    if (entry.isTask && !entry.instance.allDay) return time(entry.start);
     if (entry.instance.allDay) return 'All day';
     if (entry.isLong) return '${shortDayAndTime(entry.start)} to ${shortDayAndTime(entry.end)}';
     if (entry.start == entry.end) return time(entry.start);
@@ -95,8 +96,12 @@ class TimeWords {
   }
 
   /// When an entry happens, with its day.
-  String entryDayAndTime(CalendarEntry entry) =>
-      dayAndTime(entry.start, entry.end, allDay: entry.instance.allDay);
+  String entryDayAndTime(CalendarEntry entry) {
+    final isAllDay = entry.instance.allDay;
+    // A task has no length. The grid only gives it one to be seen.
+    final end = entry.isTask && !isAllDay ? entry.start : entry.end;
+    return dayAndTime(entry.start, end, allDay: isAllDay);
+  }
 
   /// Like "Friday 25 December 2026, 2:00 to 3:30 pm". When [allDay], [end] is the
   /// day after the last one.

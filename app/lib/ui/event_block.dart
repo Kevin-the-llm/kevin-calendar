@@ -5,6 +5,7 @@ import 'dates.dart';
 import 'event_colours.dart';
 import 'focus_ring.dart';
 import 'look.dart';
+import 'task_mark.dart';
 
 /// Called with the entry and where it is on the screen.
 typedef OpenEntry = void Function(CalendarEntry entry, Rect place);
@@ -79,7 +80,9 @@ class EventBlock extends StatelessWidget {
                 padding: padding,
                 child: DefaultTextStyle.merge(
                   style: TextStyle(color: hasPageInk ? palette.ink : colours.text),
-                  child: child,
+                  child: entry.isTask
+                      ? _buildTask(isFilled && !isPale ? colours.text : colours.fill)
+                      : child,
                 ),
               ),
             ),
@@ -88,6 +91,14 @@ class EventBlock extends StatelessWidget {
       ),
     );
   }
+
+  Widget _buildTask(Color markColour) => Row(
+    children: [
+      TaskMark(size: 10, colour: markColour),
+      const SizedBox(width: 5),
+      Expanded(child: child),
+    ],
+  );
 
   String _spokenWords() {
     final when = timeWords.entryDayAndTime(entry);

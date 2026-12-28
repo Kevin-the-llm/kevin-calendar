@@ -34,6 +34,7 @@ class Settings {
     this.showDeclinedEvents = true,
     this.dimPastEvents = false,
     this.kevin = true,
+    this.showTasks = true,
     this.theme = 'system',
   });
 
@@ -50,6 +51,8 @@ class Settings {
     showDeclinedEvents: json['show_declined_events'] as bool,
     dimPastEvents: json['dim_past_events'] as bool,
     kevin: json['kevin'] as bool? ?? true,
+    // A copy on the phone can be from before there were any tasks.
+    showTasks: json['show_tasks'] as bool? ?? true,
     theme: json['theme'] as String,
   );
 
@@ -67,6 +70,9 @@ class Settings {
 
   /// Whether the app offers Kevin's help.
   final bool kevin;
+
+  /// Whether the tasks from Kevin Tasks are drawn.
+  final bool showTasks;
   final String theme;
 
   Map<String, Object?> toJson() => {
@@ -82,6 +88,7 @@ class Settings {
     'show_declined_events': showDeclinedEvents,
     'dim_past_events': dimPastEvents,
     'kevin': kevin,
+    'show_tasks': showTasks,
     'theme': theme,
   };
 }
@@ -480,6 +487,42 @@ class Instance {
 
 String _writeDayOrMoment(DateTime time, {required bool isDay}) =>
     isDay ? writeDay(time) : '${time.toIso8601String().substring(0, 19)}Z';
+
+/// An open task from Kevin Tasks, on its day.
+class DayTask {
+  const DayTask({required this.id, required this.title, required this.day, this.time});
+
+  factory DayTask.fromJson(Map<String, Object?> json) => DayTask(
+    id: json['id'] as String,
+    title: json['title'] as String,
+    day: readDayOrClockTime(json['date'] as String),
+    time: json['time'] as String?,
+  );
+
+  final String id;
+  final String title;
+  final DateTime day;
+
+  /// A clock time like "18:00", or null for a task without one.
+  final String? time;
+}
+
+/// The tasks of some days, and whether this home has Kevin Tasks at all.
+class DayTasks {
+  const DayTasks({required this.isOn, this.website, this.tasks = const []});
+
+  factory DayTasks.fromJson(Map<String, Object?> json) => DayTasks(
+    isOn: json['is_on'] as bool,
+    website: json['website'] as String?,
+    tasks: readList(json['tasks'], DayTask.fromJson),
+  );
+
+  final bool isOn;
+
+  /// Where a browser opens Kevin Tasks. Null when home has no address for it.
+  final String? website;
+  final List<DayTask> tasks;
+}
 
 /// Reads each item of a JSON list.
 List<T> readList<T>(Object? items, T Function(Map<String, Object?>) read) {

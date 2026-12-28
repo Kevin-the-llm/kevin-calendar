@@ -14,6 +14,7 @@ import 'days.dart';
 import 'event_draft.dart';
 import 'home_http.dart';
 import 'kept_months.dart';
+import 'kept_tasks.dart';
 import 'kevin.dart';
 import 'live_connection.dart';
 import 'models.dart';
@@ -31,6 +32,12 @@ const _mostMonthsPerCall = 12;
 /// The months that are always kept, around the one that today is in.
 const _monthsBack = 12;
 const _monthsAhead = 24;
+
+/// The space that a task with a time gets between the hours.
+const _taskLength = Duration(minutes: 30);
+
+/// Tasks are drawn like the events of this calendar, which nobody can change.
+const _tasksCalendar = Calendar(id: 'tasks', name: 'Tasks', colour: 'green', role: Role.read);
 
 /// Someone who changes one thing often changes the next right after it.
 const _waitForMoreChanges = Duration(seconds: 2);
@@ -88,6 +95,7 @@ class CalendarData extends ChangeNotifier {
   ZoneClock? _secondaryZoneClock;
 
   final _kept = KeptMonths();
+  late final _tasks = KeptTasks(api);
   late final _outbox = Outbox(api, cache);
   final _refusals = <String>[];
   final _newlyShared = <Calendar>[];
@@ -145,12 +153,14 @@ class CalendarData extends ChangeNotifier {
 
   /// Loads what changed at home. Also a new try after home could not be reached.
   Future<void> refresh() async {
+    _tasks.expire();
     await _callHome(() async {
       // Asks first, because a change that went out can't be taken back any more.
       if (cantReachHome && waitingCount > 0) await _loadChanges();
       await _sendWaiting();
       await _loadChanges();
     });
+    unawaited(_loadTasks());
     unawaited(_loadMonthsAroundToday());
   }
 
@@ -343,9 +353,29 @@ class CalendarData extends ChangeNotifier {
     _dayAfter = dayAfter;
     // The first try failed, so the settings and calendars are missing too.
     if (cantReachHome && _cursor == null) return start(listens: _isListening);
+    unawaited(_loadTasks());
     if (_listMissing(firstDay, dayAfter).isEmpty) return;
     return _callHome(_loadShownDays);
   }
+
+  /// Not one of the calls in [_callHome], because the events never wait for the
+  /// tasks.
+  Future<void> _loadTasks() async {
+    final firstDay = _firstDay, dayAfter = _dayAfter;
+    if (firstDay == null || dayAfter == null || _isClosed) return;
+    await _tasks.load(firstDay, dayAfter);
+    _notify();
+  }
+
+  /// Whether this home has Kevin Tasks.
+  bool get hasTasks => _tasks.isOn;
+
+  /// Where a browser opens Kevin Tasks. Null when home doesn't know it.
+  String? get tasksWebsite => _tasks.website;
+
+  Future<void> setShowsTasks(bool shows) => _callHome(() async {
+    await _useSettings(await api.changeSettings({'show_tasks': shows}));
+  });
 
   /// One event in full, as the person opened it from [instance].
   Future<Event> event(Instance instance) async {
@@ -810,6 +840,9 @@ class CalendarData extends ChangeNotifier {
       final entry = _makeEntry(instance, calendar);
       if (entry.isBetween(firstDay, dayAfter)) entries.add(entry);
     }
+    if (settings.showTasks) {
+      entries.addAll(_tasks.between(firstDay, dayAfter).map(_makeTaskEntry));
+    }
     entries.sort(compareEntries);
     return entries;
   }
@@ -924,6 +957,34 @@ class CalendarData extends ChangeNotifier {
       calendar: calendar,
       start: zoneClock.clockTimeAt(instance.start),
       end: zoneClock.clockTimeAt(instance.end),
+    );
+  }
+
+  /// A task's day and time are the person's own already.
+  CalendarEntry _makeTaskEntry(DayTask task) {
+    final time = task.time;
+    final dayAfter = addDays(task.day, 1);
+    var start = task.day;
+    var end = dayAfter;
+    if (time != null) {
+      start = readDayOrClockTime('${writeDay(task.day)}T$time');
+      end = start.add(_taskLength);
+      // Late in the evening it would go on into the next day.
+      if (end.isAfter(dayAfter)) end = dayAfter;
+    }
+    return CalendarEntry(
+      instance: Instance(
+        eventId: 'task-${task.id}',
+        calendarId: _tasksCalendar.id,
+        title: task.title,
+        allDay: time == null,
+        start: start,
+        end: end,
+      ),
+      calendar: _tasksCalendar,
+      start: start,
+      end: end,
+      isTask: true,
     );
   }
 
