@@ -488,7 +488,6 @@ class Instance {
 String _writeDayOrMoment(DateTime time, {required bool isDay}) =>
     isDay ? writeDay(time) : '${time.toIso8601String().substring(0, 19)}Z';
 
-/// Reads each item of a JSON list.
 /// An open task from Kevin Tasks, on its day.
 class DayTask {
   const DayTask({required this.id, required this.title, required this.day, this.time});
@@ -525,6 +524,7 @@ class DayTasks {
   final List<DayTask> tasks;
 }
 
+/// Reads each item of a JSON list.
 List<T> readList<T>(Object? items, T Function(Map<String, Object?>) read) {
   final list = <T>[];
   for (final item in items as List) {
