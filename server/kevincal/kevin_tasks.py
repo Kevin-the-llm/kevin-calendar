@@ -64,9 +64,11 @@ class KevinTasks:
 
 def _read_task(task):
     """Returns only what the calendar draws. Raises for a task that is something else."""
-    datetime.date.fromisoformat(task["date"])
+    # Written again, because the app only reads times like 09:30.
+    date = datetime.date.fromisoformat(task["date"]).isoformat()
+    time = None
     if task["time"] is not None:
-        datetime.datetime.strptime(task["time"], "%H:%M")
+        time = datetime.datetime.strptime(task["time"], "%H:%M").strftime("%H:%M")
     if not isinstance(task["id"], str) or not isinstance(task["title"], str):
         raise TypeError("a task needs an id and a title")
-    return {"id": task["id"], "title": task["title"], "date": task["date"], "time": task["time"]}
+    return {"id": task["id"], "title": task["title"], "date": date, "time": time}

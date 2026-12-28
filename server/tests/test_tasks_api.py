@@ -94,6 +94,11 @@ class TasksTest(ApiTestCase):
                 self.fake_tasks.answer = answer
                 self.assertEqual(self.get_january(), OFF)
 
+    def test_writes_days_and_times_the_way_the_app_reads_them(self):
+        self.fake_tasks.answer = {"tasks": [make_answer(date="20270104", time="9:30")]}
+        [task] = self.get_january()["tasks"]
+        self.assertEqual((task["date"], task["time"]), ("2027-01-04", "09:30"))
+
     def test_refuses_too_many_days(self):
         status, _body = self.service.call("GET", "/v1/tasks?from=2027-01-01&to=2027-03-05")
         self.assertEqual(status, 400)
