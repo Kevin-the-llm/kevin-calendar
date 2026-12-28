@@ -532,8 +532,8 @@ void main() {
     await _searchForAnEvent(tester);
     await _askKevin(tester);
     await _letKevinFillInAnEvent(tester);
-    await _hideACalendar(tester);
     await _seeATask(tester);
+    await _hideACalendar(tester);
     await _addAndDeleteACalendar(tester);
     await _addAndRemoveHolidays(tester);
     await _shareAtHome(tester);
