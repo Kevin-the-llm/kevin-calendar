@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.27.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.26.0...v0.27.0) (2026-12-29)
+
+
+### Features
+
+* import from Google only with the server's own secret ([#78](https://github.com/Kevin-the-llm/kevin-calendar/issues/78)) ([e97b09a](https://github.com/Kevin-the-llm/kevin-calendar/commit/e97b09a7f422b927cd0c2bcf7443da8cf10450f0))
+
 ## [0.26.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.25.0...v0.26.0) (2026-12-28)
 
 
