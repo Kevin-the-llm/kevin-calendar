@@ -43,5 +43,5 @@ flutter {
 
 dependencies {
     // Google's sign-in, for the import from Google Calendar (GoogleAccess.kt).
-    implementation("com.google.android.gms:play-services-auth:21.6.0")
+    implementation("com.google.android.gms:play-services-auth:22.0.0")
 }
