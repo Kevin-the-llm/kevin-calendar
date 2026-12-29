@@ -30,7 +30,8 @@ CALLS_WITHOUT_KEY = {
     ("/v1/kevin/memory", "put"),
     # This reads another server, and nobody else could write until it answers.
     ("/v1/subscriptions", "post"),
-    # The answer has a secret in it, which must not be kept.
+    # The answers have a secret in them, which must not be kept.
+    ("/v1/google/access", "post"),
     ("/v1/calendars/{id}/feed", "post"),
     # These keep nothing.
     ("/v1/kevin/quick-add", "post"),

@@ -296,6 +296,14 @@ class HttpCalendarApi implements CalendarApi {
   );
 
   @override
+  Future<String> googleAccessToken(String code) => _call(
+    'POST',
+    '/v1/google/access',
+    (answer) => answer['access_token'] as String,
+    body: {'code': code},
+  );
+
+  @override
   Future<List<GoogleCalendar>> googleCalendars(String accessToken) => _call(
     'POST',
     '/v1/google/calendars',

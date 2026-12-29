@@ -21,7 +21,7 @@ class CalendarRefused implements Exception {
   final bool isTemporary;
 }
 
-/// Google refused the access token. The person's Kevin login is fine.
+/// Google refused the code or the access token. The person's Kevin login is fine.
 class GoogleSignInNeeded extends CalendarRefused {
   const GoogleSignInNeeded(super.message);
 }
@@ -170,8 +170,12 @@ abstract class CalendarApi {
     required int startAt,
   });
 
+  /// Swaps Google's one-time code for a token that can read calendars. Home can only
+  /// do that with its own secret. Throws [GoogleSignInNeeded] when Google refuses it.
+  Future<String> googleAccessToken(String code);
+
   /// The person's calendars at Google that they can change. [accessToken] is from
-  /// Google's sign-in. This and the next call throw [GoogleSignInNeeded] when
+  /// [googleAccessToken]. This and the next call throw [GoogleSignInNeeded] when
   /// Google refuses it.
   Future<List<GoogleCalendar>> googleCalendars(String accessToken);
 

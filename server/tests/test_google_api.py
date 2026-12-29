@@ -9,6 +9,7 @@ import urllib.parse
 
 from import_for_tests import ImportTestCase, make_file
 
+from kevincal.google.access import READ_SCOPE, TOKEN_URL, GoogleCodeExchange
 from kevincal.google.client import GoogleCalendarClient
 from kevincal.store import importer
 
@@ -86,6 +87,83 @@ def make_http_error(status, reason):
     """Returns an error like Google's."""
     body = json.dumps({"error": {"errors": [{"reason": reason}]}}).encode()
     return urllib.error.HTTPError("https://www.googleapis.com", status, "", {}, io.BytesIO(body))
+
+
+class FakeTokenServer:
+    """Swaps codes like Google does, for the server with the right secret."""
+
+    def __init__(self):
+        self.answer = {"access_token": TOKEN, "scope": READ_SCOPE, "refresh_token": "lasting"}
+        self.asked_forms = []
+
+    def open_url(self, request, timeout):
+        form = dict(urllib.parse.parse_qsl(request.data.decode(), keep_blank_values=True))
+        self.asked_forms.append((request.full_url, form))
+        if form["client_secret"] != "right":
+            raise make_token_error("invalid_client", 401)
+        if form["code"] != "code":
+            raise make_token_error("invalid_grant", 400)
+        return io.BytesIO(json.dumps(self.answer).encode())
+
+
+def make_token_error(reason, status):
+    """Returns an error like that of Google's token address."""
+    body = io.BytesIO(json.dumps({"error": reason}).encode())
+    return urllib.error.HTTPError(TOKEN_URL, status, "", {}, body)
+
+
+class GoogleAccessTest(ImportTestCase):
+    def setUp(self):
+        super().setUp()
+        self.token_server = FakeTokenServer()
+        self.set_up_google("right")
+
+    def set_up_google(self, secret):
+        self.service.services.google_access = GoogleCodeExchange(
+            "client", secret, self.token_server.open_url)
+
+    def swap(self, code="code"):
+        """Returns the status and the answer for a code."""
+        return self.service.call("POST", "/v1/google/access", {"code": code})
+
+    def test_a_code_becomes_a_token_that_reads(self):
+        answer = self.call_ok("POST", "/v1/google/access", {"code": "code"}, schema="GoogleAccess")
+        self.assertEqual(answer, {"access_token": TOKEN})
+        self.assertEqual(self.token_server.asked_forms, [(TOKEN_URL, {
+            "grant_type": "authorization_code", "code": "code", "client_id": "client",
+            "client_secret": "right", "redirect_uri": ""})])
+
+    def test_the_app_hears_the_id_but_never_the_secret(self):
+        me = self.call_ok("GET", "/v1/me", schema="Me")
+        self.assertEqual(me["google_client_id"], "client")
+        self.assertNotIn("right", json.dumps(me))
+
+    def test_a_server_without_the_secret_gets_no_token(self):
+        self.set_up_google("guessed")
+        status, answer = self.swap()
+        self.assertEqual((status, answer.get("code")), (502, None))
+        self.assertNotIn(TOKEN, json.dumps(answer))
+
+    def test_a_server_without_a_client_offers_nothing(self):
+        self.service.services.google_access = None
+        self.assertIsNone(self.call_ok("GET", "/v1/me", schema="Me")["google_client_id"])
+        self.assertEqual(self.swap()[0], 400)
+        self.assertEqual(self.token_server.asked_forms, [])
+
+    def test_a_used_code_asks_for_a_new_one(self):
+        status, answer = self.swap("used")
+        self.assertEqual((status, answer["code"]), (400, "google_sign_in"))
+
+    def test_a_token_that_may_not_read_is_refused(self):
+        self.token_server.answer["scope"] = "openid"
+        status, answer = self.swap()
+        self.assertEqual((status, answer["code"]), (400, "google_sign_in"))
+
+    def test_an_answer_without_a_token_is_a_problem_at_google(self):
+        for answer in ([], {"scope": READ_SCOPE}):
+            with self.subTest(answer=answer):
+                self.token_server.answer = answer
+                self.assertEqual(self.swap()[1]["code"], "google_down")
 
 
 class GoogleApiTest(ImportTestCase):

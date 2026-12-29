@@ -1,4 +1,4 @@
-// Google's sign-in on the phone, which lends a token to read calendars.
+// Google's sign-in on the phone, which lends the server a one-time code to read calendars.
 import 'package:flutter/services.dart';
 
 import 'channel.dart';
@@ -12,13 +12,10 @@ abstract class GoogleAccess {
   /// Whether this build can sign in at Google.
   bool get isOffered;
 
-  /// Returns a token that can read the person's calendars for about an hour.
-  /// Google asks the person the first time only. Null when they say no. Throws
-  /// [GoogleAccessFailed].
-  Future<String?> askForToken();
-
-  /// Makes the phone forget a token that Google refused.
-  Future<void> forgetToken(String token);
+  /// Returns a one-time code to read the person's calendars. Only the server whose
+  /// client at Google is [clientId] can use it. Google asks the person the first time
+  /// only, or with [alwaysAsks]. Null when they say no. Throws [GoogleAccessFailed].
+  Future<String?> askForCode(String clientId, {bool alwaysAsks = false});
 }
 
 /// Android's own sign-in (GoogleAccess.kt). The web app has none.
@@ -29,18 +26,12 @@ class AndroidGoogleAccess implements GoogleAccess {
   bool get isOffered => onAndroid;
 
   @override
-  Future<String?> askForToken() async {
+  Future<String?> askForCode(String clientId, {bool alwaysAsks = false}) async {
     try {
-      return await platformChannel.invokeMethod<String>('askGoogleForToken');
-    } on PlatformException {
-      throw const GoogleAccessFailed();
-    }
-  }
-
-  @override
-  Future<void> forgetToken(String token) async {
-    try {
-      await platformChannel.invokeMethod<void>('forgetGoogleToken', {'token': token});
+      return await platformChannel.invokeMethod<String>('askGoogleForCode', {
+        'clientId': clientId,
+        'alwaysAsks': alwaysAsks,
+      });
     } on PlatformException {
       throw const GoogleAccessFailed();
     }
@@ -55,10 +46,7 @@ class DemoGoogleAccess implements GoogleAccess {
   bool get isOffered => true;
 
   @override
-  Future<String?> askForToken() async => 'demo';
-
-  @override
-  Future<void> forgetToken(String token) async {}
+  Future<String?> askForCode(String clientId, {bool alwaysAsks = false}) async => 'demo';
 }
 
 /// This build's way. Tests put another one here.

@@ -16,7 +16,12 @@ class Person {
 }
 
 class Me {
-  const Me({required this.user, required this.household, this.offersFamily = false});
+  const Me({
+    required this.user,
+    required this.household,
+    this.offersFamily = false,
+    this.googleClientId,
+  });
 
   factory Me.fromJson(Map<String, Object?> json) {
     final household = <Person>[];
@@ -27,6 +32,7 @@ class Me {
       user: Person.fromJson(json['user'] as Map<String, Object?>),
       household: household,
       offersFamily: json['offers_family'] as bool? ?? false,
+      googleClientId: json['google_client_id'] as String?,
     );
   }
 
@@ -37,6 +43,9 @@ class Me {
 
   /// Whether to offer the person a calendar for everyone at home.
   final bool offersFamily;
+
+  /// Home's own client at Google. Null when home can't import from there.
+  final String? googleClientId;
 }
 
 /// What a person may do with a calendar. The names are the API's.

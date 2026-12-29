@@ -65,6 +65,7 @@ Every setting is an environment variable.
 | `KEVINCAL_INBOX_URL`, `KEVINCAL_INBOX_SECRET` | Optional: kevin-server's inbox, and the secret its services share (`MCP_TRUSTED_SECRET`). Then each person can turn on Kevin's memory, and he gets their coming events. `https://`, or `http://` to a Service inside the cluster |
 | `KEVINCAL_TASKS_URL`, `KEVINCAL_TASKS_SECRET` | Optional: Kevin Tasks' service, and the secret that Kevin's services share (`MCP_TRUSTED_SECRET`). Then each person sees their own open tasks between their events. `https://`, or `http://` to a Service inside the cluster |
 | `KEVINCAL_TASKS_WEBSITE` | Optional: the `https://` address of Kevin Tasks' web app, for "Open in Kevin Tasks" in a browser |
+| `KEVINCAL_GOOGLE_CLIENT_ID`, `KEVINCAL_GOOGLE_CLIENT_SECRET` | Optional: this server's web client at Google, for "Import from Google" (see below). Without both, the app has no such import |
 | `KEVINCAL_DEBUG_DIR` | Where the app's debug reports are kept, default `debug-reports` next to the store's file |
 | `KEVINCAL_VPN_NETS` | Your VPN's client networks, so the app can say how it connected |
 | `KEVINCAL_LOG_KEY` | Optional: the key that hides ids in the logs, so they match across restarts |
@@ -89,9 +90,9 @@ on the real model.
 
 ## Import from Google
 
-The Android app's settings have "Import from Google". It needs no computer: Google
-asks the person once, and the app brings in every calendar that they can change
-there. The web app doesn't have it.
+The Android app's settings have "Import from Google", if the server has its own
+client at Google. It needs no computer: Google asks the person once, and the app
+brings in every calendar that they can change there. The web app doesn't have it.
 
 Google only answers an app that it knows. Whoever signs the APK registers it once, at
 [console.cloud.google.com](https://console.cloud.google.com):
@@ -104,11 +105,21 @@ Google only answers an app that it knows. Whoever signs the APK registers it onc
 4. Under **Clients**, make one of the type **Android** with the package name
    `io.github.kevin_the_llm.kevincalendar` and the SHA-1 of the certificate that signs
    the APK. `apksigner verify --print-certs` shows it. No key goes into the app.
+5. Make one more client, of the type **Web application**, and leave its addresses
+   empty. Kevin Email's will do. Give the server its ID and secret, as
+   `KEVINCAL_GOOGLE_CLIENT_ID` and `KEVINCAL_GOOGLE_CLIENT_SECRET`. Google shows
+   the secret only once.
+
+The secret keeps strangers out. The phone gets a one-time code, and Google swaps it
+for access only for a server that has the secret. So someone who installs the public
+app and runs their own server can't import with your project: their app shows no
+button. The access can only read calendars, ends after about an hour, and is not kept.
 
 Until Google has verified the app, it warns each person that it is not, and lets 100
 people in for as long as the project exists.
 
-The home server must be able to reach `www.googleapis.com`.
+The home server must be able to reach `oauth2.googleapis.com` and
+`www.googleapis.com`.
 
 ## Debug reports
 

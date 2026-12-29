@@ -19,18 +19,16 @@ class _NoAccess implements GoogleAccess {
   bool get isOffered => true;
 
   @override
-  Future<String?> askForToken() async {
+  Future<String?> askForCode(String clientId, {bool alwaysAsks = false}) async {
     if (fails) throw const GoogleAccessFailed();
     return null;
   }
-
-  @override
-  Future<void> forgetToken(String token) async {}
 }
 
 /// Shows a button that opens the import with this access.
 Future<void> _openWith(WidgetTester tester, GoogleAccess access) async {
-  final data = CalendarData(RecordingApi(), onSignInNeeded: () {}, now: christmasNoon);
+  final data = CalendarData(RecordingApi(), onSignInNeeded: () {}, now: christmasNoon)
+    ..googleClientId = 'client';
   addTearDown(data.dispose);
   await tester.pumpWidget(
     MaterialApp(
@@ -55,6 +53,7 @@ Future<void> _openWith(WidgetTester tester, GoogleAccess access) async {
 void main() {
   for (final (name, size) in [('phone', phoneSize), ('computer', computerSize)]) {
     testWidgets('one tap brings in every calendar on a $name', (tester) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await openDemo(tester, size);
       if (size == phoneSize) {
         await openSettings(tester);
@@ -72,6 +71,22 @@ void main() {
       expect(find.text('2 were already there.'), findsOneWidget);
     });
   }
+
+  testWidgets('a home without its own client at Google offers no import', (tester) async {
+    final api = RecordingApi()..googleClientId = null;
+    final data = CalendarData(api, onSignInNeeded: () {}, now: christmasNoon);
+    addTearDown(data.dispose);
+    await data.start();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: calendarTheme(Brightness.light),
+        home: SettingsScreen(data: data, onSignOut: () {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Import a file'), findsOneWidget);
+    expect(find.text('Import from Google'), findsNothing);
+  });
 
   testWidgets('someone who says no at Google is back where they were', (tester) async {
     await _openWith(tester, _NoAccess(fails: false));

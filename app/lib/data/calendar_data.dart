@@ -84,6 +84,10 @@ class CalendarData extends ChangeNotifier {
   /// Whether to offer the person a calendar for everyone at home.
   bool offersFamily = false;
 
+  /// Home's own client at Google. Null when home can't import from there, and before
+  /// the first answer.
+  String? googleClientId;
+
   /// True after a call failed because home can't be reached.
   bool cantReachHome = false;
 
@@ -143,12 +147,14 @@ class CalendarData extends ChangeNotifier {
     await refresh();
     if (_isListening && !_isClosed) {
       _live?.start(_cursor);
-      unawaited(_loadFamilyOffer());
+      unawaited(_loadMe());
     }
   }
 
-  Future<void> _loadFamilyOffer() => _callHome(() async {
-    offersFamily = (await api.me()).offersFamily;
+  Future<void> _loadMe() => _callHome(() async {
+    final me = await api.me();
+    offersFamily = me.offersFamily;
+    googleClientId = me.googleClientId;
   });
 
   /// Loads what changed at home. Also a new try after home could not be reached.
@@ -189,7 +195,10 @@ class CalendarData extends ChangeNotifier {
   Future<void> resume() async {
     _isListening = true;
     await refresh();
-    if (_isListening && !_isClosed) _live?.start(_cursor);
+    if (_isListening && !_isClosed) {
+      _live?.start(_cursor);
+      unawaited(_loadMe());
+    }
   }
 
   Future<void> _loadChanges() async {

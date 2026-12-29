@@ -13,6 +13,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from ..feeds.subscriber import Subscriber
+from ..google.access import GoogleCodeExchange
 from ..google.client import GoogleCalendarClient
 from ..kevin.service import CalendarKevin
 from ..logjson import hide_id, log
@@ -61,6 +62,7 @@ CALLS_WITHOUT_KEY = (
     # Nobody else could write while these wait for another server.
     feed_calls.post_subscription,
     feed_calls.refresh_subscription,
+    google_calls.post_google_access,
     google_calls.post_google_calendars,
     google_calls.post_google_import,
     kevin_calls.post_quick_add,
@@ -94,6 +96,7 @@ class Services:
     subscriptions: SubscriptionStore
     subscriber: Subscriber
     feed_tokens: FeedTokenStore
+    google_access: GoogleCodeExchange | None
     google: GoogleCalendarClient
     google_links: GoogleLinkStore
     changes: ChangeStore

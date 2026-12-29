@@ -88,6 +88,12 @@ void main() {
     expect(report.notes.first.day, DateTime.utc(2019, 5, 6));
   });
 
+  test('Me says which client home has at Google', () {
+    final me = Me.fromJson(_readExample('Me'));
+
+    expect(me.googleClientId, '1234-made-up.apps.googleusercontent.com');
+  });
+
   test('GoogleCalendarList reads its example', () {
     final answer = _readExample('GoogleCalendarList');
     final calendars = readList(answer['calendars'], GoogleCalendar.fromJson);

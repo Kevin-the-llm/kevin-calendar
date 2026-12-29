@@ -10,6 +10,7 @@ from .api.connection import DEFAULT_VPN_NETWORKS, parse_networks
 from .api.server import Services, make_api_server, make_metrics_server
 from .feeds.fetcher import FeedFetcher, make_tls_context, parse_allowed_hosts
 from .feeds.subscriber import Subscriber
+from .google.access import GoogleCodeExchange
 from .google.client import GoogleCalendarClient
 from .housekeeping import Housekeeping
 from .kevin.choose import EventChooser
@@ -107,6 +108,15 @@ def find_debug_folder(environment):
     return environment.get("KEVINCAL_DEBUG_DIR") or store_folder / "debug-reports"
 
 
+def make_google_access(environment):
+    """Makes this server's client at Google. Without it, nobody can import from there."""
+    client_id = environment.get("KEVINCAL_GOOGLE_CLIENT_ID")
+    client_secret = environment.get("KEVINCAL_GOOGLE_CLIENT_SECRET")
+    if not client_id or not client_secret:
+        return None
+    return GoogleCodeExchange(client_id, client_secret, open_without_redirects())
+
+
 def make_services(environment):
     """Makes everything the calls use, from the environment's settings."""
     auth = make_auth(environment)
@@ -134,6 +144,7 @@ def make_services(environment):
         subscriptions=subscriptions,
         subscriber=Subscriber(calendars, subscriptions, importer, make_fetcher(environment), metrics),
         feed_tokens=FeedTokenStore(database, changes, calendars),
+        google_access=make_google_access(environment),
         google=GoogleCalendarClient(open_without_redirects()),
         google_links=GoogleLinkStore(database, calendars),
         changes=changes,
