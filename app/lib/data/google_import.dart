@@ -43,7 +43,7 @@ class GoogleImport extends ChangeNotifier {
   /// Brings everything in. Returns false when the person said no at Google. After
   /// an error it can be called again: what is already in is not added twice.
   Future<bool> run() async {
-    final token = await access.askForToken();
+    final token = await _findToken();
     if (token == null) return false;
     _token = token;
     final googleCalendars = await _withToken(data.api.googleCalendars);
@@ -103,14 +103,29 @@ class GoogleImport extends ChangeNotifier {
     return total;
   }
 
-  /// Makes a call with the token. One that Google refuses is replaced once: the
-  /// phone can keep a token that has ended.
+  /// Asks Google for a code, and home for the token that it stands for. Null when the
+  /// person says no.
+  Future<String?> _findToken() async {
+    try {
+      return await _swapCode(alwaysAsks: false);
+    } on GoogleSignInNeeded {
+      // The phone can hand over a code that was used before.
+      return _swapCode(alwaysAsks: true);
+    }
+  }
+
+  Future<String?> _swapCode({required bool alwaysAsks}) async {
+    final code = await access.askForCode(data.googleClientId!, alwaysAsks: alwaysAsks);
+    return code == null ? null : data.api.googleAccessToken(code);
+  }
+
+  /// Makes a call with the token. One that Google refuses is replaced once, because it
+  /// ends after about an hour.
   Future<T> _withToken<T>(Future<T> Function(String token) call) async {
     try {
       return await call(_token);
     } on GoogleSignInNeeded {
-      await access.forgetToken(_token);
-      final newToken = await access.askForToken();
+      final newToken = await _findToken();
       if (newToken == null) rethrow;
       _token = newToken;
       return call(_token);

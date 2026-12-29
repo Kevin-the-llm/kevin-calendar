@@ -124,7 +124,7 @@ class SettingsScreen extends StatelessWidget {
   ];
 
   List<Widget> _buildFileRows(BuildContext context) => [
-    if (googleAccessFor(data).isOffered)
+    if (data.googleClientId != null && googleAccessFor(data).isOffered)
       EditorRow(
         icon: Icons.cloud_download_outlined,
         onTap: () => openGoogleImport(context, data),

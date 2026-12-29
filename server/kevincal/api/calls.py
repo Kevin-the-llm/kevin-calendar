@@ -36,7 +36,14 @@ def get_me(request):
         "user": dataclasses.asdict(request.person),
         "household": household,
         "offers_family": _offers_family(request),
+        "google_client_id": _google_client_id(request),
     }
+
+
+def _google_client_id(request):
+    """Returns the ID that the phone needs for an import from Google, or None."""
+    google_access = request.services.google_access
+    return None if google_access is None else google_access.client_id
 
 
 def _offers_family(request):

@@ -8,24 +8,26 @@ import 'package:kevincalendar/platform/google_access.dart';
 
 import 'recording_api.dart';
 
-/// Lends its tokens one after the other, and then says no.
+/// Lends its codes one after the other, and then says no.
 class _FakeAccess implements GoogleAccess {
-  final tokens = ['first', 'second'];
-  final forgotten = <String>[];
+  final codes = ['first', 'second'];
+
+  /// The client and whether the person had to be asked, each time.
+  final asked = <(String, bool)>[];
 
   @override
   bool get isOffered => true;
 
   @override
-  Future<String?> askForToken() async => tokens.isEmpty ? null : tokens.removeAt(0);
-
-  @override
-  Future<void> forgetToken(String token) async => forgotten.add(token);
+  Future<String?> askForCode(String clientId, {bool alwaysAsks = false}) async {
+    asked.add((clientId, alwaysAsks));
+    return codes.isEmpty ? null : codes.removeAt(0);
+  }
 }
 
 /// Has three calendars at Google. The first one takes two calls.
 class _GoogleApi extends RecordingApi {
-  String? refusedToken;
+  String? refusedCode, refusedToken;
 
   /// Where each calendar went, and where each call started.
   final imported = <(String, String, String?)>[];
@@ -33,6 +35,12 @@ class _GoogleApi extends RecordingApi {
 
   void _checkToken(String token) {
     if (token == refusedToken) throw const GoogleSignInNeeded('Sign in again.');
+  }
+
+  @override
+  Future<String> googleAccessToken(String code) async {
+    if (code == refusedCode) throw const GoogleSignInNeeded('Sign in again.');
+    return 'token for $code';
   }
 
   @override
@@ -72,10 +80,12 @@ void main() {
   late GoogleImport import;
 
   setUp(() async {
-    api = _GoogleApi();
+    api = _GoogleApi()..googleClientId = 'client';
     access = _FakeAccess();
     data = CalendarData(api, onSignInNeeded: () {}, now: christmasNoon);
     await data.start();
+    // Home says who it is at Google a moment later.
+    await pumpEventQueue();
     import = GoogleImport(data, access, pickColour: (_) => 'olive');
   });
 
@@ -118,16 +128,25 @@ void main() {
   });
 
   test('a token that Google refuses is replaced once', () async {
-    api.refusedToken = 'first';
+    api.refusedToken = 'token for first';
 
     expect(await import.run(), isTrue);
 
-    expect(access.forgotten, ['first']);
+    expect(access.asked, [('client', false), ('client', false)]);
+    expect(import.report, isNotNull);
+  });
+
+  test('a code that was used before is replaced by asking the person', () async {
+    api.refusedCode = 'first';
+
+    expect(await import.run(), isTrue);
+
+    expect(access.asked, [('client', false), ('client', true)]);
     expect(import.report, isNotNull);
   });
 
   test('someone who says no at Google gets nothing', () async {
-    access.tokens.clear();
+    access.codes.clear();
 
     expect(await import.run(), isFalse);
 

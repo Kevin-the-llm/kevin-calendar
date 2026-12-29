@@ -126,6 +126,15 @@ void main() {
     });
   });
 
+  test('a code of Google goes home for a token', () async {
+    http.answer(200, '{"access_token": "lent"}');
+
+    expect(await api.googleAccessToken('code'), 'lent');
+
+    expect(http.sent.last.url.path, '/v1/google/access');
+    expect(jsonDecode(http.sent.last.body!), {'code': 'code'});
+  });
+
   test('Google gets its token in the body, and can want a new one', () async {
     http.answer(400, '{"error": "Google asks you to sign in again.", "code": "google_sign_in"}');
 

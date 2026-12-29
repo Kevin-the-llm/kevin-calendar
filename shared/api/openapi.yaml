@@ -425,13 +425,41 @@ paths:
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
+  /v1/google/access:
+    post:
+      summary: Swap Google's one-time code for an access token.
+      description: >
+        The phone asks Google for a code for the client in google_client_id of
+        /v1/me. Google swaps it only for a server that has the secret of that
+        client, so the app can't import with a server that doesn't. The token can
+        only read calendars, and ends after about an hour. The phone sends it with
+        the next calls. The service keeps neither the code nor the token, and
+        both are never in a log.
+
+
+        This call has no Idempotency-Key, because its answer must not be kept.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/GoogleCode"}
+      responses:
+        "200":
+          description: The token.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GoogleAccess"}
+        "400": {$ref: "#/components/responses/GoogleRefused"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "502": {$ref: "#/components/responses/GoogleDown"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
   /v1/google/calendars:
     post:
       summary: List the person's calendars at Google that can be brought in.
       description: >
-        The phone signs in at Google and gets an access token that can only read
-        calendars and ends after about an hour. The service uses it for this one
-        call. It is not kept, and never in a log.
+        The access token is the one from /v1/google/access. The service uses it for
+        this one call. It is not kept, and never in a log.
 
 
         Only calendars that the person owns or can change at Google are listed.
@@ -1105,15 +1133,17 @@ components:
           example: {error: Kevin is busy. Try again in a minute., code: kevin_busy}
     GoogleRefused:
       description: >
-        The request is not valid. Or Google refused the access token, and the
-        body's code is google_sign_in: the app asks Google for a new one. The
+        The request is not valid. Or Google refused the code or the access token, and
+        the body's code is google_sign_in: the app asks Google for a new code. The
         person's Kevin login is fine.
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
           example: {error: Google asks you to sign in again., code: google_sign_in}
     GoogleDown:
-      description: Google can't be reached, or has a problem of its own. Trying again later can help.
+      description: >
+        Google can't be reached, or has a problem of its own. Trying again later can
+        help. Without a code, Google doesn't take this server's own ID and secret.
       content:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
@@ -1132,8 +1162,8 @@ components:
             login_check_down: the service couldn't check the login. kevin_busy:
             only Kevin can't answer, and all else works. kevin_off: the person
             switched him off. shared_login: several people use this login, so
-            Kevin keeps nothing for it. google_sign_in: Google wants a new access
-            token. google_down: Google can't be reached. More may be added; treat an
+            Kevin keeps nothing for it. google_sign_in: Google wants a new code or
+            access token. google_down: Google can't be reached. More may be added; treat an
             unknown code as absent.
 
     Person:
@@ -1160,6 +1190,12 @@ components:
             Whether to offer to make a calendar for everyone at home. Only the
             first person who signed in gets it, until there is one or they
             decline it in their settings.
+        google_client_id:
+          type: string
+          nullable: true
+          description: >
+            This server's own client at Google, for /v1/google/access. The app
+            shows the import from Google only when it is there. Null without one.
 
     Role:
       type: string
@@ -1647,6 +1683,16 @@ components:
               skipped: {type: boolean}
               text: {type: string, description: "Plain words, safe to show."}
 
+    GoogleCode:
+      type: object
+      required: [code]
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 4096
+          description: From Google's window on the phone. It works once.
+
     GoogleAccess:
       type: object
       required: [access_token]
@@ -1654,7 +1700,9 @@ components:
         access_token:
           type: string
           maxLength: 4096
-          description: From Google's sign-in on the phone, for the scope calendar.readonly.
+          description: >
+            For the scope calendar.readonly. Older apps got it from Google's window
+            on the phone.
 
     GoogleImportRequest:
       allOf:

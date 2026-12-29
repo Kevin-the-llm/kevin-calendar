@@ -55,12 +55,18 @@ class FakeCalendarApi implements CalendarApi {
 
   /// The tests set these to see what the app asks the person.
   bool offersFamily = false;
+  String? googleClientId = 'demo';
   List<ShareRequest> shareRequests = const [];
 
   @override
   Future<Me> me() async {
     _checkHome();
-    return Me(user: demoMe, household: demoHousehold, offersFamily: offersFamily);
+    return Me(
+      user: demoMe,
+      household: demoHousehold,
+      offersFamily: offersFamily,
+      googleClientId: googleClientId,
+    );
   }
 
   @override
@@ -144,6 +150,9 @@ class FakeCalendarApi implements CalendarApi {
     final demoFile = DemoFile.read(file, _settings.timeZone);
     return [FoundCalendar(name: demoFile.name, eventCount: demoFile.events.length)];
   }
+
+  @override
+  Future<String> googleAccessToken(String code) async => 'demo';
 
   @override
   Future<List<GoogleCalendar>> googleCalendars(String accessToken) async {

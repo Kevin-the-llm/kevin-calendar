@@ -1,4 +1,4 @@
-"""Reads a person's calendars at Google, with a token that their phone lends us."""
+"""Reads a person's calendars at Google, with a token that lasts about an hour."""
 
 
 class GoogleRefused(Exception):
@@ -7,3 +7,7 @@ class GoogleRefused(Exception):
 
 class GoogleDown(Exception):
     """Google can't be reached, is too slow, or has a problem of its own."""
+
+
+class GoogleSetupWrong(Exception):
+    """Google doesn't take this server's own ID and secret."""
