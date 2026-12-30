@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.28.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.27.0...v0.28.0) (2026-12-30)
+
+
+### Features
+
+* share the login with Kevin Maps ([#84](https://github.com/Kevin-the-llm/kevin-calendar/issues/84)) ([6b4bb64](https://github.com/Kevin-the-llm/kevin-calendar/commit/6b4bb6494c905e312740dbfead22f4412bdaba4b))
+
 ## [0.27.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.26.0...v0.27.0) (2026-12-29)
 
 
