@@ -40,7 +40,7 @@ Map<String, Object?> _writeEntry(CalendarEntry entry, TimeWords timeWords) {
     'title': entry.title,
     'details': timeWords.entryTimeAndPlace(entry),
     'colour': entry.colour,
-    // A tap on a task only opens its day, because the task is in Kevin Tasks.
+    // A tap on a task only opens its day. Dart finds events by their id, not tasks.
     'event_id': entry.isTask ? null : entry.instance.eventId,
     'start': entry.instance.start.millisecondsSinceEpoch,
     'is_long': entry.isLong,

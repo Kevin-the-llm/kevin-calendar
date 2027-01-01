@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'channel.dart';
 import 'new_tab.dart';
 
@@ -12,4 +14,10 @@ Future<bool> openKevinTasks(String? website) async {
   }
   if (website == null) return false;
   return openNewTab(website);
+}
+
+/// Lets the Kevin Tasks app on this phone get what changed, so that its reminders
+/// ring at the new times. Nobody waits for it.
+void tellKevinTasks() {
+  if (onAndroid) unawaited(platformChannel.invokeMethod<void>('tellKevinTasks'));
 }

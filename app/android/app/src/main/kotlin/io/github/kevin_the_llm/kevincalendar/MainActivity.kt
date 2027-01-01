@@ -42,12 +42,22 @@ class MainActivity : FlutterActivity() {
         openEventOf(intent)
         intent.getStringExtra(EXTRA_DAY)?.let { CalendarEngine.bridge.openDay(it) }
         if (intent.action == CREATE_EVENT) CalendarEngine.bridge.createEvent()
+        if (openLinkIn(intent)) return
         val file = when (intent.action) {
             Intent.ACTION_SEND -> sharedFileOf(intent)
             Intent.ACTION_VIEW -> intent.data
             else -> null
         }
         if (file != null) CalendarEngine.bridge.openFile(file)
+    }
+
+    /** Opens the editor for an event from Kevin Email. Returns false for another
+     * kind of address, such as a file. */
+    private fun openLinkIn(intent: Intent): Boolean {
+        val address = intent.data ?: return false
+        if (intent.action != Intent.ACTION_VIEW || address.scheme != LINK_SCHEME) return false
+        CalendarEngine.bridge.openLink(address.encodedSchemeSpecificPart)
+        return true
     }
 
     /** The newer call for this only exists from Android 13 on. */
@@ -67,5 +77,6 @@ class MainActivity : FlutterActivity() {
         /** A day that was tapped in a widget, like 2026-12-25. */
         const val EXTRA_DAY = "day"
         const val CREATE_EVENT = "create event"
+        private const val LINK_SCHEME = "kevincalendar"
     }
 }

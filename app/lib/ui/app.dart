@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/calendar_data.dart';
 import '../data/calendar_file.dart';
 import '../data/days.dart';
+import '../data/event_link.dart';
 import '../data/fake_calendar_api.dart';
 import '../platform/channel.dart';
 import '../platform/file_picker_android.dart';
@@ -21,6 +22,7 @@ import 'calendar_screen.dart';
 import 'debug_log.dart';
 import 'event_details.dart';
 import 'event_editor.dart';
+import 'event_from_link.dart';
 import 'import_screen.dart';
 import 'look.dart';
 import 'pickers.dart';
@@ -34,6 +36,7 @@ class KevinCalendarApp extends StatefulWidget {
     super.key,
     required this.home,
     required this.isSignedIn,
+    this.eventLink,
     this.now = DateTime.now,
   });
 
@@ -41,6 +44,9 @@ class KevinCalendarApp extends StatefulWidget {
 
   /// Whether a login from before still counts.
   final bool isSignedIn;
+
+  /// The event in the page's address, when another Kevin app opened the website.
+  final EventLink? eventLink;
 
   /// The clock. Tests have one that stands still.
   final DateTime Function() now;
@@ -54,6 +60,9 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
 
   /// What the screens show now. Null shows sign-in.
   CalendarData? _data;
+
+  /// Done once [_data] has loaded, or could not.
+  Future<void> _starting = Future.value();
   ReminderWatch? _reminderWatch;
 
   /// Null where there is no home screen, and in the demo.
@@ -64,6 +73,9 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
 
   /// A calendar file that another app shared before the person signed in.
   CalendarFile? _waitingFile;
+
+  /// An event from another Kevin app, until the person is signed in.
+  late EventLink? _waitingLink = widget.eventLink;
 
   /// Asking the other Kevin apps for a login. True when this app then opened.
   Future<bool>? _borrowing;
@@ -154,6 +166,9 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
         }
         _waitingFile = readAndroidFile(file);
         _importWaitingFile();
+      case 'openLink':
+        _waitingLink = EventLink.read(call.arguments as String);
+        _openWaitingLink();
     }
   }
 
@@ -216,6 +231,28 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
     });
   }
 
+  /// Opens the editor for an event that another Kevin app found.
+  void _openWaitingLink() {
+    // The app may only just have started, or show the sign-in screen.
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final data = _data;
+      if (data == null || _waitingLink == null) return;
+      // The draft needs the person's calendars and settings.
+      await _starting;
+      final link = _waitingLink;
+      final navigator = _navigatorKey.currentState;
+      if (!mounted || data != _data || link == null || navigator == null) return;
+      _waitingLink = null;
+      if (data.defaultCalendar == null) {
+        showMessage(navigator.context, "Home can't be reached. Try again from the email later.");
+        return;
+      }
+      await openFromLink(navigator.context, data, link);
+    });
+    // The callback waits for a frame, and a screen that stands still has none.
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   /// The person's own calendar.
   CalendarData _makeHomeData() => CalendarData(
     widget.home.api!,
@@ -228,13 +265,14 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
   void _open(CalendarData data) {
     _data = data;
     _borrowProblem = null;
-    unawaited(data.start(listens: _isVisible));
+    _starting = data.start(listens: _isVisible);
     // The demo must not ring once it is closed.
     final ringer = onAndroid && !_isDemo ? const AndroidRinger() : PageRinger(now: widget.now);
     _reminderWatch = ReminderWatch(data, ringer);
     if (onAndroid && !_isDemo) _homeWidgets = HomeWidgets(data);
     unawaited(_askForNoticesOnce());
     _importWaitingFile();
+    _openWaitingLink();
     _offerCrashReport();
   }
 

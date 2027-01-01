@@ -8,11 +8,13 @@ import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.RemoteException
 import android.util.Log
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.util.concurrent.Executors
+import kotlin.concurrent.thread
 import org.json.JSONObject
 
 /** Answers the calls from Dart (lib/platform/), and calls Dart. */
@@ -48,6 +50,12 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
 
     /** Opens the editor for a new event. */
     fun createEvent() = channel.invokeMethod("createEvent", null)
+
+    /** Opens the editor for an event from Kevin Email. [link] is what comes after
+     * "kevincalendar:" in its address. */
+    fun openLink(link: String) {
+        channel.invokeMethod("openLink", link)
+    }
 
     /** Opens the import for a file that another app shared. Dart gets null for
      * one that can't be read. */
@@ -119,6 +127,10 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
             "chooseFile" -> chooseFile(result)
             "saveFile" -> saveFile(call, result)
             "openKevinTasks" -> result.success(openKevinTasks(call.argument<String>("website")))
+            "tellKevinTasks" -> {
+                tellKevinTasks()
+                result.success(null)
+            }
             "askGoogleForCode" -> askGoogleForCode(call, result)
             else -> result.notImplemented()
         }
@@ -138,6 +150,24 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
             true
         } catch (error: ActivityNotFoundException) {
             false
+        }
+    }
+
+    /** Kevin Tasks gets its news from home now, so that its reminders ring at the new
+     * times. It can take seconds, so nobody waits for it. */
+    private fun tellKevinTasks() {
+        val resolver = context.contentResolver
+        thread {
+            try {
+                // "Unstable": with the plain client, a crash there would end this app too.
+                resolver.acquireUnstableContentProviderClient(KEVIN_TASKS_SYNC)
+                    ?.use { it.call("sync", null, null) }
+            } catch (error: RemoteException) {
+                Log.w(TAG, "Kevin Tasks stopped while it got its news")
+            } catch (error: RuntimeException) {
+                // It is signed with another key, or failed.
+                Log.w(TAG, "Kevin Tasks did not get its news: ${error.javaClass.simpleName}")
+            }
         }
     }
 
@@ -214,6 +244,9 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
     companion object {
         private const val TAG = "KevinCalendar"
         private const val KEVIN_TASKS = "io.github.kevin_the_llm.kevintasks"
+
+        // SyncProvider.kt in the kevin-tasks repo answers there.
+        private const val KEVIN_TASKS_SYNC = "$KEVIN_TASKS.sync"
         private const val CHANNEL = "io.github.kevin_the_llm.kevincalendar/platform"
     }
 }

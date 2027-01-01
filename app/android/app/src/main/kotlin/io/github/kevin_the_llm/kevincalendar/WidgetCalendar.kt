@@ -12,7 +12,7 @@ data class WidgetEntry(
     val details: String,
     /** A name from lib/ui/event_colours.dart, or a mixed one like #C2185B. */
     val colour: String,
-    /** Null for a task, which the app can't open. */
+    /** Null for a task, whose day opens instead. */
     val eventId: String?,
     /** What Dart finds the event with, in milliseconds since 1970. */
     val start: Long,
