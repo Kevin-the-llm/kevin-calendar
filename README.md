@@ -24,6 +24,7 @@ signing out signs out all of them
 - **Your calendars.** Bring them in from Google with one tap on Android, or from other
   apps as files, and take them out as files. Subscribe to a calendar from a link, or
   to a country's holidays.
+- **On paper.** Print the days that are on the screen.
 - **Your tasks.** With [Kevin Tasks](https://github.com/kevin-the-llm/kevin-tasks) at
   home, your open tasks are drawn between your events. You can add, finish and
   reschedule them here too. Everything else about a task is in Kevin Tasks.

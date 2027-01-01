@@ -5,6 +5,10 @@ import 'calendar_view.dart';
 import 'kevin_mark.dart';
 import 'look.dart';
 
+/// The app's name gives way to the months on a bar that is narrower than this.
+/// Large text makes the same bar narrower.
+const _widthForName = 1200.0;
+
 /// The bar along the top of a wide screen.
 class WideTopBar extends StatelessWidget {
   const WideTopBar({
@@ -19,6 +23,7 @@ class WideTopBar extends StatelessWidget {
     required this.onView,
     required this.invitations,
     required this.onSearch,
+    required this.onPrint,
     required this.onKevin,
     required this.onSettings,
   });
@@ -42,10 +47,16 @@ class WideTopBar extends StatelessWidget {
   /// The button for open invitations.
   final Widget invitations;
   final VoidCallback onSearch;
+  final VoidCallback onPrint;
 
   /// Shows or hides the questions to Kevin. Null when Kevin is off.
   final VoidCallback? onKevin;
   final VoidCallback onSettings;
+
+  bool _hasRoomForName(BuildContext context) {
+    final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    return MediaQuery.sizeOf(context).width / textScale >= _widthForName;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,11 +65,13 @@ class WideTopBar extends StatelessWidget {
       children: [
         IconButton(tooltip: 'Menu', icon: const Icon(Icons.menu), onPressed: onMenu),
         const SizedBox(width: 12),
-        const SizedBox(
-          width: 172,
-          child: Text(appTitle, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-        ),
-        const SizedBox(width: 12),
+        if (_hasRoomForName(context)) ...const [
+          SizedBox(
+            width: 172,
+            child: Text(appTitle, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          ),
+          SizedBox(width: 12),
+        ],
         OutlinePill(onPressed: onToday, child: const Text('Today')),
         IconButton(
           tooltip: 'Previous $period',
@@ -79,6 +92,7 @@ class WideTopBar extends StatelessWidget {
         ),
         invitations,
         IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: onSearch),
+        IconButton(tooltip: 'Print', icon: const Icon(Icons.print_outlined), onPressed: onPrint),
         _ViewPicker(view: view, customDays: customDays, onView: onView),
         const SizedBox(width: 12),
         if (onKevin case final onKevin?) ...[

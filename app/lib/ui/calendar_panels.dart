@@ -130,10 +130,17 @@ class PhoneCreateButton extends StatelessWidget {
 
 /// What the drawer has above the calendars, because a phone's bar is short.
 class DrawerTop extends StatelessWidget {
-  const DrawerTop({super.key, required this.view, required this.onView, required this.onSettings});
+  const DrawerTop({
+    super.key,
+    required this.view,
+    required this.onView,
+    required this.onPrint,
+    required this.onSettings,
+  });
 
   final CalendarView view;
   final ValueChanged<CalendarView> onView;
+  final VoidCallback onPrint;
   final VoidCallback onSettings;
 
   @override
@@ -146,6 +153,11 @@ class DrawerTop extends StatelessWidget {
           trailing: choice == view ? const Icon(Icons.check) : null,
           onTap: () => onView(choice),
         ),
+      ListTile(
+        leading: const Icon(Icons.print_outlined),
+        title: const Text('Print'),
+        onTap: onPrint,
+      ),
       ListTile(
         leading: const Icon(Icons.settings_outlined),
         title: const Text('Settings'),
