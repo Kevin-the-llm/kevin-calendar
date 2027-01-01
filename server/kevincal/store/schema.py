@@ -223,4 +223,22 @@ MIGRATIONS = [
         user_id TEXT NOT NULL
     );
     """,
+    """
+    -- The files at events. data is sealed. uploaded_at is in seconds.
+    CREATE TABLE files (
+        id TEXT PRIMARY KEY,
+        uploaded_by TEXT NOT NULL,
+        uploaded_at INTEGER NOT NULL,
+        size INTEGER NOT NULL,
+        data BLOB NOT NULL
+    );
+    CREATE INDEX files_by_person ON files (uploaded_by, size);
+
+    CREATE TABLE event_files (
+        event_id TEXT NOT NULL REFERENCES events (id) ON DELETE CASCADE,
+        file_id TEXT NOT NULL REFERENCES files (id) ON DELETE CASCADE,
+        PRIMARY KEY (event_id, file_id)
+    );
+    CREATE INDEX event_files_by_file ON event_files (file_id);
+    """,
 ]

@@ -4,9 +4,10 @@ import dataclasses
 import datetime
 
 from ..access import hide_details, sees_details
+from ..store.calendars import NotFound
 from ..store.events import ChangedElsewhere, DeletedElsewhere, WholeSeriesOnly
 from . import validate
-from .errors import ApiError
+from .errors import ApiError, bad_request
 
 LONGEST_RANGE_IN_DAYS = 400
 MOST_FOUND = 100
@@ -38,6 +39,7 @@ def post_event(request):
     body = request.read_json()
     new_event = validate.new_event(body)
     own_reminders = validate.my_event_change(body).get("reminders")
+    _require_files(request, body)
     events = request.services.events
     with request.services.database.transaction():
         event, is_new = events.create(request.person.id, new_event)
@@ -62,6 +64,7 @@ def patch_event(request):
     body = request.read_json()
     base_revision, make_changed = validate.event_change(body)
     scope, recurrence_id = validate.occurrence_query(request.query)
+    _require_files(request, body)
     try:
         event = request.services.series.change(
             request.person.id, request.path_values["id"], base_revision, make_changed,
@@ -74,6 +77,14 @@ def patch_event(request):
     except ChangedElsewhere as conflict:
         raise _conflict(request, "This event was changed elsewhere.", "changed_elsewhere", conflict) from None
     return 200, write_event(request, event)
+
+
+def _require_files(request, body):
+    """Refuses an event with a file that the person may not have."""
+    try:
+        request.services.files.require_readable(request.person.id, validate.attached_file_ids(body))
+    except NotFound:
+        raise bad_request("An attached file is not there any more. Take it away or add it again.") from None
 
 
 def _conflict(request, message, code, conflict):

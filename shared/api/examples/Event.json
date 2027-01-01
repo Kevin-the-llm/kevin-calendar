@@ -11,6 +11,9 @@
   "time_zone": "Europe/Paris",
   "end_time_zone": "America/New_York",
   "colour": "red",
+  "attachments": [
+    {"id": "f_0123456789abcdef0123456789abcdef", "name": "Boarding pass.pdf", "size": 48213}
+  ],
   "busy": true,
   "visibility": "default",
   "status": "confirmed",

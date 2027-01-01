@@ -25,6 +25,7 @@ from kevincal.store.debug_reports import DebugReportStore
 from kevincal.store.events import EventStore
 from kevincal.store.exporter import Exporter
 from kevincal.store.feed_tokens import FeedTokenStore
+from kevincal.store.files import FileStore
 from kevincal.store.google_links import GoogleLinkStore
 from kevincal.store.importer import Importer
 from kevincal.store.people import PeopleStore
@@ -57,7 +58,7 @@ class FakeAuth:
 def run_housekeeping(service):
     """Does what the service does by itself once a day."""
     services = service.services
-    Housekeeping(services.events, services.changes, services.answers).run_once()
+    Housekeeping(services.events, services.files, services.changes, services.answers).run_once()
 
 
 def make_database():
@@ -93,6 +94,7 @@ class ServiceForTests:
             exporter=Exporter(self.database, calendars, events),
             subscriptions=subscriptions,
             subscriber=Subscriber(calendars, subscriptions, importer, fetcher=None, metrics=metrics),
+            files=FileStore(self.database, calendars, events),
             feed_tokens=FeedTokenStore(self.database, changes, calendars),
             google_access=None,
             google=None,

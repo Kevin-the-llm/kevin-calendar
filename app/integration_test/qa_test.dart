@@ -406,10 +406,30 @@ class _FilesForQa implements FilePicker {
   }
 
   @override
+  Future<CalendarFile?> chooseAny() async => CalendarFile('Tickets.pdf', utf8.encode('Row 4'));
+
+  @override
   Future<SaveOutcome> save(CalendarFile file) async {
     saved = file;
     return SaveOutcome.saved;
   }
+}
+
+/// Attaches a file to an event, and saves it from there.
+Future<void> _attachAFile(WidgetTester tester) async {
+  final files = _FilesForQa();
+  filePicker = files;
+  await _tapWhenShown(tester, find.text('Post cards'));
+  await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.edit_outlined));
+  await _waitFor(tester, find.text('Add a file'));
+  await _tapWhenShown(tester, find.text('Add a file'));
+  await _waitFor(tester, find.text('Tickets.pdf'));
+  await _save(tester);
+  await _tapWhenShown(tester, find.text('Post cards'));
+  await _tapWhenShown(tester, find.textContaining('Tickets.pdf'));
+  await _waitUntil(tester, () => files.saved != null, 'No file was saved');
+  await _tapWhenShown(tester, find.byTooltip('Close'));
+  await _waitUntilGone(tester, find.byTooltip('Close'));
 }
 
 /// Brings a calendar in from a file, and takes it out again.
@@ -538,6 +558,7 @@ void main() {
     await _createAndDeleteAnEvent(tester);
     await _renameAnEvent(tester);
     await _addAReminder(tester);
+    await _attachAFile(tester);
     await _repeatAnEvent(tester);
     await _seeEveryView(tester);
     await _dragAnEvent(tester);

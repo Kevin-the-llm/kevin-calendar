@@ -9,6 +9,7 @@ import '../data/event_draft.dart';
 import '../data/kevin.dart';
 import '../data/models.dart';
 import '../data/repeat_rule.dart';
+import 'attachments.dart';
 import 'dates.dart';
 import 'editor_rows.dart';
 import 'event_colours.dart';
@@ -359,6 +360,11 @@ class _EventEditorState extends State<EventEditor> {
         hint: 'Add a description',
         controller: _description,
         isLong: true,
+      ),
+      AttachmentRows(
+        api: widget.data.api,
+        attachments: _draft.attachments,
+        onChanged: (attachments) => setState(() => _draft.attachments = attachments),
       ),
       _buildColour(),
       _buildBusy(),

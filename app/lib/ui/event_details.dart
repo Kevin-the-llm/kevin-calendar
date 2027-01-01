@@ -7,10 +7,12 @@ import '../data/days.dart';
 import '../data/event_draft.dart';
 import '../data/models.dart';
 import '../data/reminders.dart';
+import 'attachments.dart';
 import 'dates.dart';
 import 'event_changes.dart';
 import 'event_colours.dart';
 import 'event_editor.dart';
+import 'export.dart';
 import 'look.dart';
 import 'popover.dart';
 import 'reminder_rows.dart';
@@ -247,6 +249,18 @@ class _EventDetailsState extends State<EventDetails> {
             _DetailRow(
               mark: const _DetailIcon(Icons.notes),
               child: SelectableText(event.description),
+            ),
+          for (final attachment in event?.attachments ?? const <Attachment>[])
+            _DetailRow(
+              mark: const _DetailIcon(Icons.attach_file),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  onPressed: () =>
+                      exportFile(context, () => widget.data.api.downloadFile(attachment)),
+                  child: Text('${attachment.name} (${fileSizeWords(attachment.size)})'),
+                ),
+              ),
             ),
           _DetailRow(
             mark: const _DetailIcon(Icons.calendar_today_outlined),

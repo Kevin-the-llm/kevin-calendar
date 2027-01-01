@@ -6,11 +6,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.webkit.MimeTypeMap
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 
 /**
- * Calendar files that the person chooses, saves, or shares from another app.
+ * Files that the person chooses, saves, or shares from another app.
  * Android's own file windows give access to the one file only, so the app needs
  * no permission for it.
  */
@@ -29,13 +30,18 @@ class CalendarFiles(private val context: Context) {
 
     /** Lets the person say where a file with this name goes. */
     fun choosePlace(activity: Activity, name: String, whenPicked: (Uri?) -> Unit) {
-        val type = if (name.endsWith(".zip")) "application/zip" else "text/calendar"
+        // With a wrong type, Android adds the ending of that type to the name.
+        val ending = name.substringAfterLast('.', "").lowercase()
+        val type = if (ending == "ics") "text/calendar" else typeOf(ending)
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType(type)
             .putExtra(Intent.EXTRA_TITLE, name)
         ask(activity, intent, whenPicked)
     }
+
+    private fun typeOf(ending: String): String =
+        MimeTypeMap.getSingleton().getMimeTypeFromExtension(ending) ?: "application/octet-stream"
 
     private fun ask(activity: Activity, intent: Intent, whenPicked: (Uri?) -> Unit) {
         this.whenPicked?.invoke(null)

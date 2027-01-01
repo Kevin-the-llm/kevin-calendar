@@ -250,6 +250,24 @@ def repeat_rule(name, value):
     return value
 
 
+MOST_ATTACHMENTS = 20
+
+ATTACHMENT_CHECKS = {
+    "id": filled_text_up_to(100),
+    "name": filled_text_up_to(200),
+    "size": number_between(0, 10 * 1024 * 1024),
+}
+
+
+def attachments(name, value):
+    """The field must be a short list of files that were uploaded before."""
+    if not isinstance(value, list) or len(value) > MOST_ATTACHMENTS:
+        raise bad_request(f"{name} must be a list of at most {MOST_ATTACHMENTS} files")
+    return tuple(
+        checked_fields(attachment, ATTACHMENT_CHECKS, required=tuple(ATTACHMENT_CHECKS))
+        for attachment in value)
+
+
 EVENT_CHECKS = {
     "calendar_id": filled_text_up_to(100),
     "title": text_up_to(1000),
@@ -261,6 +279,7 @@ EVENT_CHECKS = {
     "time_zone": optional_time_zone,
     "end_time_zone": optional_time_zone,
     "colour": optional_colour,
+    "attachments": attachments,
     "busy": switch,
     "visibility": one_of(("default", "public", "private")),
     "rrule": repeat_rule,
@@ -325,6 +344,12 @@ def _own_rule(name, rule):
     end = {part: text for part, text in parts.items() if part in ("COUNT", "UNTIL")}
     repeat_rule(name, write_rule({"FREQ": "DAILY", **end}))
     return rule
+
+
+def attached_file_ids(body):
+    """Returns the ids of the files that an event in a body has."""
+    found_attachments = attachments("attachments", json_object(body).get("attachments", []))
+    return [attachment["id"] for attachment in found_attachments]
 
 
 def my_event_change(body):

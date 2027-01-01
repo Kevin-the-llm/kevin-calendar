@@ -28,6 +28,7 @@ from ..store.debug_reports import DebugReportStore
 from ..store.events import EventStore
 from ..store.exporter import Exporter
 from ..store.feed_tokens import FeedTokenStore
+from ..store.files import FileStore
 from ..store.google_links import GoogleLinkStore
 from ..store.importer import Importer
 from ..store.series import SeriesStore
@@ -57,6 +58,7 @@ MAX_JSON_BYTES = 2 * 1024 * 1024
 CALLS_WITHOUT_KEY = (
     # A file is too large to compare, and does nothing when it comes again.
     file_calls.post_import,
+    file_calls.post_file,
     # The answer has a secret in it.
     feed_calls.post_feed,
     # Nobody else could write while these wait for another server.
@@ -95,6 +97,7 @@ class Services:
     exporter: Exporter
     subscriptions: SubscriptionStore
     subscriber: Subscriber
+    files: FileStore
     feed_tokens: FeedTokenStore
     google_access: GoogleCodeExchange | None
     google: GoogleCalendarClient

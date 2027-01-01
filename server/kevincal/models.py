@@ -69,6 +69,9 @@ class Event:
     description: str = ""
     location: str = ""
     colour: str | None = None
+
+    # Each is {"id", "name", "size"}. The files themselves are in store/files.py.
+    attachments: tuple = ()
     busy: bool = True
     visibility: str = "default"
     status: str = "confirmed"
