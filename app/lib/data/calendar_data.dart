@@ -602,10 +602,12 @@ class CalendarData extends ChangeNotifier {
     // Undoing "this and following" gives the series its old rule back.
     final needsOldRule = scope?.covers == RepeatScope.following;
     final series = needsOldRule ? await _readEvent(change.eventId) : null;
-    final guestCount = await _countGuestsOf(change.eventId);
+    final invitationId = instance.seriesId ?? instance.eventId;
+    final guestCount = await _countGuestsOf(invitationId);
     final saved = await _save(change);
     if (guestCount > 0 && saved == Saved.atHome) {
-      _untold[change.eventId] = Untold(change.eventId, guestCount, isCancelled: scope == null);
+      final isAllGone = instance.seriesId == null || scope?.covers == RepeatScope.all;
+      _untold[invitationId] = Untold(invitationId, guestCount, isCancelled: isAllGone);
     }
     return () async {
       if (wasNeverSent) {
