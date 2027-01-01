@@ -138,6 +138,7 @@ class SeriesStore:
         self.events.write(new_series, field_revisions={}, author_id=author_id)
         self.events.reminders.copy(series.id, new_series.id)
         self.events.origins.copy_extra(series.id, new_series.id)
+        self.events.guests.copy(series.id, new_series.id)
         self._change_occurrences(user_id, series, new_series, shift, first=recurrence_id)
         return new_series
 

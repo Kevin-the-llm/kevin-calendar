@@ -94,7 +94,12 @@
         180,
         1440
       ],
-      "details_hidden": false
+      "details_hidden": false,
+      "guests": [],
+      "organizer": null,
+      "my_answer": null,
+      "is_reply_due": false,
+      "guests_to_tell": 0
     }
   ],
   "instances": [
@@ -115,7 +120,8 @@
         180,
         1440
       ],
-      "details_hidden": false
+      "details_hidden": false,
+      "my_answer": null
     }
   ]
 }

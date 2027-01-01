@@ -59,6 +59,43 @@ class OriginStore:
         extra = self.database.open_json(row["data"], _data_place(old_event_id))["extra"]
         self.write(new_event_id, new_event_id, "", extra)
 
+    def read_extra(self, event_id):
+        """Returns the lines that an event keeps for the export."""
+        return self._read_data(event_id)["extra"]
+
+    def find_uid(self, event_id):
+        """Returns the UID that other apps know an event by."""
+        return self._read_data(event_id)["uid"]
+
+    def _read_data(self, event_id):
+        """Returns the sealed part of an origin. An event that was made here has
+        its own id as its UID."""
+        row = self.database.row("SELECT data FROM event_origins WHERE event_id = ?", (event_id,))
+        if row is None:
+            return {"uid": event_id, "extra": []}
+        return self.database.open_json(row["data"], _data_place(event_id))
+
+    def replace_extra(self, event_id, extra):
+        """Changes the lines that an event keeps. Nothing happens without any."""
+        data = self._read_data(event_id)
+        if data["extra"] == extra:
+            return
+        self.database.execute(
+            "UPDATE event_origins SET data = ? WHERE event_id = ?",
+            (self.database.seal_json({**data, "extra": extra}, _data_place(event_id)), event_id))
+
+    def forget_content(self, event_id):
+        """Lets the same file count as new when it comes again."""
+        self.database.execute("UPDATE event_origins SET content_key = '' WHERE event_id = ?", (event_id,))
+
+    def list_by_uid(self, uid):
+        """Returns the rows of the events with a UID, in all calendars."""
+        return self.database.rows(
+            "SELECT events.* FROM events LEFT JOIN event_origins ON event_id = id "
+            "WHERE series_id IS NULL AND (id IN (SELECT event_id FROM event_origins WHERE uid_key = ?) "
+            "OR (id = ? AND event_id IS NULL)) ORDER BY deleted_at IS NOT NULL",
+            (self._blind_uid(uid), uid))
+
     def _blind_uid(self, uid):
         """Returns the token of a UID."""
         return self.database.keyring.blind("uid", uid)

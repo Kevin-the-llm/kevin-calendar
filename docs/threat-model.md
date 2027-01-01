@@ -18,6 +18,7 @@ What Kevin Calendar protects, from whom, and what it can't protect.
 | Another person in the household | Read a calendar that was not shared, or what a private event says | One function decides who may do what, and every call goes through it. Tests run the calls as each role. What someone may not see is "not found"; a private event is "Busy" with its times |
 | Someone who finds a secret address (`/feeds/…`) | Read that calendar | 256 random bits, of which the server keeps only a hash; made new with one tap; read-only. It works only on your network and VPN. Keep `/feeds/` out of the ingress's log |
 | A hostile calendar file or subscription | Fill the server, or keep it busy forever | 10 MB for a file, 60 MB unpacked, 20 seconds to fetch, one second for a repeat rule. Files are read without running anything in them |
+| A stranger who sends an invitation | Put events into a calendar, change or cancel one, or answer for somebody else | Kevin Email checks the mail for spam first. Only someone the person knows, with a proven address, gets an event in. An event changes only on a proven message from its organizer, and an answer counts only from that guest's address. It can never touch an event that the person made. Its words don't count as the person's own for Kevin |
 | A hostile subscription address | Use the server to reach the home network | Https and public addresses only, checked at every redirect and pinned for the connection. Hosts at home need `KEVINCAL_HOST_ALLOWLIST` |
 | Hostile words in an event | Run code, load something from the internet, or make Kevin do something | Flutter draws them as plain text: no web view, no remote pictures. For Kevin they are fenced data, his entry has no tools, code checks each date he gives, and a person saves |
 | Someone who gets hold of the Google access token | Read the person's Google calendars | It can only read calendars and ends after about an hour. The server gets it from Google and lends it to the person's phone, which sends it back with each call of the import. It is in no file, store or log |
@@ -50,6 +51,16 @@ signed in, for the days on their screen. It passes on the titles, days and times
 keeps none of them. The secret for that lets this service speak for every person there
 too, so whoever takes over the service could read and change everyone's tasks.
 
+Saving an event tells nobody. Only when a person sends invitations do the guests get
+its title, place, description, times and the other guests' addresses, by email when
+they don't live here. The colour, reminders and the calendar's name stay out. The
+service sends with the login of that person, so it can only use their own mailbox.
+People at home see when the others are busy, and nothing about why, also for calendars
+that are not shared with them.
+
+Kevin Email hands over the invitations that come by mail with the shared secret. Who has
+that secret can put events into the calendar of everyone there.
+
 ## Debug reports
 
 The app's log says what the app did, like `call path=/v1/sync status=200`, with stack
@@ -68,4 +79,7 @@ keeps the 50 newest reports.
   not take that away.
 - Google learns that you import your calendars, when, and your home's address.
 - People you share a calendar with can copy what they see.
+- An invitation that was sent can't be taken back. A cancellation doesn't delete it.
+- An answer by mail counts on its From address alone, because many mail servers don't
+  prove it. Someone who knows an event's id could answer for a guest.
 - Anyone who can read the cluster's Secrets can read the store's key.

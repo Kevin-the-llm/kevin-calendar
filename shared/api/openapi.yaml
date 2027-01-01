@@ -855,6 +855,105 @@ paths:
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
+  /v1/events/{id}/invitations:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Tell the guests how an event is now.
+      description: >
+        Sends to everyone who doesn't know it yet: an invitation to new guests, an
+        update after a change, and a cancellation to who was taken off the list or
+        after a delete. For a repeating event the id is that of the series. People
+        at home get it in their calendar, others by email from the person's own
+        mailbox, through Kevin Email. Saving an event never sends anything.
+
+        A second try only sends what is missing. So this call takes no
+        Idempotency-Key.
+      responses:
+        "200":
+          description: Sent.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/GuestsToTell"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "409":
+          description: >
+            With the code maybe_sent: some went out, but nobody knows whether all
+            did.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "502":
+          description: >
+            With the code not_sent: Kevin Email can't send now. Who was told before
+            that stays told.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/events/{id}/answer:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Answer an invitation.
+      description: >
+        For a repeating event the id is that of the series, and the answer is for all
+        of it. The answer is kept also when it can't be sent. Answering again sends
+        it again. So this call takes no Idempotency-Key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/InvitationAnswer"}
+      responses:
+        "200":
+          description: Kept.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AnswerKept"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/contacts:
+    get:
+      summary: Who the person writes to, to suggest guests.
+      description: They come from Kevin Email. The household is in /v1/me.
+      responses:
+        "200":
+          description: The people. Empty when Kevin Email doesn't answer.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Contacts"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/busy-times:
+    post:
+      summary: When people at home are busy, to find a time for everyone.
+      description: >
+        Says only when, and nothing about the events. It counts the calendars that
+        each of them owns. Nothing is kept. So this call takes no Idempotency-Key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/BusyTimesRequest"}
+      responses:
+        "200":
+          description: One entry for each address, in the same order.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/BusyTimes"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
   /v1/kevin/quick-add:
     post:
       summary: Turn a sentence into an event that is not saved yet.
@@ -963,6 +1062,82 @@ paths:
         "401": {$ref: "#/components/responses/SignIn"}
         "404": {$ref: "#/components/responses/Missing"}
         "503": {$ref: "#/components/responses/KevinBusy"}
+
+  /v1/service/invitations:
+    post:
+      summary: Apply an invitation or an answer from new mail.
+      description: >
+        Not for apps. Kevin Email calls it for a message that passed its spam check. An
+        invitation from a stranger is not added. An event only changes when its
+        organizer wrote, and an answer only counts from that guest. 404 means that
+        this person has no calendar here.
+      security: [{kevinService: []}]
+      parameters:
+        - {name: X-User-Email, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MailMessage"}
+      responses:
+        "200":
+          description: What it did.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/MailMessageResult"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "422": {$ref: "#/components/responses/NotAnInvitation"}
+
+  /v1/service/invitations/look:
+    post:
+      summary: Say what is in an invitation.
+      description: >
+        Not for apps. Kevin Email draws a card with it. Nothing changes.
+      security: [{kevinService: []}]
+      parameters:
+        - {name: X-User-Email, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MailMessage"}
+      responses:
+        "200":
+          description: What it says, with times in the zone of the event.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/InvitationInMail"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "422": {$ref: "#/components/responses/NotAnInvitation"}
+
+  /v1/service/invitations/answer:
+    post:
+      summary: Answer an invitation from the mail.
+      description: >
+        Not for apps. Puts the event in the calendar with the person's answer. Kevin Email
+        sends the message that comes back to the organizer.
+      security: [{kevinService: []}]
+      parameters:
+        - {name: X-User-Email, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/MailAnswer"}
+      responses:
+        "200":
+          description: The message for the organizer.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AnswerMail"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "422": {$ref: "#/components/responses/NotAnInvitation"}
 
   /v1/debug-reports:
     post:
@@ -1086,6 +1261,11 @@ components:
         application/json:
           schema: {$ref: "#/components/schemas/Error"}
           example: {error: not found}
+    NotAnInvitation:
+      description: With the code not_an_invitation. The text says what is wrong with it.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
     NotAllowed:
       description: >
         The person can see this, but not do it. The body's code is not_allowed, or
@@ -1557,6 +1737,179 @@ components:
             counts itself. An imported event can have any other rule.
           example: FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270131
         reminders: {$ref: "#/components/schemas/OwnReminders"}
+        guests:
+          description: >
+            Everyone who is invited, without the organizer. For a repeating event they
+            are those of the whole series, also when one occurrence is changed. Only
+            the organizer can change them. Their answers can't be sent. Nobody is told
+            before POST /v1/events/{id}/invitations.
+          type: array
+          maxItems: 200
+          items: {$ref: "#/components/schemas/Guest"}
+
+    Guest:
+      type: object
+      required: [address]
+      properties:
+        address: {type: string, example: sam@example.com}
+        name: {type: string, maxLength: 200}
+        is_optional: {type: boolean}
+        answer: {$ref: "#/components/schemas/GuestAnswer"}
+        note: {type: string, description: What they wrote with their answer.}
+
+    GuestAnswer:
+      type: string
+      enum: [needs_action, accepted, tentative, declined]
+
+    MyAnswer:
+      description: >
+        What the person answered to an invitation, or needs_action. Null for an event
+        that they were not invited to, or organize.
+      nullable: true
+      type: string
+      enum: [needs_action, accepted, tentative, declined, null]
+
+    Organizer:
+      description: Who invites the guests, or null without guests.
+      type: object
+      nullable: true
+      required: [address, name]
+      properties:
+        address: {type: string}
+        name: {type: string}
+        is_me: {type: boolean, description: True when the person invites the guests.}
+
+    GuestsToTell:
+      type: object
+      required: [guests_to_tell]
+      properties:
+        guests_to_tell: {type: integer}
+
+    InvitationAnswer:
+      type: object
+      required: [answer]
+      properties:
+        answer: {type: string, enum: [accepted, tentative, declined]}
+        note: {type: string, maxLength: 500}
+
+    AnswerKept:
+      type: object
+      required: [is_sent]
+      properties:
+        is_sent: {type: boolean, description: False when the organizer doesn't know it yet.}
+
+    Contacts:
+      type: object
+      required: [can_email, contacts]
+      properties:
+        can_email:
+          type: boolean
+          description: False when this home server can't invite people by email.
+        contacts:
+          type: array
+          items:
+            type: object
+            required: [address, name]
+            properties:
+              address: {type: string}
+              name: {type: string}
+
+    BusyTimesRequest:
+      type: object
+      required: [addresses, from, to]
+      properties:
+        addresses: {type: array, maxItems: 200, items: {type: string}}
+        from: {type: string, format: date}
+        to: {type: string, format: date, description: The day after the last one. At most 31 days.}
+        without_event_id:
+          type: string
+          description: An event that doesn't count, because it is the one to find a time for.
+
+    BusyTimes:
+      type: object
+      required: [people]
+      properties:
+        people:
+          type: array
+          items:
+            type: object
+            required: [address, is_known, busy]
+            properties:
+              address: {type: string}
+              is_known:
+                type: boolean
+                description: False for someone who has no calendar here.
+              busy:
+                type: array
+                description: In order, and without overlaps.
+                items:
+                  type: object
+                  required: [start, end]
+                  properties:
+                    start: {type: string, format: date-time}
+                    end: {type: string, format: date-time}
+
+    MailMessage:
+      type: object
+      required: [ics, sender, my_address, is_verified, is_known_sender]
+      properties:
+        ics: {type: string, maxLength: 1048576, description: The text/calendar part.}
+        sender: {type: string, description: The address in From.}
+        my_address: {type: string, description: The address of the mailbox that got it.}
+        is_verified: {type: boolean, description: The sender's domain vouched for it (DMARC).}
+        is_known_sender: {type: boolean}
+
+    MailAnswer:
+      allOf:
+        - $ref: "#/components/schemas/MailMessage"
+        - $ref: "#/components/schemas/InvitationAnswer"
+
+    MailMessageResult:
+      type: object
+      required: [did]
+      properties:
+        did: {type: string, enum: [added, updated, cancelled, answered, ignored]}
+
+    InvitationInMail:
+      type: object
+      required: [method, title, location, all_day, start, end, time_zone, rrule, organizer, guests,
+                 event_id, my_answer, is_outdated]
+      properties:
+        method: {type: string, enum: [REQUEST, CANCEL, REPLY, COUNTER]}
+        title: {type: string}
+        location: {type: string}
+        all_day: {type: boolean}
+        start: {type: string, description: "A clock time in time_zone, or a date."}
+        end: {type: string, description: Like start. For an all-day event it is the day after.}
+        time_zone: {type: string, nullable: true}
+        rrule: {type: string, nullable: true}
+        organizer: {$ref: "#/components/schemas/Organizer"}
+        guests: {type: array, items: {$ref: "#/components/schemas/Guest"}}
+        event_id: {type: string, nullable: true, description: Null while it is not in the calendar.}
+        my_answer: {$ref: "#/components/schemas/MyAnswer"}
+        is_outdated: {type: boolean, description: True when a newer message came since.}
+
+    AnswerMail:
+      description: The fields of a send in Kevin Email.
+      type: object
+      required: [to, subject, body_text, calendar]
+      properties:
+        to:
+          type: array
+          items:
+            type: object
+            required: [email, name]
+            properties:
+              email: {type: string}
+              name: {type: string}
+        subject: {type: string}
+        body_text: {type: string}
+        calendar:
+          type: object
+          required: [method, ics]
+          properties:
+            method: {type: string, enum: [REPLY]}
+            ics: {type: string}
 
     NewEvent:
       description: >
@@ -1575,9 +1928,20 @@ components:
         - type: object
           required: [id, revision, status, calendar_id, title, description, location, all_day,
                      start, end, time_zone, end_time_zone, colour, busy, visibility,
-                     rrule, series_id, recurrence_id, reminders]
+                     rrule, series_id, recurrence_id, reminders, guests, organizer, my_answer,
+                     is_reply_due, guests_to_tell]
           properties:
             id: {type: string}
+            organizer: {$ref: "#/components/schemas/Organizer"}
+            my_answer: {$ref: "#/components/schemas/MyAnswer"}
+            is_reply_due:
+              type: boolean
+              description: True when the organizer doesn't know the person's answer yet.
+            guests_to_tell:
+              type: integer
+              description: >
+                How many guests don't know yet how the event is now. Always 0 for
+                someone who is not the organizer.
             revision: {type: integer, description: Goes up with every change.}
             status: {type: string, enum: [confirmed, tentative, cancelled]}
             details_hidden: {$ref: "#/components/schemas/DetailsHidden"}
@@ -1971,9 +2335,10 @@ components:
       description: One time that an event happens.
       type: object
       required: [event_id, calendar_id, title, location, colour, all_day, start, end, status, busy,
-                 series_id, recurrence_id, reminders]
+                 series_id, recurrence_id, reminders, my_answer]
       properties:
         event_id: {type: string}
+        my_answer: {$ref: "#/components/schemas/MyAnswer"}
         calendar_id: {type: string}
         title: {type: string}
         location: {type: string}

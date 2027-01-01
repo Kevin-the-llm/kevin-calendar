@@ -83,3 +83,24 @@ class Event:
     # Only for an occurrence that was changed by itself.
     series_id: str | None = None
     recurrence_id: str | None = None
+
+
+@dataclasses.dataclass(frozen=True)
+class Guest:
+    """Someone who is invited to an event, as in shared/api/openapi.yaml."""
+
+    address: str
+    name: str = ""
+    is_optional: bool = False
+    answer: str = "needs_action"
+
+    # What they wrote with their answer.
+    note: str = ""
+
+
+@dataclasses.dataclass(frozen=True)
+class Organizer:
+    """Who invites people to an event."""
+
+    address: str
+    name: str = ""

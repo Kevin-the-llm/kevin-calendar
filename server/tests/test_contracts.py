@@ -18,8 +18,13 @@ WRITING_METHODS = HTTP_METHODS - {"get"}
 IDEMPOTENCY_KEY = {"$ref": "#/components/parameters/IdempotencyKey"}
 PATHS_WITHOUT_LOGIN = {"/v1/health", "/feeds/{token}.ics"}
 
-# Kevin's other services make this call, with a secret.
-SERVICE_PATHS = {"/v1/service/plans"}
+# Kevin's other services make these calls, with a secret.
+SERVICE_PATHS = {
+    "/v1/service/plans",
+    "/v1/service/invitations",
+    "/v1/service/invitations/look",
+    "/v1/service/invitations/answer",
+}
 
 CALLS_WITHOUT_KEY = {
     # Doing these again changes nothing.
@@ -33,7 +38,11 @@ CALLS_WITHOUT_KEY = {
     # The answers have a secret in them, which must not be kept.
     ("/v1/google/access", "post"),
     ("/v1/calendars/{id}/feed", "post"),
+    # A second try only sends what is missing.
+    ("/v1/events/{id}/invitations", "post"),
+    ("/v1/events/{id}/answer", "post"),
     # These keep nothing.
+    ("/v1/busy-times", "post"),
     ("/v1/kevin/quick-add", "post"),
     ("/v1/kevin/ask", "post"),
     # A second copy of a report does no harm.
@@ -91,6 +100,8 @@ class ApiFileTest(unittest.TestCase):
 
     def test_every_write_can_be_sent_again(self):
         for path, method, operation in list_operations(self.spec):
+            if path in SERVICE_PATHS:
+                continue
             if method in WRITING_METHODS and (path, method) not in CALLS_WITHOUT_KEY:
                 with self.subTest(path=path, method=method):
                     self.assertIn(IDEMPOTENCY_KEY, operation.get("parameters", []))

@@ -130,8 +130,9 @@ def _put_together(event):
 
 def _is_plan(instance):
     """Returns whether an instance says what will happen."""
-    is_cancelled = instance["status"] == "cancelled"
-    return bool(instance["title"].strip()) and not instance["details_hidden"] and not is_cancelled
+    if instance["status"] == "cancelled" or instance["my_answer"] == "declined":
+        return False
+    return bool(instance["title"].strip()) and not instance["details_hidden"]
 
 
 def _find_moments(instance, time_zone):
