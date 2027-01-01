@@ -70,6 +70,14 @@ void main() {
     expect(results.earlier.single.title, 'Christmas Day');
   });
 
+  test('the trash reads its example', () {
+    final items = readList(_readExample('Trash')['items'], DeletedEvent.fromJson);
+
+    expect(items.first.deletedAt, DateTime.utc(2026, 12, 28, 18, 5));
+    expect((items.first.recurrenceId, items.first.isWholeSeries), (null, false));
+    expect((items.last.recurrenceId, items.last.isWholeSeries), ('2027-01-04T09:00', false));
+  });
+
   test('ImportPreview reads its example', () {
     final calendars = _readExample('ImportPreview')['calendars'] as List;
     final found = [for (final it in calendars) FoundCalendar.fromJson(it as Map<String, Object?>)];
