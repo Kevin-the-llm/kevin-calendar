@@ -33,6 +33,7 @@ import 'schedule_list.dart';
 import 'search_view.dart';
 import 'settings_screen.dart';
 import 'side_panel.dart';
+import 'task_changes.dart';
 import 'time_grid.dart';
 import 'top_bar.dart';
 import 'widgets.dart';
@@ -531,8 +532,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
   }
 
-  Future<void> _move(CalendarEntry entry, DateTime start, DateTime end) =>
-      moveEntry(context, widget.data, entry, start, end);
+  Future<void> _move(CalendarEntry entry, DateTime start, DateTime end) {
+    if (entry.task case final task?) {
+      final time = task.time == null ? null : writeTimeOfDay(start);
+      return moveTask(context, widget.data, task, dayOf(start), time);
+    }
+    return moveEntry(context, widget.data, entry, start, end);
+  }
 
   CreateAt _quickCreate({required bool isWide}) => (start, place, {required allDay, end}) {
     final draft = newDraft(widget.data, start, allDay: allDay);

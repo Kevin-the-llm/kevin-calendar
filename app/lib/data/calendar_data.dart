@@ -36,7 +36,7 @@ const _monthsAhead = 24;
 /// The space that a task with a time gets between the hours.
 const _taskLength = Duration(minutes: 30);
 
-/// Tasks are drawn like the events of this calendar, which nobody can change.
+/// Tasks are drawn like the events of this calendar. They change by calls of their own.
 const _tasksCalendar = Calendar(id: 'tasks', name: 'Tasks', colour: 'green', role: Role.read);
 
 /// Someone who changes one thing often changes the next right after it.
@@ -62,6 +62,17 @@ class FoundEntries {
 
   /// False when only what the app has was searched.
   final bool isFromHome;
+}
+
+/// Something in the trash, with its times in the person's own zone.
+class TrashEntry {
+  const TrashEntry({required this.deleted, required this.entry, required this.deletedAt});
+
+  final DeletedEvent deleted;
+  final CalendarEntry entry;
+
+  /// A clock time, as in days.dart.
+  final DateTime deletedAt;
 }
 
 class CalendarData extends ChangeNotifier {
@@ -95,8 +106,8 @@ class CalendarData extends ChangeNotifier {
   ZoneClock? _zoneClock;
   String? _timeZone;
 
-  /// For the second row of hours, when the settings ask for one.
-  ZoneClock? _secondaryZoneClock;
+  /// The clocks of the other zones in the settings, by their names.
+  final _otherZoneClocks = <String, ZoneClock>{};
 
   final _kept = KeptMonths();
   late final _tasks = KeptTasks(api);
@@ -275,7 +286,7 @@ class CalendarData extends ChangeNotifier {
     calendars = state.calendars;
     _timeZone = settings.timeZone;
     _zoneClock = ZoneClock(state.offsets);
-    if (state.secondaryOffsets.isNotEmpty) _secondaryZoneClock = ZoneClock(state.secondaryOffsets);
+    state.otherOffsets.forEach((zone, offsets) => _otherZoneClocks[zone] = ZoneClock(offsets));
     _cursor = state.cursor;
     final months = state.months.where(_isAroundToday).toList();
     final thisMonth = monthOf(today);
@@ -305,7 +316,7 @@ class CalendarData extends ChangeNotifier {
         settings: settings,
         calendars: calendars,
         offsets: zoneClock.offsets,
-        secondaryOffsets: _secondaryZoneClock?.offsets ?? const [],
+        otherOffsets: _otherZoneClocks.map((zone, clock) => MapEntry(zone, clock.offsets)),
         months: _kept.months.where(_isAroundToday).toList(),
       ),
     );
@@ -324,34 +335,44 @@ class CalendarData extends ChangeNotifier {
   Future<void> _useSettings(Settings newSettings) async {
     if (newSettings.timeZone != _timeZone) {
       final timeZone = newSettings.timeZone;
-      final offsets = await api.zoneOffsets(timeZone, _yearsFromNow(-5), _yearsFromNow(14));
-      _zoneClock = ZoneClock(offsets);
+      _zoneClock = await _loadZoneClock(timeZone);
       _timeZone = timeZone;
       // The service lists days in the person's zone, so they moved.
       _kept.removeWhere((_) => true);
     }
-    final secondaryTimeZone = newSettings.secondaryTimeZone;
-    if (secondaryTimeZone == null) {
-      _secondaryZoneClock = null;
-    } else if (secondaryTimeZone != settings.secondaryTimeZone || _secondaryZoneClock == null) {
-      final offsets = await api.zoneOffsets(
-        secondaryTimeZone,
-        _yearsFromNow(-5),
-        _yearsFromNow(14),
-      );
-      _secondaryZoneClock = ZoneClock(offsets);
+    final otherZones = {
+      ?newSettings.secondaryTimeZone,
+      ?newSettings.thirdTimeZone,
+      ...newSettings.worldClock,
+    };
+    for (final zone in otherZones) {
+      _otherZoneClocks[zone] ??= await _loadZoneClock(zone);
     }
+    _otherZoneClocks.removeWhere((zone, _) => !otherZones.contains(zone));
     settings = newSettings;
   }
 
-  /// How far the clocks of the second zone are ahead on [day]. Null when the
-  /// person has no second zone.
-  Duration? secondaryZoneIsAheadBy(DateTime day) {
-    final zoneClock = _zoneClock, secondaryZoneClock = _secondaryZoneClock;
-    if (zoneClock == null || secondaryZoneClock == null) return null;
+  Future<ZoneClock> _loadZoneClock(String zone) async =>
+      ZoneClock(await api.zoneOffsets(zone, _yearsFromNow(-5), _yearsFromNow(14)));
+
+  /// The second and third zone, each with how far its clocks are ahead on [day].
+  /// Without the ones that the person didn't pick or that are not loaded yet.
+  List<(String, Duration)> otherHoursOn(DateTime day) {
+    final zoneClock = _zoneClock;
     final noon = day.add(const Duration(hours: 12));
-    return secondaryZoneClock.clockTimeAt(noon).difference(zoneClock.clockTimeAt(noon));
+    final otherHours = <(String, Duration)>[];
+    for (final zone in [?settings.secondaryTimeZone, ?settings.thirdTimeZone]) {
+      final otherZoneClock = _otherZoneClocks[zone];
+      if (zoneClock == null || otherZoneClock == null) continue;
+      final isAheadBy = otherZoneClock.clockTimeAt(noon).difference(zoneClock.clockTimeAt(noon));
+      otherHours.add((zone, isAheadBy));
+    }
+    return otherHours;
   }
+
+  /// What the clocks show now in [zone], which is one of the zones in the settings.
+  /// Null until its offsets are loaded.
+  DateTime? clockNowIn(String zone) => _otherZoneClocks[zone]?.clockTimeAt(_now());
 
   DateTime _yearsFromNow(int years) => DateTime.utc(_now().year + years);
 
@@ -391,6 +412,49 @@ class CalendarData extends ChangeNotifier {
 
   /// Where a browser opens Kevin Tasks. Null when home doesn't know it.
   String? get tasksWebsite => _tasks.website;
+
+  /// Whether to offer new tasks. One that isn't drawn would seem to be lost.
+  bool get canAddTasks => hasTasks && _tasks.canChange && settings.showTasks;
+
+  /// Makes a task in Kevin Tasks. [time] is like "18:00", or null for none. This and the
+  /// next ones throw when home can't be reached or refuses. Nothing is kept for later.
+  Future<void> addTask(String title, DateTime day, String? time, {required String key}) =>
+      _changeTasks(() async => _tasks.put(await api.addTask(title, day, time, key: key)));
+
+  /// Moves [task] to another day or time. Returns what moves it back.
+  Future<Future<void> Function()> moveTask(DayTask task, DateTime day, String? time) async {
+    await _sendTaskMove(task.id, day, time);
+    return () => _sendTaskMove(task.id, task.day, task.time);
+  }
+
+  Future<void> _sendTaskMove(String taskId, DateTime day, String? time) => _changeTasks(
+    () async => _tasks.put(await api.moveTask(taskId, day, time, key: newEventId())),
+  );
+
+  /// Finishes [task]. Returns what opens it again.
+  Future<Future<void> Function()> finishTask(DayTask task) async {
+    late final String finishedId;
+    await _changeTasks(() async {
+      finishedId = await api.finishTask(task.id, task.day, key: newEventId());
+      _tasks.remove(task.id);
+    });
+    return () => _changeTasks(() async {
+      await api.reopenTask(finishedId, key: newEventId());
+      _tasks.put(task);
+    });
+  }
+
+  /// Makes a change, and asks home for the tasks again. A repeating task is on another
+  /// day then, and one that can't be changed may be gone.
+  Future<void> _changeTasks(Future<void> Function() change) async {
+    try {
+      await change();
+    } finally {
+      _notify();
+      _tasks.expire();
+      unawaited(_loadTasks());
+    }
+  }
 
   Future<void> setShowsTasks(bool shows) => _callHome(() async {
     await _useSettings(await api.changeSettings({'show_tasks': shows}));
@@ -710,10 +774,8 @@ class CalendarData extends ChangeNotifier {
     final ownClock = _zoneClock;
     if (ownClock == null) return clockTime;
     if (timeZone == settings.timeZone) return ownClock.momentAt(clockTime);
-    final secondaryClock = _secondaryZoneClock;
-    if (secondaryClock != null && timeZone == settings.secondaryTimeZone) {
-      return secondaryClock.momentAt(clockTime);
-    }
+    final otherClock = _otherZoneClocks[timeZone];
+    if (otherClock != null) return otherClock.momentAt(clockTime);
     if (oldTime == null || oldMoment == null) return ownClock.momentAt(clockTime);
     return oldMoment.add(clockTime.difference(readDayOrClockTime(oldTime)));
   }
@@ -902,6 +964,39 @@ class CalendarData extends ChangeNotifier {
     );
   }
 
+  /// What was deleted in the last 30 days, the last first.
+  Future<List<TrashEntry>> listTrash() async {
+    final entries = <TrashEntry>[];
+    for (final deleted in await api.trash()) {
+      final calendar = findCalendar(deleted.instance.calendarId);
+      if (calendar == null) continue;
+      entries.add(
+        TrashEntry(
+          deleted: deleted,
+          entry: _makeEntry(deleted.instance, calendar),
+          deletedAt: _zoneClock?.clockTimeAt(deleted.deletedAt) ?? deleted.deletedAt,
+        ),
+      );
+    }
+    return entries;
+  }
+
+  Future<void> restoreFromTrash(TrashEntry entry) async {
+    final deleted = entry.deleted;
+    await api.restoreEvent(
+      deleted.instance.eventId,
+      recurrenceId: deleted.recurrenceId,
+      key: newEventId(),
+    );
+    await refresh();
+  }
+
+  /// Removes one thing from the trash for good.
+  Future<void> removeFromTrash(TrashEntry entry) =>
+      api.removeFromTrash(entry.deleted.instance.eventId, recurrenceId: entry.deleted.recurrenceId);
+
+  Future<void> emptyTrash() => api.emptyTrash();
+
   /// Lets Kevin read an event in a sentence. Nothing is saved.
   Future<KevinDraft> quickAdd(String sentence) => api.quickAdd(sentence, settings.timeZone);
 
@@ -1003,7 +1098,8 @@ class CalendarData extends ChangeNotifier {
       calendar: _tasksCalendar,
       start: start,
       end: end,
-      isTask: true,
+      task: task,
+      canMoveTask: _tasks.canChange,
     );
   }
 

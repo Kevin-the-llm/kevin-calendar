@@ -314,8 +314,8 @@ paths:
     get:
       summary: The person's open tasks from Kevin Tasks in a range of days.
       description: >
-        Only to look at. The calendar keeps none of them. is_on is false when this
-        home has no Kevin Tasks, and also when it can't be reached.
+        The calendar keeps none of them. is_on is false when this home has no Kevin
+        Tasks, and also when it can't be reached.
       parameters:
         - {name: from, in: query, required: true, schema: {type: string, format: date}}
         - name: to
@@ -332,6 +332,101 @@ paths:
         "400": {$ref: "#/components/responses/Bad"}
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
+    post:
+      summary: Makes a task in the person's default list in Kevin Tasks.
+      description: >
+        Here and in the calls below, the Idempotency-Key is not optional. It goes to
+        Kevin Tasks, which does each change once.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/NewTask"}
+      responses:
+        "201":
+          description: The new task.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DayTask"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "403":
+          description: The person never opened Kevin Tasks. The body's code is tasks_not_used.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "404": {$ref: "#/components/responses/TaskMissing"}
+        "503": {$ref: "#/components/responses/TasksDown"}
+
+  /v1/tasks/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    patch:
+      summary: Moves a task to another day or time.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/TaskTime"}
+      responses:
+        "200":
+          description: The task as it is now.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DayTask"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/TaskMissing"}
+        "503": {$ref: "#/components/responses/TasksDown"}
+
+  /v1/tasks/{id}/finish:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Finishes a task. A repeating one goes to its next day.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [date]
+              properties:
+                date: {type: string, format: date, description: The day on which the app showed it.}
+      responses:
+        "200":
+          description: What undoes it.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FinishedTask"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/TaskMissing"}
+        "503": {$ref: "#/components/responses/TasksDown"}
+
+  /v1/tasks/{id}/reopen:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Undoes finishing a task. The id is the finished_id of that answer.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: It is open again.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Done"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/TaskMissing"}
+        "503": {$ref: "#/components/responses/TasksDown"}
 
   /v1/search:
     get:
@@ -855,6 +950,56 @@ paths:
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
+  /v1/trash:
+    get:
+      summary: The deleted events that can still be restored, the last deleted first.
+      description: >
+        An event stays here for 30 days. Only events that the person may change are
+        in it, and at most 500. The rest of a series that was deleted with following
+        is not, because the series only ends earlier then. To bring one back, call
+        /v1/events/{id}/restore with the instance's event_id. When that is also its
+        series_id and recurrence_id is not null, one occurrence was deleted, and at
+        has to be that recurrence_id.
+      responses:
+        "200":
+          description: The trash.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Trash"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+    delete:
+      summary: Remove everything in the trash for good.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: The trash is empty.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Done"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/trash/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    delete:
+      summary: Remove one deleted event for good.
+      description: With at, one deleted occurrence of a repeating event, as for a restore.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/At"
+      responses:
+        "200":
+          description: It is gone.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Done"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
   /v1/kevin/quick-add:
     post:
       summary: Turn a sentence into an event that is not saved yet.
@@ -1108,6 +1253,26 @@ components:
           schema: {$ref: "#/components/schemas/Error"}
           example: {error: "Can't check your login right now. Try again in a minute.",
                     code: login_check_down}
+    TaskMissing:
+      description: >
+        Kevin Tasks doesn't have this task, or this home has no Kevin Tasks. The body's
+        code is no_such_task.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: "This task isn't there any more.", code: no_such_task}
+    TasksDown:
+      description: >
+        Kevin Tasks can't be reached, and the body's code is tasks_down. Or the login
+        couldn't be checked, and it is login_check_down. Neither is a sign-out.
+      headers:
+        Retry-After:
+          schema: {type: integer, example: 30}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: "Kevin Tasks can't be reached right now. Try again in a minute.",
+                    code: tasks_down}
     KevinOff:
       description: The person switched Kevin off in their settings. The body's code is kevin_off.
       content:
@@ -1282,6 +1447,18 @@ components:
           nullable: true
           description: A second column of hours beside the grid. Null for none.
           example: America/New_York
+        third_time_zone:
+          type: string
+          nullable: true
+          description: One more column of hours, like secondary_time_zone.
+          example: Asia/Tokyo
+        world_clock:
+          type: array
+          description: The zones whose time is shown beside the calendar, in this order.
+          maxItems: 10
+          uniqueItems: true
+          items: {type: string}
+          example: [Asia/Tokyo, Australia/Sydney]
         week_start: {type: string, enum: [monday, saturday, sunday]}
         time_format: {type: string, enum: [12h, 24h]}
         default_view:
@@ -1316,8 +1493,11 @@ components:
 
     Colour:
       type: string
-      description: The app picks the shades, so that text on them stays readable.
-      enum: [indigo, teal, plum, olive, brown, red, rust, green, blue, violet, rose, grey]
+      description: >
+        One of indigo, teal, plum, olive, brown, red, rust, green, blue, violet, rose
+        and grey, whose shades the app picks. Or a colour that the person mixed, like
+        #C2185B, with capitals. Draw one that you don't know as grey.
+      pattern: "^(#[0-9A-F]{6}|[a-z]+)$"
 
     CalendarList:
       type: object
@@ -1535,10 +1715,10 @@ components:
           nullable: true
           description: The zone of end, when it is not that of start, like for a flight.
         colour:
-          description: Null for the calendar's colour.
+          description: As in Colour. Null for the calendar's colour.
           nullable: true
           type: string
-          enum: [indigo, teal, plum, olive, brown, red, rust, green, blue, violet, rose, grey, null]
+          pattern: "^(#[0-9A-F]{6}|[a-z]+)$"
         busy: {type: boolean, description: False shows the person as free.}
         visibility:
           type: string
@@ -1656,8 +1836,10 @@ components:
               colour:
                 nullable: true
                 type: string
-                description: The nearest one that the app has. Null when the file has none.
-                enum: [indigo, teal, plum, olive, brown, red, rust, green, blue, violet, rose, grey, null]
+                description: >
+                  As in Colour: the nearest one that the app has, or the exact one from
+                  a file of our own. Null when the file has none.
+                pattern: "^(#[0-9A-F]{6}|[a-z]+)$"
               event_count: {type: integer, description: A series counts once.}
 
     ImportReport:
@@ -1934,9 +2116,12 @@ components:
 
     DayTasks:
       type: object
-      required: [is_on, website, tasks]
+      required: [is_on, can_change, website, tasks]
       properties:
         is_on: {type: boolean}
+        can_change:
+          type: boolean
+          description: Whether the calls below /v1/tasks that change tasks work here.
         website:
           type: string
           nullable: true
@@ -1959,6 +2144,31 @@ components:
           description: A clock time where the person is. Null for a task without one.
           example: "18:00"
 
+    NewTask:
+      type: object
+      required: [title, date, time]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 1024}
+        date: {type: string, format: date}
+        time: {type: string, nullable: true, example: "18:00"}
+
+    TaskTime:
+      type: object
+      required: [date, time]
+      properties:
+        date: {type: string, format: date}
+        time: {type: string, nullable: true, example: "18:00"}
+
+    FinishedTask:
+      type: object
+      required: [finished_id]
+      properties:
+        finished_id:
+          type: string
+          description: >
+            For the reopen call. A repeating task leaves a finished copy with an id of
+            its own.
+
     InstanceList:
       type: object
       required: [instances]
@@ -1966,6 +2176,24 @@ components:
         instances:
           type: array
           items: {$ref: "#/components/schemas/Instance"}
+
+    Trash:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [deleted_at, instance]
+            properties:
+              deleted_at: {type: string, format: date-time, example: "2026-12-28T18:05:00Z"}
+              instance:
+                allOf:
+                  - $ref: "#/components/schemas/Instance"
+                description: >
+                  What was deleted. A whole series has the time of its first
+                  occurrence, its own id as series_id, and no recurrence_id.
 
     Instance:
       description: One time that an event happens.
@@ -1978,10 +2206,10 @@ components:
         title: {type: string}
         location: {type: string}
         colour:
-          description: Null for the calendar's colour.
+          description: As in Colour. Null for the calendar's colour.
           nullable: true
           type: string
-          enum: [indigo, teal, plum, olive, brown, red, rust, green, blue, violet, rose, grey, null]
+          pattern: "^(#[0-9A-F]{6}|[a-z]+)$"
         all_day: {type: boolean}
         start:
           type: string

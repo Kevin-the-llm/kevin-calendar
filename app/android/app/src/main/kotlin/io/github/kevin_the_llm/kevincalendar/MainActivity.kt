@@ -40,12 +40,22 @@ class MainActivity : FlutterActivity() {
 
     private fun openWhatIsIn(intent: Intent) {
         openEventOf(intent)
+        if (openLinkIn(intent)) return
         val file = when (intent.action) {
             Intent.ACTION_SEND -> sharedFileOf(intent)
             Intent.ACTION_VIEW -> intent.data
             else -> null
         }
         if (file != null) CalendarEngine.bridge.openFile(file)
+    }
+
+    /** Opens the editor for an event from Kevin Email. Returns false for another
+     * kind of address, such as a file. */
+    private fun openLinkIn(intent: Intent): Boolean {
+        val address = intent.data ?: return false
+        if (intent.action != Intent.ACTION_VIEW || address.scheme != LINK_SCHEME) return false
+        CalendarEngine.bridge.openLink(address.encodedSchemeSpecificPart)
+        return true
     }
 
     /** The newer call for this only exists from Android 13 on. */
@@ -61,5 +71,6 @@ class MainActivity : FlutterActivity() {
     companion object {
         const val EXTRA_EVENT_ID = "event_id"
         const val EXTRA_START = "start"
+        private const val LINK_SCHEME = "kevincalendar"
     }
 }

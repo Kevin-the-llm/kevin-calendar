@@ -11,10 +11,13 @@ import '../data/models.dart';
 import '../data/repeat_rule.dart';
 import 'dates.dart';
 import 'editor_rows.dart';
+import 'calendar_screen.dart';
 import 'event_colours.dart';
+import 'event_or_task.dart';
 import 'kevin_help.dart';
 import 'look.dart';
 import 'pickers.dart';
+import 'quick_create.dart';
 import 'reminder_rows.dart';
 import 'repeat_picker.dart';
 import 'repeat_words.dart';
@@ -135,7 +138,7 @@ class _EventEditorState extends State<EventEditor> {
       _draft.takeFrom(read);
       _title.text = _draft.title;
       _location.text = _draft.location;
-      _help = KevinHelp(sentence, read);
+      _help = KevinHelp.typed(sentence, read);
     });
   }
 
@@ -166,6 +169,23 @@ class _EventEditorState extends State<EventEditor> {
     }
     showSaved(context, saved);
     Navigator.of(context).pop();
+  }
+
+  /// Goes on with a task in place of an event. The draft goes along, so that nothing is
+  /// lost on the way back.
+  void _makeTask() {
+    _readTextFields();
+    final navigator = Navigator.of(context);
+    final screen = MediaQuery.sizeOf(context);
+    navigator.pop();
+    openQuickCreate(
+      navigator.context,
+      widget.data,
+      _draft,
+      screen.center(Offset.zero) & Size.zero,
+      isWide: screen.width >= wideLayoutWidth,
+      isTask: true,
+    );
   }
 
   Future<Saved> _send(RepeatScope covers) async {
@@ -306,7 +326,7 @@ class _EventEditorState extends State<EventEditor> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        KevinNote(sentence: help.sentence),
+        KevinNote(source: help.source),
         _buildFields(),
         const SmallText('Nothing is on your calendar until you tap Save.'),
       ],
@@ -328,8 +348,16 @@ class _EventEditorState extends State<EventEditor> {
 
   bool get _offersKevin => widget.event == null && _help == null && widget.data.settings.kevin;
 
+  /// A task keeps nothing of what Kevin read but the title and the start.
+  bool get _offersTask => widget.event == null && _help == null && widget.data.canAddTasks;
+
   Widget _buildFields() => EditorCard(
     rows: [
+      if (_offersTask)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: EventOrTask(isTask: false, onChanged: (_) => _makeTask()),
+        ),
       _TitleField(
         controller: _title,
         startsHere: widget.event == null,

@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:kevincalendar/data/calendar_file.dart';
@@ -161,6 +162,18 @@ Future<void> _renameAnEvent(WidgetTester tester) async {
   await _waitFor(tester, find.text('Post cards'));
 }
 
+/// Gives an event a colour that is not one of the twelve.
+Future<void> _mixAColour(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.text('Post cards'));
+  await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.edit_outlined));
+  await _tapWhenShown(tester, find.text('Calendar colour'));
+  await _tapWhenShown(tester, find.text('Mix your own…'));
+  await _type(tester, find.widgetWithText(TextField, 'Code'), 'C2185B');
+  await _tapWhenShown(tester, find.text('Use this colour'));
+  await _waitFor(tester, find.text('Your own colour'));
+  await _save(tester);
+}
+
 /// Makes an event that happens every day, and deletes all of it.
 Future<void> _repeatAnEvent(WidgetTester tester) async {
   await _tapWhenShown(tester, _createButton());
@@ -170,12 +183,36 @@ Future<void> _repeatAnEvent(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text("Doesn't repeat"));
   await _tapWhenShown(tester, find.widgetWithText(MenuItemButton, 'Every day'));
   await _save(tester);
+  await _deleteWaterPlants(tester);
+}
+
+/// Deletes the event that happens every day, all of it.
+Future<void> _deleteWaterPlants(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('Water plants').first);
   await _waitFor(tester, find.text('Every day'));
   await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.delete_outline));
   await _tapWhenShown(tester, find.text('All events'));
   await _tapWhenShown(tester, find.text('Delete'));
   await _waitUntilGone(tester, find.text('Water plants'));
+}
+
+/// Brings a deleted event back from the trash, and empties the trash.
+Future<void> _useTheTrash(WidgetTester tester) async {
+  await _openSettings(tester);
+  await _tapWhenShown(tester, find.text('Trash'));
+  await _tapWhenShown(tester, find.byTooltip('Restore Water plants'));
+  await _waitFor(tester, find.textContaining('Nothing here'));
+  await _tapWhenShown(tester, find.byTooltip('Back').last);
+  await _leaveSettings(tester);
+  await _deleteWaterPlants(tester);
+  await _openSettings(tester);
+  await _tapWhenShown(tester, find.text('Trash'));
+  await _tapWhenShown(tester, find.text('Empty trash'));
+  final question = find.byType(AlertDialog);
+  await _tapWhenShown(tester, find.descendant(of: question, matching: find.text('Empty trash')));
+  await _waitFor(tester, find.textContaining('Nothing here'));
+  await _tapWhenShown(tester, find.byTooltip('Back').last);
+  await _leaveSettings(tester);
 }
 
 /// Looks at each view, and goes back to the one that the app starts with.
@@ -299,12 +336,14 @@ Future<void> _hideACalendar(WidgetTester tester) async {
   await _waitFor(tester, find.text('Call Grandma'));
 }
 
-/// Looks at a task from Kevin Tasks, and hides the tasks and shows them again.
+/// Completes a task from Kevin Tasks and undoes it, and hides the tasks and shows them again.
 Future<void> _seeATask(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('Return library books'));
   await _waitFor(tester, find.text('Open in Kevin Tasks'));
-  await _tapWhenShown(tester, find.byTooltip('Close'));
-  await _waitUntilGone(tester, find.byTooltip('Close'));
+  await _tapWhenShown(tester, find.text('Mark completed'));
+  await _waitUntilGone(tester, find.text('Return library books'));
+  await _tapWhenShown(tester, find.text('Undo'));
+  await _waitFor(tester, find.text('Return library books'));
   await _openPanel(tester);
   await _tapWhenShown(tester, find.text('Tasks'));
   await _waitUntilGone(tester, find.text('Return library books'));
@@ -376,6 +415,21 @@ Future<void> _openCalendarSettings(WidgetTester tester, String calendar) async {
   await _openSettings(tester);
   final settings = find.byType(SettingsScreen);
   await _tapWhenShown(tester, find.descendant(of: settings, matching: find.text(calendar)));
+}
+
+/// Shows the time in another city, and takes it away again.
+Future<void> _seeTheWorldClock(WidgetTester tester) async {
+  await _openSettings(tester);
+  await _tapWhenShown(tester, find.text('Add a city'));
+  await _tapWhenShown(tester, find.text('Tokyo'));
+  await _waitFor(tester, find.byTooltip('Remove Tokyo'));
+  await _leaveSettings(tester);
+  await _openPanel(tester);
+  await _waitFor(tester, find.text('World clock'));
+  await _tapWhenShown(tester, _settingsButton());
+  await _tapWhenShown(tester, find.byTooltip('Remove Tokyo'));
+  await _waitUntilGone(tester, find.byTooltip('Remove Tokyo'));
+  await _leaveSettings(tester);
 }
 
 /// Picks the dark theme in settings and goes back to the calendar.
@@ -504,6 +558,17 @@ Future<void> _letKevinFillInAnEvent(WidgetTester tester) async {
   await _waitUntilGone(tester, find.byTooltip('Close without saving'));
 }
 
+/// Opens the editor as Kevin Email does on a phone, and saves the event.
+Future<void> _addAnEventFromAnEmail(WidgetTester tester) async {
+  final call = const StandardMethodCodec().encodeMethodCall(
+    const MethodCall('openLink', 'add?title=Table+at+Luna&start=2027-06-01T19%3A30'),
+  );
+  final messenger = tester.binding.defaultBinaryMessenger;
+  await messenger.handlePlatformMessage(platformChannel.name, call, (_) {});
+  await _waitFor(tester, find.text('Table at Luna'));
+  await _save(tester);
+}
+
 /// Sends the app's log. The demo keeps it to itself, and has its own answer.
 Future<void> _sendDebugLogs(WidgetTester tester) async {
   await _openSettings(tester);
@@ -551,20 +616,24 @@ void main() {
     await _readAnEvent(tester);
     await _createAndDeleteAnEvent(tester);
     await _renameAnEvent(tester);
+    await _mixAColour(tester);
     await _addAReminder(tester);
     await _repeatAnEvent(tester);
+    await _useTheTrash(tester);
     await _seeEveryView(tester);
     await _printTheDays(tester);
     await _dragAnEvent(tester);
     await _searchForAnEvent(tester);
     await _askKevin(tester);
     await _letKevinFillInAnEvent(tester);
+    if (onAndroid) await _addAnEventFromAnEmail(tester);
     await _seeATask(tester);
     await _hideACalendar(tester);
     await _addAndDeleteACalendar(tester);
     await _addAndRemoveHolidays(tester);
     await _shareAtHome(tester);
     await _shareWithOtherApps(tester);
+    await _seeTheWorldClock(tester);
     await _chooseDarkTheme(tester);
     await _importAndExport(tester);
     await _importFromGoogle(tester);

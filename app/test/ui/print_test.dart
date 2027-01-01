@@ -1,7 +1,12 @@
 // Printing what is on the screen.
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kevincalendar/data/calendar_data.dart';
+import 'package:kevincalendar/data/days.dart';
+import 'package:kevincalendar/data/fake_calendar_api.dart';
 import 'package:kevincalendar/platform/printer.dart';
+import 'package:kevincalendar/ui/calendar_view.dart';
+import 'package:kevincalendar/ui/print_page.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_for_tests.dart';
@@ -82,5 +87,19 @@ void main() {
 
     expect(paper.html, contains('&lt;img src=x onerror=&quot;alert(1)&quot;&gt;'));
     expect(paper.html, isNot(contains('<img')));
+  });
+
+  test('a mixed colour is printed as it is', () async {
+    final data = CalendarData(FakeCalendarApi(), onSignInNeeded: () {});
+    addTearDown(data.dispose);
+    await data.start(listens: false);
+    for (final calendar in data.calendars) {
+      await data.changeMyCalendar(calendar, {'colour': '#C2185B'});
+    }
+    final day = data.today;
+    await data.show(day, addDays(day, 1));
+    final page = writePrintPage(data, CalendarView.day, [day], day: day);
+
+    expect(page.html, contains('border-left-color: #C2185B'));
   });
 }

@@ -127,6 +127,18 @@ abstract class CalendarApi {
   /// most 62 days.
   Future<DayTasks> tasks(DateTime firstDay, DateTime dayAfter);
 
+  /// Makes a task in Kevin Tasks. [time] is like "18:00", or null for none.
+  Future<DayTask> addTask(String title, DateTime day, String? time, {required String key});
+
+  Future<DayTask> moveTask(String taskId, DateTime day, String? time, {required String key});
+
+  /// Finishes the task that was shown on [day]. Returns the id for [reopenTask], which
+  /// is another one when the task repeats.
+  Future<String> finishTask(String taskId, DateTime day, {required String key});
+
+  /// Undoes [finishTask].
+  Future<void> reopenTask(String finishedId, {required String key});
+
   /// Finds events by their words, in one calendar when [calendarId] is given,
   /// and from [firstDay] until before [dayAfter] when those are.
   Future<SearchResults> search(
@@ -157,6 +169,16 @@ abstract class CalendarApi {
 
   /// Undoes a delete, of one occurrence when [recurrenceId] is given.
   Future<Event> restoreEvent(String eventId, {String? recurrenceId, required String key});
+
+  /// What was deleted in the last 30 days, the last first.
+  Future<List<DeletedEvent>> trash();
+
+  /// Removes something from the trash for good. [recurrenceId] is for one
+  /// occurrence, as in [restoreEvent].
+  Future<void> removeFromTrash(String eventId, {String? recurrenceId});
+
+  /// Removes everything in the trash for good.
+  Future<void> emptyTrash();
 
   /// The calendars in an .ics or .zip file. Nothing is changed.
   Future<List<FoundCalendar>> lookInside(CalendarFile file);

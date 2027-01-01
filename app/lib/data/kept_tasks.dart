@@ -18,6 +18,9 @@ class KeptTasks {
   /// Null until home said it, and again when it is time for a new try.
   bool? _isOn;
 
+  /// Whether home lets this app add, finish and move tasks.
+  bool canChange = false;
+
   /// Where a browser opens Kevin Tasks. Null when home doesn't know it.
   String? website;
 
@@ -43,8 +46,9 @@ class KeptTasks {
       final answer = await _ask(month);
       if (answer == null || loadNumber != _loadCount) return;
       _isOn = answer.isOn;
+      canChange = answer.canChange;
       website = answer.website;
-      _tasksByMonth[month] = answer.tasks;
+      _tasksByMonth[month] = [...answer.tasks];
       _freshMonths.add(month);
     }
   }
@@ -60,6 +64,18 @@ class KeptTasks {
     } on CalendarRefused {
       // An older server doesn't know this call.
       return const DayTasks(isOn: false);
+    }
+  }
+
+  /// Shows [task] on its day at once. The next [load] says the rest.
+  void put(DayTask task) {
+    remove(task.id);
+    _tasksByMonth[monthOf(task.day)]?.add(task);
+  }
+
+  void remove(String taskId) {
+    for (final tasks in _tasksByMonth.values) {
+      tasks.removeWhere((task) => task.id == taskId);
     }
   }
 

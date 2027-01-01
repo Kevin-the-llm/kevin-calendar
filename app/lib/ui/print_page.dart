@@ -160,6 +160,7 @@ class _PageWriter {
 
   /// Paper is white, whatever theme the app has.
   String _writeColour(String name) {
+    if (isOwnColour(name)) return name;
     final colours = lightEventColours[name] ?? lightEventColours['grey']!;
     final rgb = colours.fill.toARGB32() & 0xFFFFFF;
     return '#${rgb.toRadixString(16).padLeft(6, '0')}';

@@ -158,6 +158,38 @@ class HttpCalendarApi implements CalendarApi {
   );
 
   @override
+  Future<DayTask> addTask(String title, DateTime day, String? time, {required String key}) => _call(
+    'POST',
+    '/v1/tasks',
+    DayTask.fromJson,
+    body: {'title': title, 'date': writeDay(day), 'time': time},
+    key: key,
+  );
+
+  @override
+  Future<DayTask> moveTask(String taskId, DateTime day, String? time, {required String key}) =>
+      _call(
+        'PATCH',
+        '/v1/tasks/$taskId',
+        DayTask.fromJson,
+        body: {'date': writeDay(day), 'time': time},
+        key: key,
+      );
+
+  @override
+  Future<String> finishTask(String taskId, DateTime day, {required String key}) => _call(
+    'POST',
+    '/v1/tasks/$taskId/finish',
+    (answer) => answer['finished_id'] as String,
+    body: {'date': writeDay(day)},
+    key: key,
+  );
+
+  @override
+  Future<void> reopenTask(String finishedId, {required String key}) =>
+      _call('POST', '/v1/tasks/$finishedId/reopen', (_) {}, key: key);
+
+  @override
   Future<Event> event(String eventId) => _call('GET', '/v1/events/$eventId', Event.fromJson);
 
   @override
@@ -188,6 +220,17 @@ class HttpCalendarApi implements CalendarApi {
     final path = '/v1/events/$eventId/restore${_occurrence(recurrenceId)}';
     return _call('POST', path, Event.fromJson, key: key);
   }
+
+  @override
+  Future<List<DeletedEvent>> trash() =>
+      _call('GET', '/v1/trash', (answer) => readList(answer['items'], DeletedEvent.fromJson));
+
+  @override
+  Future<void> removeFromTrash(String eventId, {String? recurrenceId}) =>
+      _call('DELETE', '/v1/trash/$eventId${_occurrence(recurrenceId)}', (_) {});
+
+  @override
+  Future<void> emptyTrash() => _call('DELETE', '/v1/trash', (_) {});
 
   /// The query that names an occurrence, or nothing.
   String _occurrence(String? recurrenceId) => recurrenceId == null ? '' : '?at=$recurrenceId';
