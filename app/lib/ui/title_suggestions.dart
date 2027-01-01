@@ -11,6 +11,7 @@ class TitleSuggestions extends StatefulWidget {
     required this.data,
     required this.controller,
     required this.field,
+    this.isOn = true,
   });
 
   final CalendarData data;
@@ -18,6 +19,9 @@ class TitleSuggestions extends StatefulWidget {
   /// Of [field].
   final TextEditingController controller;
   final Widget field;
+
+  /// Without it there is only the field.
+  final bool isOn;
 
   @override
   State<TitleSuggestions> createState() => _TitleSuggestionsState();
@@ -71,7 +75,7 @@ class _TitleSuggestionsState extends State<TitleSuggestions> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         widget.field,
-        if (_hasFocus)
+        if (widget.isOn && _hasFocus)
           for (final title in _titles) _buildSuggestion(title),
       ],
     ),

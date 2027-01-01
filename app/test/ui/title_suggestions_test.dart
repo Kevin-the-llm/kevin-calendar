@@ -42,6 +42,16 @@ void main() {
     expect(_typedTitle(tester), 'Football');
   }, variant: TargetPlatformVariant.only(TargetPlatform.linux));
 
+  testWidgets('a task has no suggestions, because they come from events', (tester) async {
+    await openDemo(tester, computerSize);
+    await tester.tapAt(tester.getRect(find.byType(TimeGrid)).center);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Add a title'), 'foot');
+    await tapOn(tester, find.text('Task'));
+
+    expect(_suggestion('Football'), findsNothing);
+  });
+
   testWidgets('Enter saves what was typed, not a suggestion', (tester) async {
     await openDemo(tester, computerSize);
     await tester.tapAt(tester.getRect(find.byType(TimeGrid)).center);

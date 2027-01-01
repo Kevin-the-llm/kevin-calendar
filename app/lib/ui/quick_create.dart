@@ -3,16 +3,19 @@ import 'package:material_ui/material_ui.dart';
 import '../data/calendar_data.dart';
 import '../data/days.dart';
 import '../data/event_draft.dart';
+import '../platform/kevin_tasks.dart';
 import 'dates.dart';
 import 'editor_rows.dart';
 import 'event_editor.dart';
+import 'event_or_task.dart';
 import 'kevin_help.dart';
 import 'look.dart';
+import 'pickers.dart';
 import 'popover.dart';
 import 'title_suggestions.dart';
 import 'widgets.dart';
 
-/// Asks only for a title, for an event at the time that was tapped: next to
+/// Asks only for a title, for an event or a task at the time that was tapped: next to
 /// [place] on a wide screen, or at the bottom of a phone.
 Future<void> openQuickCreate(
   BuildContext context,
@@ -20,10 +23,10 @@ Future<void> openQuickCreate(
   EventDraft draft,
   Rect place, {
   required bool isWide,
+  bool isTask = false,
 }) {
-  if (isWide) {
-    return showPopover(context, place, (_) => QuickCreate(data: data, draft: draft));
-  }
+  final quickCreate = QuickCreate(data: data, draft: draft, isTask: isTask);
+  if (isWide) return showPopover(context, place, (_) => quickCreate);
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -31,27 +34,32 @@ Future<void> openQuickCreate(
     builder: (context) => Padding(
       // Stays above the keyboard.
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SafeArea(
-        child: QuickCreate(data: data, draft: draft),
-      ),
+      child: SafeArea(child: quickCreate),
     ),
   );
 }
 
 class QuickCreate extends StatefulWidget {
-  const QuickCreate({super.key, required this.data, required this.draft});
+  const QuickCreate({super.key, required this.data, required this.draft, this.isTask = false});
 
   final CalendarData data;
+
+  /// A task takes only the title, the day and the start from it. All day means that it
+  /// has no time.
   final EventDraft draft;
+
+  /// Whether it starts as a task.
+  final bool isTask;
 
   @override
   State<QuickCreate> createState() => _QuickCreateState();
 }
 
 class _QuickCreateState extends State<QuickCreate> {
-  final _title = TextEditingController();
+  late final _title = TextEditingController(text: _draft.title);
+  late bool _isTask = widget.isTask;
 
-  /// One id for every try, so a second try can't make a second event.
+  /// One id for every try, so a second try can't make a second event or task.
   late final String _newId = newEventId();
 
   bool _isSaving = false;
@@ -69,6 +77,7 @@ class _QuickCreateState extends State<QuickCreate> {
 
   Future<void> _save() async {
     if (_isSaving || _isReading) return;
+    if (_isTask) return _saveTask();
     _draft.title = _title.text;
     setState(() => _isSaving = true);
     final event = _draft.toEvent(_newId);
@@ -82,6 +91,41 @@ class _QuickCreateState extends State<QuickCreate> {
     Navigator.of(context).pop();
   }
 
+  Future<void> _saveTask() async {
+    final title = _title.text.trim();
+    if (title.isEmpty) {
+      showMessage(context, 'Give the task a title.');
+      return;
+    }
+    setState(() => _isSaving = true);
+    final time = _draft.allDay ? null : writeTimeOfDay(_draft.start);
+    final isAdded = await callHome(context, () async {
+      await widget.data.addTask(title, dayOf(_draft.start), time, key: _newId);
+      return true;
+    });
+    if (isAdded != null) tellKevinTasks();
+    if (!mounted) return;
+    if (isAdded == null) {
+      setState(() => _isSaving = false);
+      return;
+    }
+    showMessage(context, 'Task added');
+    Navigator.of(context).pop();
+  }
+
+  Future<void> _pickTaskDay() async {
+    final day = await pickDay(context, _draft.start, widget.data);
+    if (day != null && mounted) setState(() => _draft.moveStartDay(day));
+  }
+
+  Future<void> _pickTaskTime() async {
+    final suggested = _draft.allDay ? nextHalfHour(widget.data, widget.data.today) : _draft.start;
+    final time = await pickTime(context, suggested, widget.data);
+    if (time == null || !mounted) return;
+    final length = Duration(minutes: widget.data.settings.eventLengthMinutes);
+    setState(() => _draft.takeTimesFrom(dayOf(_draft.start).add(time), length));
+  }
+
   /// Lets Kevin read the words, and opens the editor with what he read.
   Future<void> _fillIn() async {
     final sentence = _title.text.trim();
@@ -91,7 +135,7 @@ class _QuickCreateState extends State<QuickCreate> {
     setState(() => _isReading = false);
     if (read == null) return;
     _draft.takeFrom(read);
-    _showEditor(help: KevinHelp(sentence, read));
+    _showEditor(help: KevinHelp.typed(sentence, read));
   }
 
   void _openEditor() {
@@ -107,29 +151,32 @@ class _QuickCreateState extends State<QuickCreate> {
 
   @override
   Widget build(BuildContext context) {
-    final calendars = widget.data.changeableCalendars;
     final isBusy = _isSaving || _isReading;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        TitleSuggestions(data: widget.data, controller: _title, field: _buildTitle()),
-        if (widget.data.settings.kevin) FillInRow(isReading: _isReading, onTap: _fillIn),
-        EditorRow(icon: Icons.schedule, child: Text(_when())),
-        EditorChoice<String>(
-          mark: ColourMark(colour: _colour()),
-          label: 'Calendar',
-          value: _draft.calendarId,
-          choices: {for (final calendar in calendars) calendar.id: calendar.name},
-          onChanged: (calendarId) => setState(() => _draft.calendarId = calendarId),
+        if (widget.data.canAddTasks || _isTask)
+          EventOrTask(isTask: _isTask, onChanged: (isTask) => setState(() => _isTask = isTask)),
+        TitleSuggestions(
+          data: widget.data,
+          controller: _title,
+          // They come from events.
+          isOn: !_isTask,
+          field: _buildTitle(),
         ),
+        if (_isTask) ..._buildTaskRows() else ..._buildEventRows(),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.end,
             spacing: 8,
             children: [
-              TextButton(onPressed: isBusy ? null : _openEditor, child: const Text('More options')),
+              if (!_isTask)
+                TextButton(
+                  onPressed: isBusy ? null : _openEditor,
+                  child: const Text('More options'),
+                ),
               AccentButton(label: 'Save', onPressed: isBusy ? null : _save),
             ],
           ),
@@ -151,6 +198,43 @@ class _QuickCreateState extends State<QuickCreate> {
       decoration: const InputDecoration(hintText: 'Add a title'),
     ),
   );
+
+  List<Widget> _buildEventRows() => [
+    if (widget.data.settings.kevin) FillInRow(isReading: _isReading, onTap: _fillIn),
+    EditorRow(icon: Icons.schedule, child: Text(_when())),
+    EditorChoice<String>(
+      mark: ColourMark(colour: _colour()),
+      label: 'Calendar',
+      value: _draft.calendarId,
+      choices: {for (final calendar in widget.data.changeableCalendars) calendar.id: calendar.name},
+      onChanged: (calendarId) => setState(() => _draft.calendarId = calendarId),
+    ),
+  ];
+
+  List<Widget> _buildTaskRows() {
+    final timeWords = TimeWords.of(widget.data.settings.timeFormat);
+    return [
+      EditorRow(
+        icon: Icons.calendar_today_outlined,
+        label: 'Day',
+        onTap: _pickTaskDay,
+        child: Text(fullDay(_draft.start)),
+      ),
+      EditorRow(
+        icon: Icons.schedule,
+        label: 'Time',
+        onTap: _pickTaskTime,
+        trailing: _draft.allDay
+            ? null
+            : IconButton(
+                tooltip: 'Remove the time',
+                icon: const Icon(Icons.close, size: 18),
+                onPressed: () => setState(() => _draft.setAllDay(true)),
+              ),
+        child: Text(_draft.allDay ? 'Add a time' : timeWords.time(_draft.start)),
+      ),
+    ];
+  }
 
   String _when() {
     final day = fullDay(_draft.start);

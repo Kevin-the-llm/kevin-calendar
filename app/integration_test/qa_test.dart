@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:kevincalendar/data/calendar_file.dart';
@@ -353,12 +354,14 @@ Future<void> _hideACalendar(WidgetTester tester) async {
   await _waitFor(tester, find.text('Call Grandma'));
 }
 
-/// Looks at a task from Kevin Tasks, and hides the tasks and shows them again.
+/// Completes a task from Kevin Tasks and undoes it, and hides the tasks and shows them again.
 Future<void> _seeATask(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('Return library books'));
   await _waitFor(tester, find.text('Open in Kevin Tasks'));
-  await _tapWhenShown(tester, find.byTooltip('Close'));
-  await _waitUntilGone(tester, find.byTooltip('Close'));
+  await _tapWhenShown(tester, find.text('Mark completed'));
+  await _waitUntilGone(tester, find.text('Return library books'));
+  await _tapWhenShown(tester, find.text('Undo'));
+  await _waitFor(tester, find.text('Return library books'));
   await _openPanel(tester);
   await _tapWhenShown(tester, find.text('Tasks'));
   await _waitUntilGone(tester, find.text('Return library books'));
@@ -533,6 +536,17 @@ Future<void> _letKevinFillInAnEvent(WidgetTester tester) async {
   await _waitUntilGone(tester, find.byTooltip('Close without saving'));
 }
 
+/// Opens the editor as Kevin Email does on a phone, and saves the event.
+Future<void> _addAnEventFromAnEmail(WidgetTester tester) async {
+  final call = const StandardMethodCodec().encodeMethodCall(
+    const MethodCall('openLink', 'add?title=Table+at+Luna&start=2027-06-01T19%3A30'),
+  );
+  final messenger = tester.binding.defaultBinaryMessenger;
+  await messenger.handlePlatformMessage(platformChannel.name, call, (_) {});
+  await _waitFor(tester, find.text('Table at Luna'));
+  await _save(tester);
+}
+
 /// Sends the app's log. The demo keeps it to itself, and has its own answer.
 Future<void> _sendDebugLogs(WidgetTester tester) async {
   await _openSettings(tester);
@@ -612,6 +626,7 @@ void main() {
     await _searchForAnEvent(tester);
     await _askKevin(tester);
     await _letKevinFillInAnEvent(tester);
+    if (onAndroid) await _addAnEventFromAnEmail(tester);
     await _seeATask(tester);
     await _hideACalendar(tester);
     await _addAndDeleteACalendar(tester);
