@@ -86,17 +86,25 @@ Future<DateTime?> _askForEnd(BuildContext context, CalendarData data, CalendarEn
 /// Deletes what [instance] shows, after a question when it repeats. Returns
 /// false when it is still there. [context] is of a screen that stays.
 Future<bool> deleteEntry(BuildContext context, CalendarData data, Instance instance) async {
-  final covers = await _askWhatItCovers(
-    context,
-    instance,
-    title: 'Delete repeating event',
-    action: 'Delete',
-  );
+  // Every year of a birthday goes together.
+  final covers = instance.isBirthday
+      ? RepeatScope.all
+      : await _askWhatItCovers(
+          context,
+          instance,
+          title: 'Delete repeating event',
+          action: 'Delete',
+        );
   if (covers == null || !context.mounted) return false;
   final undo = await callHome(context, () => data.deleteEvent(instance, covers: covers));
   if (undo == null || !context.mounted) return false;
-  offerUndo(context, covers == RepeatScope.one ? 'Event deleted' : 'Events deleted', undo);
+  offerUndo(context, _deletedWords(instance, covers), undo);
   return true;
+}
+
+String _deletedWords(Instance instance, RepeatScope covers) {
+  if (instance.isBirthday) return 'Birthday deleted';
+  return covers == RepeatScope.one ? 'Event deleted' : 'Events deleted';
 }
 
 /// Null when the person goes back.

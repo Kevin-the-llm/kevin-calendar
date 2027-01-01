@@ -5,6 +5,7 @@ import datetime
 import re
 import uuid
 
+from ..birthdays import BIRTHDAY, KINDS, fits_birthday
 from ..models import Event
 from ..repeats import (
     RULE_DAY_FORMAT,
@@ -158,6 +159,13 @@ def optional_colour(name, value):
     return colour(name, value)
 
 
+def optional_birth_year(name, value):
+    """The field must be a year, or null when nobody knows it."""
+    if value is None:
+        return None
+    return number_between(FIRST_YEAR, LAST_YEAR)(name, value)
+
+
 def day(name, value):
     """The field must be a day like 2026-12-25."""
     return _written_as(DAY_FORMAT, "a day like 2026-12-25", name, value)
@@ -306,6 +314,7 @@ EVENT_CHECKS = {
     "busy": switch,
     "visibility": one_of(("default", "public", "private")),
     "rrule": repeat_rule,
+    "birth_year": optional_birth_year,
 }
 
 
@@ -328,9 +337,9 @@ def checked_fields(body, checks, required=()):
 
 def new_event(body):
     """Returns the Event to make."""
-    checks = {"id": event_id, **EVENT_CHECKS}
+    checks = {"id": event_id, "kind": one_of(KINDS), **EVENT_CHECKS}
     required = ("id", "calendar_id", "all_day", "start", "end")
-    return check_event_times(Event(**checked_fields(body, checks, required)))
+    return check_kind(check_event_times(Event(**checked_fields(body, checks, required))))
 
 
 def event_change(body):
@@ -344,7 +353,7 @@ def event_change(body):
         if _is_own_rule(event, body.get("rrule")):
             checks = {**EVENT_CHECKS, "rrule": _own_rule}
         changes = checked_fields(body, checks)
-        return check_event_times(dataclasses.replace(event, **changes))
+        return check_kind(check_event_times(dataclasses.replace(event, **changes)))
     return base_revision, make_changed
 
 
@@ -391,6 +400,15 @@ def check_event_times(event):
     starts, ends = when_it_happens(event)
     if ends < starts:
         raise bad_request("the event ends before it starts")
+    return event
+
+
+def check_kind(event):
+    """Returns the event if it can be what its kind says."""
+    if event.kind == BIRTHDAY and not fits_birthday(event):
+        raise bad_request("a birthday is one whole day, every year from the birth or later")
+    if event.kind != BIRTHDAY and event.birth_year is not None:
+        raise bad_request("only a birthday has a birth_year")
     return event
 
 

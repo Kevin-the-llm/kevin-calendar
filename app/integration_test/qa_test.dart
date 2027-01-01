@@ -199,6 +199,24 @@ Future<void> _deleteWaterPlants(WidgetTester tester) async {
   await _waitUntilGone(tester, find.text('Water plants'));
 }
 
+/// Makes a birthday with a year, reads the age, and deletes it.
+Future<void> _makeABirthday(WidgetTester tester) async {
+  await _tapWhenShown(tester, _createButton());
+  await _type(tester, find.widgetWithText(TextField, 'Title'), "Mia's birthday");
+  await _tapWhenShown(tester, find.text('Birthday'));
+  await _tapWhenShown(tester, find.text('Add the year of birth'));
+  final question = find.byType(AlertDialog);
+  final year = find.descendant(of: question, matching: find.byType(TextField));
+  await _type(tester, year, '1990');
+  await _tapWhenShown(tester, find.text('Set'));
+  await _waitFor(tester, find.text('Born in 1990'));
+  await _save(tester);
+  await _tapWhenShown(tester, find.text("Mia's birthday"));
+  await _waitFor(tester, find.textContaining('Born in 1990, turns'));
+  await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.delete_outline));
+  await _waitUntilGone(tester, find.text("Mia's birthday"));
+}
+
 /// Brings a deleted event back from the trash, and empties the trash.
 Future<void> _useTheTrash(WidgetTester tester) async {
   await _openSettings(tester);
@@ -610,6 +628,7 @@ void main() {
     await _addAReminder(tester);
     await _repeatAnEvent(tester);
     await _useTheTrash(tester);
+    await _makeABirthday(tester);
     await _seeEveryView(tester);
     await _dragAnEvent(tester);
     await _searchForAnEvent(tester);

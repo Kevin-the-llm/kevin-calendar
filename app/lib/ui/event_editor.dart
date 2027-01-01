@@ -11,11 +11,12 @@ import '../data/models.dart';
 import '../data/repeat_rule.dart';
 import 'dates.dart';
 import 'editor_rows.dart';
+import 'birthday_editor.dart';
 import 'calendar_screen.dart';
 import 'event_colours.dart';
-import 'event_or_task.dart';
 import 'kevin_help.dart';
 import 'look.dart';
+import 'new_kind.dart';
 import 'pickers.dart';
 import 'quick_create.dart';
 import 'reminder_rows.dart';
@@ -171,8 +172,20 @@ class _EventEditorState extends State<EventEditor> {
     Navigator.of(context).pop();
   }
 
-  /// Goes on with a task in place of an event. The draft goes along, so that nothing is
-  /// lost on the way back.
+  /// Goes on with another kind in place of an event.
+  void _makeOther(NewKind kind) {
+    if (kind == NewKind.task) _makeTask();
+    if (kind == NewKind.birthday) _makeBirthday();
+  }
+
+  void _makeBirthday() {
+    _readTextFields();
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    openNewBirthday(navigator.context, widget.data, _draft);
+  }
+
+  /// The draft goes along, so that nothing is lost on the way back.
   void _makeTask() {
     _readTextFields();
     final navigator = Navigator.of(context);
@@ -348,15 +361,19 @@ class _EventEditorState extends State<EventEditor> {
 
   bool get _offersKevin => widget.event == null && _help == null && widget.data.settings.kevin;
 
-  /// A task keeps nothing of what Kevin read but the title and the start.
-  bool get _offersTask => widget.event == null && _help == null && widget.data.canAddTasks;
+  /// The others keep nothing of what Kevin read but the title and the start.
+  bool get _offersOtherKinds => widget.event == null && _help == null;
 
   Widget _buildFields() => EditorCard(
     rows: [
-      if (_offersTask)
+      if (_offersOtherKinds)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: EventOrTask(isTask: false, onChanged: (_) => _makeTask()),
+          child: NewKindPicker(
+            picked: NewKind.event,
+            offersTask: widget.data.canAddTasks,
+            onChanged: _makeOther,
+          ),
         ),
       _TitleField(
         controller: _title,

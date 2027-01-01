@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'birthdays.dart';
 import 'calendar_api.dart';
 import 'calendar_cache.dart';
 import 'calendar_entry.dart';
@@ -463,10 +464,11 @@ class CalendarData extends ChangeNotifier {
     await _useSettings(await api.changeSettings({'show_tasks': shows}));
   });
 
-  /// One event in full, as the person opened it from [instance].
-  Future<Event> event(Instance instance) async {
+  /// One event in full, as the person opened it from [instance]. All of a series when
+  /// [isWhole], with the start of its first time.
+  Future<Event> event(Instance instance, {bool isWhole = false}) async {
     final unsentEvent = _outbox.findUnsentNew(instance.eventId);
-    final recurrenceId = instance.recurrenceId;
+    final recurrenceId = isWhole ? null : instance.recurrenceId;
     var event = unsentEvent == null
         ? await _readEvent(instance.eventId)
         : Event.fromJson(unsentEvent.fields);
@@ -516,6 +518,24 @@ class CalendarData extends ChangeNotifier {
     RepeatScope covers = RepeatScope.one,
   }) async {
     return _save(await _makeChange(event, changes, instance, covers));
+  }
+
+  /// Changes all of a [birthday], which is its whole series. The person opened it from
+  /// [instance].
+  Future<Saved> changeBirthday(
+    Event birthday,
+    Map<String, Object?> changes, {
+    required Instance instance,
+  }) {
+    final recurrenceId = instance.recurrenceId;
+    // It doesn't repeat yet while it waits to be sent.
+    final occurrence = recurrenceId == null ? birthday : birthday.occurrence(recurrenceId);
+    return changeEvent(
+      occurrence,
+      changesForOccurrence(birthday, occurrence, changes),
+      instance: instance,
+      covers: RepeatScope.all,
+    );
   }
 
   Future<PendingChange> _makeChange(
@@ -767,6 +787,7 @@ class CalendarData extends ChangeNotifier {
       recurrenceId: instance?.recurrenceId,
       reminders: event.reminders,
       detailsHidden: event.detailsHidden,
+      kind: event.kind,
     );
   }
 
