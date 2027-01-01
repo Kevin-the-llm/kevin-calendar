@@ -1397,6 +1397,18 @@ components:
           nullable: true
           description: A second column of hours beside the grid. Null for none.
           example: America/New_York
+        third_time_zone:
+          type: string
+          nullable: true
+          description: One more column of hours, like secondary_time_zone.
+          example: Asia/Tokyo
+        world_clock:
+          type: array
+          description: The zones whose time is shown beside the calendar, in this order.
+          maxItems: 10
+          uniqueItems: true
+          items: {type: string}
+          example: [Asia/Tokyo, Australia/Sydney]
         week_start: {type: string, enum: [monday, saturday, sunday]}
         time_format: {type: string, enum: [12h, 24h]}
         default_view:
