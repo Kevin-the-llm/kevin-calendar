@@ -42,7 +42,8 @@ void main() {
   test('DayTasks reads its example', () {
     final answer = DayTasks.fromJson(_readExample('DayTasks'));
 
-    expect((answer.isOn, answer.website), (true, 'https://tasks.example.com'));
+    expect((answer.isOn, answer.canChange), (true, true));
+    expect(answer.website, 'https://tasks.example.com');
     expect((answer.tasks.first.day, answer.tasks.first.time), (DateTime.utc(2027, 1, 4), null));
     expect(answer.tasks.last.time, '18:00');
   });

@@ -52,6 +52,24 @@ def kevin_busy():
         503, "Kevin is busy. Try again in a minute.", code="kevin_busy", headers={"Retry-After": "30"})
 
 
+def no_such_task():
+    """Kevin Tasks doesn't have the task, or this home has no Kevin Tasks."""
+    return ApiError(404, "This task isn't there any more.", code="no_such_task")
+
+
+def tasks_not_used():
+    """Kevin Tasks makes nothing for somebody who never opened it."""
+    return ApiError(
+        403, "Open Kevin Tasks once first. Then you can add tasks here.", code="tasks_not_used")
+
+
+def tasks_down():
+    """Kevin Tasks doesn't answer, and everything else still works."""
+    return ApiError(
+        503, "Kevin Tasks can't be reached right now. Try again in a minute.",
+        code="tasks_down", headers={"Retry-After": "30"})
+
+
 def sign_in_again():
     """The login is missing, expired or not one of the owners'."""
     return ApiError(401, "sign in again")

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.29.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.28.0...v0.29.0) (2027-01-01)
+
+
+### Features
+
+* add, complete and reschedule your tasks in the calendar ([#89](https://github.com/Kevin-the-llm/kevin-calendar/issues/89)) ([b57b4d3](https://github.com/Kevin-the-llm/kevin-calendar/commit/b57b4d35179a2d8e95bd4a9b282d4604d4c64251))
+* open a new event already filled in from an email ([#88](https://github.com/Kevin-the-llm/kevin-calendar/issues/88)) ([22e38d4](https://github.com/Kevin-the-llm/kevin-calendar/commit/22e38d42a67fa6b0551cd4beacbb3e8d3328ac4f))
+
 ## [0.28.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.27.0...v0.28.0) (2026-12-30)
 
 
