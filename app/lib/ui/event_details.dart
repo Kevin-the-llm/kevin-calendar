@@ -256,6 +256,7 @@ class _EventDetailsState extends State<EventDetails> {
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
                   onPressed: () =>
                       exportFile(context, () => widget.data.api.downloadFile(attachment)),
                   child: Text('${attachment.name} (${fileSizeWords(attachment.size)})'),
