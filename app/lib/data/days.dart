@@ -68,6 +68,9 @@ String writeMoment(DateTime moment) => '${moment.toUtc().toIso8601String().subst
 /// A clock time as the API writes it, like 2026-12-25T14:00.
 String writeClockTime(DateTime clockTime) => clockTime.toIso8601String().substring(0, 16);
 
+/// Like "18:00".
+String writeTimeOfDay(DateTime clockTime) => clockTime.toIso8601String().substring(11, 16);
+
 /// Reads a day or a clock time of the API.
 DateTime readDayOrClockTime(String text) {
   final isDay = !text.contains('T');

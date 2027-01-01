@@ -127,6 +127,18 @@ abstract class CalendarApi {
   /// most 62 days.
   Future<DayTasks> tasks(DateTime firstDay, DateTime dayAfter);
 
+  /// Makes a task in Kevin Tasks. [time] is like "18:00", or null for none.
+  Future<DayTask> addTask(String title, DateTime day, String? time, {required String key});
+
+  Future<DayTask> moveTask(String taskId, DateTime day, String? time, {required String key});
+
+  /// Finishes the task that was shown on [day]. Returns the id for [reopenTask], which
+  /// is another one when the task repeats.
+  Future<String> finishTask(String taskId, DateTime day, {required String key});
+
+  /// Undoes [finishTask].
+  Future<void> reopenTask(String finishedId, {required String key});
+
   /// Finds events by their words, in one calendar when [calendarId] is given,
   /// and from [firstDay] until before [dayAfter] when those are.
   Future<SearchResults> search(

@@ -140,7 +140,7 @@ class _TimeGridState extends State<TimeGrid> {
       await widget.onCreate(drag.start, _placeOf(drag), allDay: false, end: end);
     } else if (drag.hasMoved) {
       await widget.onMove(entry, drag.start, drag.end);
-    } else {
+    } else if (entry.canChange) {
       _picked = entry;
     }
     if (mounted && _drag == drag) setState(() => _drag = null);
@@ -401,7 +401,7 @@ class _DayColumn extends StatelessWidget {
       height: height,
       child: DragArea(
         onStart: (inBlock, onScreen, {required byFinger}) {
-          if (!placed.entry.canChange) return;
+          if (!placed.entry.canMove) return;
           var part = DragPart.whole;
           // A finger is too wide for the edges. It gets handles instead.
           if (!byFinger && hasTopEdge && inBlock.dy < _edgeHeight) part = DragPart.start;

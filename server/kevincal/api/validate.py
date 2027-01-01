@@ -95,6 +95,8 @@ COLOURS = ("indigo", "teal", "plum", "olive", "brown", "red",
            "rust", "green", "blue", "violet", "rose", "grey")
 # Moments sort as text only while every year has four digits.
 LONGEST_KEY = 100
+LONGEST_TASK_TITLE = 1024
+TASK_TIME_FORMAT = "%H:%M"
 LONGEST_SEARCH = 200
 LONGEST_FOR_KEVIN = 500
 MOST_LOG_LINES = 1000
@@ -152,6 +154,21 @@ def _written_as(time_format, description, name, value):
         raise bad_request(f"{name} must be {description}")
     if not FIRST_YEAR <= parsed.year <= LAST_YEAR:
         raise bad_request(f"{name} must be between {FIRST_YEAR} and {LAST_YEAR}")
+    return value
+
+
+def task_time(name, value):
+    """The field must be a time of day like 18:00, or null for a task without one."""
+    if value is None:
+        return None
+    problem = bad_request(f"{name} must be a time like 18:00")
+    try:
+        parsed = datetime.datetime.strptime(value, TASK_TIME_FORMAT)
+    except (TypeError, ValueError):
+        raise problem from None
+    # strptime() also takes 9:5, which would sort wrongly.
+    if parsed.strftime(TASK_TIME_FORMAT) != value:
+        raise problem
     return value
 
 
@@ -375,6 +392,24 @@ def check_event_times(event):
     if ends < starts:
         raise bad_request("the event ends before it starts")
     return event
+
+
+def new_task(body):
+    """Returns the fields of a task to make on a day."""
+    checks = {"title": filled_text_up_to(LONGEST_TASK_TITLE), "date": day, "time": task_time}
+    return checked_fields(body, checks, required=checks)
+
+
+def task_move(body):
+    """Returns the day and the time that a task moves to."""
+    checks = {"date": day, "time": task_time}
+    return checked_fields(body, checks, required=checks)
+
+
+def shown_date(body):
+    """Returns the day on which the app showed a task."""
+    checks = {"date": day}
+    return checked_fields(body, checks, required=checks)["date"]
 
 
 def day_range(query, longest_in_days):
