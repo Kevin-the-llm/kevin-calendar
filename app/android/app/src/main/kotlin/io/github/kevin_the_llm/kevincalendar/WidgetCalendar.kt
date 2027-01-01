@@ -1,5 +1,6 @@
 package io.github.kevin_the_llm.kevincalendar
 
+import java.time.DateTimeException
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -64,12 +65,19 @@ class WidgetCalendar(
             val json = JSONObject(text)
             val entries = json.getJSONArray("entries")
             return WidgetCalendar(
-                timeZone = ZoneId.of(json.getString("time_zone")),
+                timeZone = readZone(json.getString("time_zone")),
                 weekStart = json.getString("week_start"),
                 firstMonth = LocalDate.parse(json.getString("first_month")),
                 monthAfter = LocalDate.parse(json.getString("month_after")),
                 entries = List(entries.length()) { WidgetEntry.fromJson(entries.getJSONObject(it)) },
             )
+        }
+
+        /** An old phone may not know a new zone. Its own is better than no widgets. */
+        private fun readZone(name: String): ZoneId = try {
+            ZoneId.of(name)
+        } catch (error: DateTimeException) {
+            ZoneId.systemDefault()
         }
     }
 }
