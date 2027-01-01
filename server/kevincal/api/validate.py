@@ -67,9 +67,25 @@ def optional_time_zone(name, value):
     return time_zone(name, value)
 
 
+MOST_WORLD_CLOCK_ZONES = 10
+
+
+def time_zones(name, value):
+    """The field must be a short list of different zone names."""
+    if not isinstance(value, list) or len(value) > MOST_WORLD_CLOCK_ZONES:
+        raise bad_request(f"{name} must be a list of at most {MOST_WORLD_CLOCK_ZONES} time zones")
+    for zone in value:
+        time_zone(name, zone)
+    if len(set(value)) < len(value):
+        raise bad_request(f"{name} has the same time zone twice")
+    return value
+
+
 SETTINGS_CHECKS = {
     "time_zone": time_zone,
     "secondary_time_zone": optional_time_zone,
+    "third_time_zone": optional_time_zone,
+    "world_clock": time_zones,
     "week_start": one_of(("monday", "saturday", "sunday")),
     "time_format": one_of(("12h", "24h")),
     "default_view": one_of(("automatic", "day", "week", "month", "year", "schedule", "custom")),
