@@ -18,7 +18,8 @@
         180,
         1440
       ],
-      "details_hidden": false
+      "details_hidden": false,
+      "kind": "event"
     }
   ]
 }

@@ -32,7 +32,7 @@ class CalendarEntry {
   bool get canChange => calendar.canChangeEvents && !instance.detailsHidden;
 
   /// Whether it can go to another day or time. A task has no length to change.
-  bool get canMove => canChange || canMoveTask;
+  bool get canMove => (canChange && !instance.isBirthday) || canMoveTask;
 
   String get colour => instance.colour ?? calendar.colour;
 
