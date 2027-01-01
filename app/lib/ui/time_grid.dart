@@ -182,8 +182,9 @@ class _TimeGridState extends State<TimeGrid> {
     final days = widget.days;
     final entries = widget.data.entriesBetween(days.first, addDays(days.last, 1));
     final timeWords = TimeWords.of(widget.settings.timeFormat);
-    final secondaryZoneIsAheadBy = widget.data.secondaryZoneIsAheadBy(days.first);
-    final hoursWidth = secondaryZoneIsAheadBy == null ? _hoursWidth : 2 * _hoursWidth;
+    // The person's own hours are next to the days.
+    final otherHours = widget.data.otherHoursOn(days.first).reversed.toList();
+    final hoursWidth = (otherHours.length + 1) * _hoursWidth;
     final longEntries = entries.where((entry) => entry.isLong).toList();
     return Column(
       children: [
@@ -191,6 +192,10 @@ class _TimeGridState extends State<TimeGrid> {
           days: days,
           today: widget.data.today,
           hoursWidth: hoursWidth,
+          hourZones: [
+            for (final (zone, _) in otherHours) zone,
+            if (otherHours.isNotEmpty) widget.settings.timeZone,
+          ],
           // A day view can start in the middle of a week.
           weekNumber: widget.settings.showWeekNumbers
               ? weekNumber(weekOf(days.first, widget.settings.weekStart))
@@ -214,8 +219,8 @@ class _TimeGridState extends State<TimeGrid> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (secondaryZoneIsAheadBy != null)
-                    _HourLabels(timeWords: timeWords, isAheadBy: secondaryZoneIsAheadBy),
+                  for (final (_, isAheadBy) in otherHours)
+                    _HourLabels(timeWords: timeWords, isAheadBy: isAheadBy),
                   _HourLabels(timeWords: timeWords),
                   Expanded(
                     child: Stack(
