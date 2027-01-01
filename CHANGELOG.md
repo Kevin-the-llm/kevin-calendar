@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.30.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.29.0...v0.30.0) (2027-01-01)
+
+
+### Features
+
+* a third time zone beside the week, and a world clock ([#93](https://github.com/Kevin-the-llm/kevin-calendar/issues/93)) ([dbcde52](https://github.com/Kevin-the-llm/kevin-calendar/commit/dbcde52777700f6fc1630b61a9776e5cfc5694b9))
+* add birthdays that come back every year ([#104](https://github.com/Kevin-the-llm/kevin-calendar/issues/104)) ([ae05348](https://github.com/Kevin-the-llm/kevin-calendar/commit/ae05348bf995e47815252fe7d9839d706c334be7))
+* bring deleted events back from a trash ([#100](https://github.com/Kevin-the-llm/kevin-calendar/issues/100)) ([b3ed1db](https://github.com/Kevin-the-llm/kevin-calendar/commit/b3ed1db574eabd59f3ddec91d39bf130bb866f1c))
+* mix your own colour for an event or a calendar ([#90](https://github.com/Kevin-the-llm/kevin-calendar/issues/90)) ([69d070e](https://github.com/Kevin-the-llm/kevin-calendar/commit/69d070e696ebd7bb2770bfb2c24faea3c7ddfeea))
+* widgets for the Android home screen ([#95](https://github.com/Kevin-the-llm/kevin-calendar/issues/95)) ([4844e79](https://github.com/Kevin-the-llm/kevin-calendar/commit/4844e7956d463951146d9163465b417df1da0456))
+
 ## [0.29.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.28.0...v0.29.0) (2027-01-01)
 
 
