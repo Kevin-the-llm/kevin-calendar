@@ -1,8 +1,8 @@
 # kevin-calendar
 
 Kevin Calendar is a replacement for Google Calendar, with a website and a
-mobile app. It is a Flutter app for Android and the web, with a small Python
-server.
+mobile app. It is a Flutter app for Android, the iPhone and the web, with a small
+Python server. No release has the iPhone app yet (see [The iPhone app](#the-iphone-app)).
 
 You sign in with your Kevin login, or try the demo without a server. On an
 Android phone where another Kevin app is signed in, it opens signed in, and
@@ -12,7 +12,7 @@ signing out signs out all of them
 - **Your days.** Schedule, day, 3 days, week, month and year. Events can repeat, be
   dragged, and be found by their words. Every screen works with a keyboard and a
   screen reader.
-- **Away from home.** The Android app shows its own sealed copy, takes changes, and
+- **Away from home.** The phone app shows its own sealed copy, takes changes, and
   sends them when it is back. It reminds you with the app closed, without any push
   service.
 - **Your calendars.** Bring them in from Google with one tap on Android, or from other
@@ -42,7 +42,7 @@ rulesets and to list missing secrets.
 
 | Path | What |
 | --- | --- |
-| `app/` | The Flutter app, for Android and the web. The release APK is built unsigned, and `scripts/build-apk.sh` signs it |
+| `app/` | The Flutter app, for Android, the iPhone and the web. The release APK is built unsigned, and `scripts/build-apk.sh` signs it |
 | `server/` | The Python service (`kevincal`), its `requirements.txt`, `requirements-dev.txt` and `tests/` |
 | `web/` | The image that serves the app's web build, built from the repo root |
 | `docs/` | The threat model |
@@ -121,6 +121,23 @@ people in for as long as the project exists.
 The home server must be able to reach `oauth2.googleapis.com` and
 `www.googleapis.com`.
 
+## The iPhone app
+
+It does what the Android app does, apart from these:
+
+- **Other Kevin apps.** No other one is on the iPhone, so there is no login to share.
+- **Import from Google.** Only from a file, because Google's sign-in is not built in.
+- **Background sync.** iOS decides when the app may ask home for news. Reminders that
+  are planned already come on time.
+- **Your own certificate.** There is no switch for it. Install your home's CA on the
+  iPhone, and turn it on in Settings, General, About, Certificate Trust Settings.
+- **Crashes.** Only errors in the Dart code get into the app's log.
+
+Releases don't have it yet, because Apple only lets signed apps on an iPhone. To try it
+in the simulator of a Mac with Xcode, run `flutter run` in `app/`. To put it on your own
+iPhone, open `app/ios/Runner.xcworkspace` in Xcode, pick your team under Signing, and
+run it.
+
 ## Debug reports
 
 The settings have "Send debug logs", and after a crash the app asks once. The
@@ -140,13 +157,15 @@ them:
 | `android` | `scripts/build-debug-apk.sh` | yes |
 | `images` | `scripts/build-images.sh`, build only | yes |
 | `qa-phone` | `scripts/qa-phone.sh`: uses the real app on a test phone | yes |
+| `iphone` | `scripts/build-iphone-app.sh`: builds it unsigned, on a Mac | no |
+| `qa-iphone` | `scripts/qa-iphone.sh`: uses the real app on a test iPhone | no |
 | `qa-website` | `scripts/qa-website.sh`: uses the real website in Chrome | yes |
 | `review / review` | Claude code review. Clean: the merge bot approves and turns on auto-merge | yes |
 | `security-review / security-review` | Claude security review. Clean: the security bot approves | yes |
 | `pr-title / pr-title` | The title is a Conventional Commit | no |
 | `description / description` | The description has no project-thread line | no |
 
-Both QA checks run the steps in `app/integration_test/qa_test.dart`. A pull
+The QA checks all run the steps in `app/integration_test/qa_test.dart`. A pull
 request that adds a screen adds a step for it there. They use the app's demo, so
 no server is started for them.
 

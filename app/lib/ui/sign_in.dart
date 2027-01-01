@@ -120,8 +120,9 @@ class _SignInScreenState extends State<SignInScreen> {
   String _wordsForNotHome() {
     const problem = "Kevin can't be reached. Are you at home or on the VPN?";
     // Without that permission iOS only says that there is no way to the server.
-    if (onIPhone)
+    if (onIPhone) {
       return '$problem $appTitle also needs "Local Network" in your iPhone\'s settings.';
+    }
     return problem;
   }
 

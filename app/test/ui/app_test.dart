@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kevincalendar/data/home_http.dart';
 import 'package:kevincalendar/ui/app.dart';
 import 'package:kevincalendar/ui/dates.dart';
 import 'package:kevincalendar/ui/sign_in.dart';
@@ -33,6 +34,21 @@ void main() {
     expect(find.text('This Kevin server lists no calendar service.'), findsOneWidget);
     expect(http.sentPaths, ['/.well-known/kevin']);
   });
+
+  testWidgets('an iPhone says what it needs to reach home', (tester) async {
+    final http = ScriptedHttp()..fail(const NotHome());
+    await openApp(tester, phoneSize, http: http);
+    // iOS itself trusts what the person installed.
+    expect(find.text('Trust certificates installed on this phone'), findsNothing);
+
+    await tester.enterText(find.byType(TextField).at(0), 'kevin.example.com');
+    await tester.enterText(find.byType(TextField).at(1), 'alex@example.com');
+    await tester.enterText(find.byType(TextField).at(2), 'secret');
+    await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('"Local Network"'), findsOneWidget);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('the demo opens the week on a computer', (tester) async {
     await openDemo(tester, computerSize);
