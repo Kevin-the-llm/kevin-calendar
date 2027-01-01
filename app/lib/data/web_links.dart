@@ -41,3 +41,14 @@ String _withoutSentenceEnd(String words) {
   }
   return words.substring(0, end);
 }
+
+/// The web address that a person typed, maybe without "https://". Returns null
+/// when it isn't one.
+Uri? readTypedWebAddress(String typed) {
+  final words = typed.trim();
+  final hasScheme = words.contains('://');
+  final address = hasScheme ? words : 'https://$words';
+  final links = findWebLinks(address);
+  if (links.length != 1 || links.single.words != address) return null;
+  return links.single.address;
+}

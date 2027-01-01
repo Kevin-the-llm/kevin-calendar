@@ -273,6 +273,23 @@ Future<void> _addAReminder(WidgetTester tester) async {
   await _waitUntilGone(tester, find.byTooltip('Close'));
 }
 
+/// Writes a description with a bold word and a list.
+Future<void> _formatADescription(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.text('Post cards'));
+  await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.edit_outlined));
+  await _type(tester, find.widgetWithText(TextField, 'Add a description'), 'Stamps');
+  await _tapWhenShown(tester, find.byTooltip('Bold'));
+  await _waitFor(tester, find.text('**Stamps**'));
+  await _tapWhenShown(tester, find.byTooltip('List'));
+  await _waitFor(tester, find.text('- **Stamps**'));
+  await _save(tester);
+  await _tapWhenShown(tester, find.text('Post cards'));
+  final details = find.byType(EventDetails);
+  await _waitFor(tester, find.descendant(of: details, matching: find.textContaining('•  Stamps')));
+  await _tapWhenShown(tester, find.byTooltip('Close'));
+  await _waitUntilGone(tester, find.byTooltip('Close'));
+}
+
 /// Lets the phone itself ring. The demo only reminds in its own page.
 Future<void> _ringOnThePhone(WidgetTester tester) async {
   final soon = DateTime.now().add(const Duration(seconds: 3));
@@ -620,6 +637,7 @@ void main() {
     await _renameAnEvent(tester);
     await _pickASuggestedTitle(tester);
     await _addAReminder(tester);
+    await _formatADescription(tester);
     await _repeatAnEvent(tester);
     await _seeEveryView(tester);
     await _dragAnEvent(tester);

@@ -3,7 +3,7 @@
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../data/web_links.dart';
+import '../data/text_marks.dart';
 import '../platform/link_opener.dart';
 import 'look.dart';
 import 'widgets.dart';
@@ -59,8 +59,9 @@ class _LinkQuestion extends StatelessWidget {
   );
 }
 
-/// Text whose web addresses can be tapped. With [isPlace], text without any is
-/// a place as a whole, and opens on a map.
+/// Text whose links can be tapped, and whose marks for bold and the like are
+/// shown as what they mean. With [isPlace] there are no marks, and text without
+/// a link is a place as a whole, which opens on a map.
 class LinkedText extends StatefulWidget {
   const LinkedText(this.text, {super.key, this.isPlace = false});
 
@@ -105,20 +106,32 @@ class _LinkedTextState extends State<LinkedText> {
   void _makeSpans() {
     _dropTaps();
     final text = widget.text;
-    final links = findWebLinks(text);
-    if (links.isEmpty && widget.isPlace) {
+    final runs = widget.isPlace ? readLinks(text) : readMarks(text);
+    final hasLink = runs.any((run) => run.link != null);
+    if (!hasLink && widget.isPlace) {
       _spans = [_makeTapSpan(text, () => _openPlace(context, text))];
       return;
     }
     final spans = <TextSpan>[];
-    var plainStart = 0;
-    for (final link in links) {
-      spans.add(TextSpan(text: text.substring(plainStart, link.start)));
-      spans.add(_makeTapSpan(link.words, () => askAndOpenLink(context, link.address)));
-      plainStart = link.end;
+    for (final run in runs) {
+      if (run.words.isNotEmpty) spans.add(_makeRunSpan(run));
     }
-    spans.add(TextSpan(text: text.substring(plainStart)));
     _spans = spans;
+  }
+
+  TextSpan _makeRunSpan(TextRun run) {
+    final link = run.link;
+    final words = link == null
+        ? TextSpan(text: run.words)
+        : _makeTapSpan(run.words, () => askAndOpenLink(context, link));
+    if (!run.isBold && !run.isItalic) return words;
+    return TextSpan(
+      style: TextStyle(
+        fontWeight: run.isBold ? FontWeight.w800 : null,
+        fontStyle: run.isItalic ? FontStyle.italic : null,
+      ),
+      children: [words],
+    );
   }
 
   TextSpan _makeTapSpan(String words, VoidCallback onTap) {

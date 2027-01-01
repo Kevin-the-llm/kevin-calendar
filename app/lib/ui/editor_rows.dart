@@ -1,4 +1,5 @@
 // The rows of a card that a person fills in: a sign on the left, then a value.
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'event_colours.dart';
@@ -155,6 +156,8 @@ class EditorText extends StatelessWidget {
     this.isLong = false,
     this.below,
     this.onChanged,
+    this.focusNode,
+    this.formatters,
   });
 
   final IconData icon;
@@ -167,12 +170,16 @@ class EditorText extends StatelessWidget {
   /// A note under the text.
   final Widget? below;
   final VoidCallback? onChanged;
+  final FocusNode? focusNode;
+  final List<TextInputFormatter>? formatters;
 
   @override
   Widget build(BuildContext context) => EditorRow(
     icon: icon,
     child: TextField(
       controller: controller,
+      focusNode: focusNode,
+      inputFormatters: formatters,
       minLines: 1,
       maxLines: isLong ? 8 : 1,
       onChanged: (_) => onChanged?.call(),

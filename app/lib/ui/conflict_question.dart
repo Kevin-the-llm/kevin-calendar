@@ -5,6 +5,7 @@ import '../data/calendar_data.dart';
 import '../data/days.dart';
 import '../data/models.dart';
 import '../data/pending_change.dart';
+import '../data/text_marks.dart';
 import 'dates.dart';
 import 'editor_rows.dart';
 import 'look.dart';
@@ -124,7 +125,7 @@ class _Version extends StatelessWidget {
     _describeTime(event),
     if (event.rrule != null) repeatWords(event.rrule!, readDayOrClockTime(event.start)),
     if (event.location.isNotEmpty) event.location,
-    if (event.description.isNotEmpty) event.description,
+    if (event.description.isNotEmpty) withoutMarks(event.description),
   ];
 
   String _describeTime(Event event) {
