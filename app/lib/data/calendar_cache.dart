@@ -17,7 +17,7 @@ class CacheState {
     required this.settings,
     required this.calendars,
     required this.offsets,
-    required this.secondaryOffsets,
+    required this.otherOffsets,
     required this.months,
   });
 
@@ -26,18 +26,29 @@ class CacheState {
     settings: Settings.fromJson(json['settings'] as Map<String, Object?>),
     calendars: readList(json['calendars'], Calendar.fromJson),
     offsets: readList(json['offsets'], ZoneOffset.fromJson),
-    secondaryOffsets: readList(json['secondary_offsets'], ZoneOffset.fromJson),
+    otherOffsets: _readOtherOffsets(json['other_offsets']),
     months: [for (final month in json['months'] as List) readDayOrClockTime(month as String)],
   );
+
+  /// A copy from an older version of the app doesn't have them.
+  static Map<String, List<ZoneOffset>> _readOtherOffsets(Object? json) {
+    final offsets = <String, List<ZoneOffset>>{};
+    (json as Map<String, Object?>? ?? const {}).forEach((zone, zoneOffsets) {
+      offsets[zone] = readList(zoneOffsets, ZoneOffset.fromJson);
+    });
+    return offsets;
+  }
 
   /// What the copy has seen. See /v1/sync.
   final String cursor;
   final Settings settings;
   final List<Calendar> calendars;
 
-  /// The offsets of the person's zone, and of the second one. That one is empty
-  /// when there is none.
-  final List<ZoneOffset> offsets, secondaryOffsets;
+  /// The offsets of the person's zone.
+  final List<ZoneOffset> offsets;
+
+  /// Those of the other zones in the settings, by their names.
+  final Map<String, List<ZoneOffset>> otherOffsets;
 
   /// The months that have a file.
   final List<DateTime> months;
@@ -47,7 +58,10 @@ class CacheState {
     'settings': settings.toJson(),
     'calendars': [for (final calendar in calendars) calendar.toJson()],
     'offsets': [for (final offset in offsets) offset.toJson()],
-    'secondary_offsets': [for (final offset in secondaryOffsets) offset.toJson()],
+    'other_offsets': {
+      for (final MapEntry(key: zone, value: zoneOffsets) in otherOffsets.entries)
+        zone: [for (final offset in zoneOffsets) offset.toJson()],
+    },
     'months': [for (final month in months) writeDay(month)],
   };
 }

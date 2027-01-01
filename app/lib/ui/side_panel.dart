@@ -7,6 +7,7 @@ import 'add_calendar.dart';
 import 'event_colours.dart';
 import 'look.dart';
 import 'subscription_card.dart';
+import 'world_clock.dart';
 
 /// The panel on the left on a wide screen, and the drawer on a phone.
 class SidePanel extends StatelessWidget {
@@ -57,6 +58,10 @@ class SidePanel extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (data.settings.worldClock.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    WorldClock(data: data),
+                  ],
                 ],
               ),
             ),
