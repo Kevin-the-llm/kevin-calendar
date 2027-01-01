@@ -35,6 +35,11 @@ def not_allowed():
     return ApiError(403, "You can see this calendar but not change it.", code="not_allowed")
 
 
+def not_the_organizer():
+    """Someone else invites the guests."""
+    return ApiError(403, "Only the person who invites can do this.", code="not_the_organizer")
+
+
 def kevin_off():
     """The person doesn't want Kevin's help."""
     return ApiError(403, "You switched Kevin off.", code="kevin_off")

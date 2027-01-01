@@ -80,6 +80,34 @@ class Importer:
                 self.events.remove(row["id"])
         return True
 
+    def save_invitation(self, user_id, calendar_id, blocks, zone_finder):
+        """Writes the event of an invitation over the one that is there. Returns
+        its id. Raises CannotRead."""
+        report = ImportReport(done=0, total=1)
+        # Its alarms are its sender's, as in a subscription.
+        target = _Target(calendar_id, EventReader(zone_finder), is_subscription=True)
+        event_id = self._import_group(user_id, target, blocks, report)
+        if event_id is None:
+            raise CannotRead(report.notes[-1]["text"])
+        return event_id
+
+    def save_invited_occurrence(self, series_row, block, zone_finder, is_cancelled):
+        """Writes one occurrence of a series that is there. Raises CannotRead."""
+        series = self.events.read(series_row)
+        occurrence = EventReader(zone_finder).read(block, series=series)
+        row = self.database.row(
+            "SELECT * FROM events WHERE series_id = ? AND recurrence_id = ?",
+            (series.id, occurrence.recurrence_id))
+        event = dataclasses.replace(
+            occurrence.event, id=row["id"] if row else str(uuid.uuid4()), calendar_id=series.calendar_id,
+            series_id=series.id, recurrence_id=occurrence.recurrence_id)
+        if is_cancelled:
+            event = dataclasses.replace(event, status="cancelled", busy=False)
+        if self._save(row, event):
+            self.events.write_instances(series)
+        # Without it, the next whole invitation would look like the last one.
+        self.events.origins.forget_content(series.id)
+
     def _run(self, user_id, targets, start_at, seconds, is_subscription):
         """Imports for so many seconds. Returns an ImportReport and the ids of the
         events that are both in the file and in the calendar now."""
@@ -105,7 +133,7 @@ class Importer:
 
         Returns its id, or None."""
         main_block, occurrence_blocks = _find_main(blocks)
-        uid = _make_uid(main_block)
+        uid = make_uid(main_block)
         content_key = self.events.origins.make_content_key(_content_of(blocks))
         try:
             with self.database.transaction():
@@ -123,6 +151,8 @@ class Importer:
                 is_changed = self._write_group(user_id, target, old_row, group)
                 self.events.origins.write(
                     group.event_id, uid, content_key, group.main.extra, exported_uid=find_uid(main_block))
+                if not target.is_subscription:
+                    self.events.guests.note_import(user_id, group.event_id, group.main.extra)
         except CannotRead as problem:
             report.skipped += 1
             title, day = _describe(target.reader, main_block)
@@ -219,7 +249,7 @@ def _starts_a_line(block, name):
     return any(line[:len(name)].upper() == name for line in block)
 
 
-def _make_uid(main_block):
+def make_uid(main_block):
     """Returns what an event is found by when it comes in again: its UID, or its
     words when it has none."""
     uid = find_uid(main_block)

@@ -26,12 +26,14 @@ signing out signs out all of them
   home, your open tasks are drawn between your events. You can add, finish and
   reschedule them here too. Everything else about a task is in Kevin Tasks.
 - **Sharing.** People at home can share calendars, and each chooses who sees what.
+- **Guests.** Invite people at home, or anyone with an email address when you have
+  [Kevin Email](https://github.com/kevin-the-llm/kevin-email). Answer invitations with
+  yes, maybe or no, and find a time at which everyone at home is free.
 - **Kevin.** He fills in an event from a sentence, and answers questions about your
   days, on your own model. He only writes words. You save. If you turn on Kevin's
   memory, he also reads your coming events and reminds you of what to bring.
 
-Not there yet: inviting guests, finding a time that suits everyone, and
-calendar apps that connect with CalDAV.
+Not there yet: calendar apps that connect with CalDAV.
 
 To run it at home, use the [kevin-deploy](https://github.com/kevin-the-llm/kevin-deploy)
 chart (`calendar.enabled`). The app comes from the
@@ -70,6 +72,8 @@ Every setting is an environment variable.
 | `KEVINCAL_INBOX_URL`, `KEVINCAL_INBOX_SECRET` | Optional: kevin-server's inbox, and the secret its services share (`MCP_TRUSTED_SECRET`). Then each person can turn on Kevin's memory, and he gets their coming events. `https://`, or `http://` to a Service inside the cluster |
 | `KEVINCAL_TASKS_URL`, `KEVINCAL_TASKS_SECRET` | Optional: Kevin Tasks' service, and the secret that Kevin's services share (`MCP_TRUSTED_SECRET`). Then each person sees their own open tasks between their events, and can change them. `https://`, or `http://` to a Service inside the cluster |
 | `KEVINCAL_TASKS_WEBSITE` | Optional: the `https://` address of Kevin Tasks' web app, for "Open in Kevin Tasks" in a browser |
+| `KEVINCAL_MAIL_URL` | Optional: Kevin Email's service, to invite people who don't live here. It sends from the mailbox of the person who invites. `https://`, or `http://` to a Service inside the cluster |
+| `KEVINCAL_SERVICE_SECRET` | Optional: the secret that Kevin's services share (`MCP_TRUSTED_SECRET`). Then Kevin Email can hand over the invitations and answers that come by mail |
 | `KEVINCAL_GOOGLE_CLIENT_ID`, `KEVINCAL_GOOGLE_CLIENT_SECRET` | Optional: this server's web client at Google, for "Import from Google" (see below). Without both, the app has no such import |
 | `KEVINCAL_DEBUG_DIR` | Where the app's debug reports are kept, default `debug-reports` next to the store's file |
 | `KEVINCAL_VPN_NETS` | Your VPN's client networks, so the app can say how it connected |

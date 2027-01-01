@@ -68,6 +68,17 @@ class FoundEntries {
   final bool isFromHome;
 }
 
+/// An event whose guests don't know yet how it is now.
+class Untold {
+  const Untold(this.eventId, this.guestCount, {this.isCancelled = false});
+
+  final String eventId;
+  final int guestCount;
+
+  /// True when all of it was deleted.
+  final bool isCancelled;
+}
+
 /// Something in the trash, with its times in the person's own zone.
 class TrashEntry {
   const TrashEntry({required this.deleted, required this.entry, required this.deletedAt});
@@ -118,6 +129,12 @@ class CalendarData extends ChangeNotifier {
   late final _outbox = Outbox(api, cache);
   final _refusals = <String>[];
   final _newlyShared = <Calendar>[];
+
+  /// The events whose guests should hear of a change, by their id.
+  final _untold = <String, Untold>{};
+
+  /// What [listPeople] found.
+  List<Guest>? _people;
 
   /// What [_kept] has seen of the changes at home. Null until the first answer.
   String? _cursor;
@@ -613,7 +630,7 @@ class CalendarData extends ChangeNotifier {
     final day = dayOf(shown.start);
     final nearby = _listInstances(addDays(day, -1), addDays(day, 2));
     // The new event comes first: another time of its series can start then too.
-    for (final eventId in [change.savedId, shown.eventId]) {
+    for (final eventId in [change.saved?.id, shown.eventId]) {
       for (final instance in nearby) {
         if (instance.eventId == eventId && instance.start == shown.start) return instance;
       }
@@ -639,7 +656,13 @@ class CalendarData extends ChangeNotifier {
     // Undoing "this and following" gives the series its old rule back.
     final needsOldRule = scope?.covers == RepeatScope.following;
     final series = needsOldRule ? await _readEvent(change.eventId) : null;
-    await _save(change);
+    final invitationId = instance.seriesId ?? instance.eventId;
+    final guestCount = await _countGuestsOf(invitationId);
+    final saved = await _save(change);
+    if (guestCount > 0 && saved == Saved.atHome) {
+      final isAllGone = instance.seriesId == null || scope?.covers == RepeatScope.all;
+      _untold[invitationId] = Untold(invitationId, guestCount, isCancelled: isAllGone);
+    }
     return () async {
       if (wasNeverSent) {
         await _outbox.add(newEvent);
@@ -701,11 +724,125 @@ class CalendarData extends ChangeNotifier {
     final refusal = carrier.refusal;
     if (refusal != null) throw CalendarRefused(refusal);
     if (carrier.conflict != null) return Saved.asksFirst;
-    if (!_outbox.waiting.contains(carrier)) return Saved.atHome;
+    if (!_outbox.waiting.contains(carrier)) {
+      _noteUntold(carrier);
+      return Saved.atHome;
+    }
     if (cache != null) return Saved.onPhone;
     await _outbox.remove(carrier);
     _notify();
     throw const NotHome();
+  }
+
+  /// Remembers the events of [change] whose guests don't know it yet.
+  void _noteUntold(PendingChange change) {
+    final saved = change.saved;
+    if (saved == null || saved.guestsToTell == 0) return;
+    // "This and following" became a series of its own, and the old one ends early.
+    for (final eventId in {saved.invitationId, if (change.scope != null) change.eventId}) {
+      _untold[eventId] = Untold(eventId, saved.guestsToTell);
+    }
+  }
+
+  /// How many guests the person invited to an event. 0 when nobody can tell now.
+  Future<int> _countGuestsOf(String eventId) async {
+    if (_outbox.findUnsentNew(eventId) != null) return 0;
+    try {
+      final event = await _readEvent(eventId);
+      return event.organizer?.isMe ?? false ? event.guests.length : 0;
+    } on NotHome {
+      return 0;
+    }
+  }
+
+  /// The events that the person changed, and whose guests should hear about it.
+  /// Each is given once.
+  List<Untold> takeUntold() {
+    final untold = _untold.values.toList();
+    _untold.clear();
+    return untold;
+  }
+
+  /// Tells the guests of an event how it is now.
+  Future<void> tellGuests(String eventId) async {
+    await api.sendInvitations(eventId);
+    await refresh();
+  }
+
+  /// Answers an invitation, for all of a repeating one. Returns false
+  /// when the organizer doesn't know it yet.
+  Future<bool> answer(String invitationId, Answer answer, {String? note}) async {
+    final isSent = await api.answerInvitation(invitationId, answer, note: note);
+    await refresh();
+    return isSent;
+  }
+
+  /// The coming invitations that the person didn't answer, each once.
+  List<CalendarEntry> get openInvitations {
+    final entries = <String, CalendarEntry>{};
+    final invited = _listInstances(today, _monthAfterKept).where((it) => it.needsAnswer);
+    for (final entry in _makeEntries(invited.toList())..sort(compareEntries)) {
+      // In a calendar of someone else it is their invitation.
+      final isMine = entry.calendar.role == Role.owner && entry.end.isAfter(clockNow);
+      final invitationId = entry.instance.seriesId ?? entry.instance.eventId;
+      if (isMine) entries.putIfAbsent(invitationId, () => entry);
+    }
+    return entries.values.toList();
+  }
+
+  /// Who the person may want to invite: the people at home, then their contacts.
+  /// Empty away from home.
+  Future<List<Guest>> listPeople() async {
+    final people = _people;
+    if (people != null) return people;
+    try {
+      final me = await api.me();
+      final ownAddress = guestOf(me.user).address;
+      final found = {for (final person in me.household) guestOf(person).address: guestOf(person)};
+      for (final contact in await api.contacts()) {
+        if (contact.address != ownAddress) found.putIfAbsent(contact.address, () => contact);
+      }
+      return _people = found.values.toList();
+    } on NotHome {
+      return const [];
+    } on CalendarRefused {
+      return const [];
+    }
+  }
+
+  /// When the person and [guests] are busy, on the person's own clock. The person
+  /// comes first.
+  Future<List<BusyGuest>> listBusyGuests(
+    List<Guest> guests,
+    DateTime firstDay,
+    DateTime dayAfter, {
+    String? withoutEventId,
+  }) async {
+    final me = guestOf((await api.me()).user);
+    final everyone = [Guest(address: me.address, name: 'You')];
+    everyone.addAll(guests.where((guest) => guest.address != me.address));
+    final answers = await api.busyTimes(
+      [for (final guest in everyone) guest.address],
+      firstDay,
+      dayAfter,
+      withoutEventId: withoutEventId,
+    );
+    final busyGuests = <BusyGuest>[];
+    for (final (index, answer) in answers.indexed) {
+      final times = [
+        for (final time in answer.times) BusyTime(clockTimeAt(time.start), clockTimeAt(time.end)),
+      ];
+      busyGuests.add(BusyGuest(everyone[index], isKnown: answer.isKnown, times: times));
+    }
+    return busyGuests;
+  }
+
+  /// A clock time in another zone, as the person's own clock shows it then.
+  Future<DateTime> toOwnClock(DateTime clockTime, String timeZone) async {
+    if (timeZone == settings.timeZone) return clockTime;
+    final day = dayOf(clockTime);
+    final offsets = await api.zoneOffsets(timeZone, addDays(day, -2), addDays(day, 2));
+    return clockTimeAt(ZoneClock(offsets).momentAt(clockTime));
   }
 
   /// The change that someone else's change stands in the way of. The person has
@@ -787,6 +924,7 @@ class CalendarData extends ChangeNotifier {
       recurrenceId: instance?.recurrenceId,
       reminders: event.reminders,
       detailsHidden: event.detailsHidden,
+      myAnswer: event.myAnswer,
       kind: event.kind,
     );
   }
@@ -942,6 +1080,8 @@ class CalendarData extends ChangeNotifier {
     for (final instance in _listInstances(firstDay, dayAfter)) {
       final calendar = calendarsById[instance.calendarId];
       if (calendar == null || !calendar.shown) continue;
+      final isDeclined = instance.myAnswer == Answer.declined;
+      if (isDeclined && !settings.showDeclinedEvents) continue;
       final entry = _makeEntry(instance, calendar);
       if (entry.isBetween(firstDay, dayAfter)) entries.add(entry);
     }
@@ -1005,13 +1145,17 @@ class CalendarData extends ChangeNotifier {
     return entries;
   }
 
+  /// Brings something back. Its guests may have to hear that it isn't cancelled.
   Future<void> restoreFromTrash(TrashEntry entry) async {
     final deleted = entry.deleted;
-    await api.restoreEvent(
+    final restored = await api.restoreEvent(
       deleted.instance.eventId,
       recurrenceId: deleted.recurrenceId,
       key: newEventId(),
     );
+    if (restored.guestsToTell > 0) {
+      _untold[restored.invitationId] = Untold(restored.invitationId, restored.guestsToTell);
+    }
     await refresh();
   }
 
@@ -1050,7 +1194,7 @@ class CalendarData extends ChangeNotifier {
     final dayAfter = addDays(dayAt(until.add(longestReminder)), 2);
     for (final instance in _listInstances(firstDay, dayAfter)) {
       final calendar = findCalendar(instance.calendarId);
-      if (calendar == null || instance.status == 'cancelled') continue;
+      if (calendar == null || instance.isOff) continue;
       for (final reminder in remindersOf(_makeEntry(instance, calendar), zoneClock)) {
         if (reminder.at.isAfter(from) && !reminder.at.isAfter(until)) reminders.add(reminder);
       }

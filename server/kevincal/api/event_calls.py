@@ -5,8 +5,10 @@ import datetime
 
 from ..access import hide_details, sees_details
 from ..store.events import ChangedElsewhere, DeletedElsewhere, WholeSeriesOnly
+from ..store.guests import NotTheOrganizer
 from . import validate
-from .errors import ApiError
+from .errors import ApiError, not_the_organizer
+from .guest_calls import describe_guests
 
 LONGEST_RANGE_IN_DAYS = 400
 MOST_FOUND = 100
@@ -43,6 +45,8 @@ def post_event(request):
         event, is_new = events.create(request.person.id, new_event)
         if is_new and own_reminders is not None:
             events.reminders.set(request.person.id, event.id, own_reminders)
+        if is_new:
+            _set_guests(request, event, body)
     return 201 if is_new else 200, write_event(request, event)
 
 
@@ -63,9 +67,11 @@ def patch_event(request):
     base_revision, make_changed = validate.event_change(body)
     scope, recurrence_id = validate.occurrence_query(request.query)
     try:
-        event = request.services.series.change(
-            request.person.id, request.path_values["id"], base_revision, make_changed,
-            scope, recurrence_id, validate.my_event_change(body))
+        with request.services.database.transaction():
+            event = request.services.series.change(
+                request.person.id, request.path_values["id"], base_revision, make_changed,
+                scope, recurrence_id, validate.my_event_change(body))
+            _set_guests(request, event, body)
     except WholeSeriesOnly:
         message = "One occurrence can't change like that. Change all of them."
         raise ApiError(400, message) from None
@@ -74,6 +80,23 @@ def patch_event(request):
     except ChangedElsewhere as conflict:
         raise _conflict(request, "This event was changed elsewhere.", "changed_elsewhere", conflict) from None
     return 200, write_event(request, event)
+
+
+def _set_guests(request, event, body):
+    """Saves the guests in a body, if it has them. They are those of the whole
+    series."""
+    guests = validate.guest_change(body)
+    if guests is None:
+        return
+    events = request.services.events
+    events.require_changeable(request.person.id, event)
+    event_id = event.series_id or event.id
+    if not guests and not events.guests.list(event_id):
+        return
+    try:
+        events.guests.set(request.person, event_id, guests)
+    except NotTheOrganizer:
+        raise not_the_organizer() from None
 
 
 def _conflict(request, message, code, conflict):
@@ -107,6 +130,7 @@ def write_event(request, event):
     answer["details_hidden"] = not sees_details(role, event)
     del answer["exdates"]
     del answer["rdates"]
+    answer.update(describe_guests(request, role, event))
     answer["reminders"] = request.services.events.reminders.get(request.person.id, event)
     return answer
 

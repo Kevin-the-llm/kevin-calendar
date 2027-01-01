@@ -13,6 +13,8 @@ import 'dates.dart';
 import 'event_changes.dart';
 import 'event_colours.dart';
 import 'event_editor.dart';
+import 'guest_list.dart';
+import 'invitations.dart';
 import 'look.dart';
 import 'popover.dart';
 import 'reminder_rows.dart';
@@ -78,6 +80,13 @@ class _EventDetailsState extends State<EventDetails> {
     final draft = EventDraft.of(event, ownTimeZone: widget.data.settings.timeZone);
     final ownCalendar = widget.data.defaultCalendar;
     if (!widget.entry.canChange && ownCalendar != null) draft.calendarId = ownCalendar.id;
+    // Someone else's guests stay theirs.
+    if (copy) {
+      draft.guests = [
+        if (event.canInvite)
+          for (final guest in event.guests) guest.invitedAnew(),
+      ];
+    }
     navigator.pop();
     openEditor(
       navigator.context,
@@ -137,6 +146,11 @@ class _EventDetailsState extends State<EventDetails> {
     // top of this, and a failed undo has somewhere to say so.
     final isDeleted = await deleteEntry(navigator.context, widget.data, widget.entry.instance);
     if (isDeleted && mounted) navigator.pop();
+  }
+
+  Future<void> _tellGuests(Event event) async {
+    await tellGuests(context, widget.data, event.invitationId);
+    if (mounted) await _load();
   }
 
   /// Reminders are the person's own, also for an event that they can't change.
@@ -238,7 +252,11 @@ class _EventDetailsState extends State<EventDetails> {
               children: [
                 SelectableText(
                   entry.title,
-                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    decoration: entry.instance.isCancelled ? TextDecoration.lineThrough : null,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(timeWords.entryDayAndTime(entry)),
@@ -247,6 +265,16 @@ class _EventDetailsState extends State<EventDetails> {
               ],
             ),
           ),
+          if (entry.instance.isCancelled)
+            const _DetailRow(
+              mark: _DetailIcon(Icons.event_busy_outlined),
+              child: Text('The organizer cancelled it.'),
+            )
+          else if (event?.myAnswer != null)
+            _DetailRow(
+              mark: const _DetailIcon(Icons.mail_outline),
+              child: InvitationQuestion(data: widget.data, event: event!, onAnswered: _load),
+            ),
           if (entry.instance.isWaiting)
             _DetailRow(
               mark: const _DetailIcon(Icons.schedule_send_outlined),
@@ -270,6 +298,11 @@ class _EventDetailsState extends State<EventDetails> {
             _DetailRow(
               mark: const _DetailIcon(Icons.place_outlined),
               child: SelectableText(entry.instance.location),
+            ),
+          if (event != null && event.guests.isNotEmpty)
+            _DetailRow(
+              mark: const _DetailIcon(Icons.people_outline),
+              child: GuestList(event: event, onTell: () => _tellGuests(event)),
             ),
           if (event != null && event.description.isNotEmpty)
             _DetailRow(

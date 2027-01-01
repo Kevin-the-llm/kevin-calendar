@@ -75,7 +75,7 @@ class PendingChange {
 
   /// The event that the change is in at home. That can be a new one, for a part
   /// of a series.
-  String? savedId;
+  Event? saved;
 
   /// The words of home when it won't take this.
   String? refusal;
