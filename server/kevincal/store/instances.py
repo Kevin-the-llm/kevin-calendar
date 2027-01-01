@@ -105,7 +105,7 @@ class InstanceStore:
         for row in rows:
             event = self.read_event(row)
             instances.append(
-                _make_instance(event, row["role"], row["starts"], row["ends"], row["occurrence"]))
+                make_instance(event, row["role"], row["starts"], row["ends"], row["occurrence"]))
         instances += self._list_unwritten(values)
         self._add_reminders(user_id, instances)
         instances.sort(key=operator.itemgetter("start", "event_id"))
@@ -172,7 +172,7 @@ class InstanceStore:
         for row in rows:
             event = self.read_event(row)
             instances.append(
-                _make_instance(event, row["role"], row["starts"], row["ends"], row["occurrence"]))
+                make_instance(event, row["role"], row["starts"], row["ends"], row["occurrence"]))
         return instances
 
     def _add_reminders(self, user_id, instances):
@@ -205,7 +205,7 @@ class InstanceStore:
                 starts, ends = when_it_happens(occurrence)
                 if _is_in_range(occurrence, starts, ends, values):
                     instances.append(
-                        _make_instance(occurrence, row["role"], starts, ends, recurrence_id))
+                        make_instance(occurrence, row["role"], starts, ends, recurrence_id))
         return instances
 
     def _with_changes(self, series, occurrences):
@@ -240,7 +240,7 @@ def _is_in_range(event, starts, ends, values):
     return is_before_end and (ends > values["range_start"] or starts == values["range_start"])
 
 
-def _make_instance(event, role, starts, ends, recurrence_id):
+def make_instance(event, role, starts, ends, recurrence_id):
     """Returns an Instance of the API as a role sees it, still without the
     reminders."""
     details_hidden = not sees_details(role, event)

@@ -72,4 +72,6 @@ keeps the 50 newest reports.
   maker. Removing its password does not take that away.
 - Google learns that you import your calendars, when, and your home's address.
 - People you share a calendar with can copy what they see.
+- A deleted event stays in the store for 30 days, unless someone who may change it
+  removes it from the trash. Older backups still have it after that.
 - Anyone who can read the cluster's Secrets can read the store's key.

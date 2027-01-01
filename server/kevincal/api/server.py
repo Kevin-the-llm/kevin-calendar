@@ -37,6 +37,7 @@ from ..store.series import SeriesStore
 from ..store.people import PeopleStore
 from ..store.shares import ShareStore
 from ..store.subscriptions import SubscriptionStore
+from ..store.trash import TrashStore
 from . import (
     app_password_calls,
     debug_calls,
@@ -111,6 +112,7 @@ class Services:
     shares: ShareStore
     events: EventStore
     series: SeriesStore
+    trash: TrashStore
     importer: Importer
     exporter: Exporter
     subscriptions: SubscriptionStore

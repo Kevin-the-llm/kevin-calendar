@@ -224,6 +224,17 @@ MIGRATIONS = [
     );
     """,
     """
+    -- When single occurrences of a series were deleted, for the trash. That they
+    -- are deleted is in the exdates of the series.
+    CREATE TABLE deleted_occurrences (
+        event_id TEXT NOT NULL REFERENCES events (id) ON DELETE CASCADE,
+        recurrence_id TEXT NOT NULL,
+        deleted_at INTEGER NOT NULL,
+        PRIMARY KEY (event_id, recurrence_id)
+    );
+    CREATE INDEX events_by_deletion ON events (deleted_at) WHERE deleted_at IS NOT NULL;
+    """,
+    """
     -- The passwords of other calendar apps, which can't ask LibreChat. Only a hash is
     -- kept. data is sealed: the name that the person gave it.
     CREATE TABLE app_passwords (

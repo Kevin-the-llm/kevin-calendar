@@ -235,6 +235,59 @@ class WriteTest(DavTestCase):
         self.assertEqual(self.dav("PUT", self.folder + "club.ics", content.encode()).status, 204)
         self.assertEqual(len(self.list_club()), 3)
 
+    def test_changed_days_that_the_rule_skips_now_come_back_with_it(self):
+        self.put("club.ics", CLUB, CLUB_LATER)
+        club = self.find_club()
+        other_days = club["rrule"] + ";BYDAY=TU"
+        self.change_club(rrule=other_days)
+        self.assertNotIn("Club, later", self.list_club_titles())
+        content, _etag = self.read("club.ics")
+        self.assertNotIn("Club, later", content)
+        self.send_back(content.replace("SUMMARY:Club", "SUMMARY:Chess club"))
+        self.change_club(rrule=club["rrule"])
+        self.assertEqual(self.list_club_titles(), ["Chess club", "Club, later", "Chess club", "Chess club"])
+
+    def test_a_changed_day_that_was_deleted_can_still_be_restored(self):
+        self.put("club.ics", CLUB, CLUB_LATER)
+        [later] = [it for it in self.list_club() if it["title"] == "Club, later"]
+        self.call_ok("DELETE", f"/v1/events/{later['event_id']}")
+        self.send_back(self.read("club.ics")[0])
+        self.assertEqual(self.list_trash_titles(), ["Club, later"])
+        self.call_ok("POST", f"/v1/events/{later['event_id']}/restore")
+        self.assertIn("Club, later", self.list_club_titles())
+
+    def test_a_day_that_an_app_deletes_is_in_the_trash_until_it_is_back(self):
+        self.put("club.ics", CLUB, CLUB_LATER)
+        deleted_days = "EXDATE;TZID=Europe/Paris:20270111T180000,20270118T180000\n"
+        self.put("club.ics", CLUB + deleted_days, status=204)
+        self.assertEqual(self.list_club_titles(), ["Club", "Club"])
+        self.assertEqual(self.list_trash_titles(), ["Club", "Club"])
+        club_path = f"/v1/events/{self.find_club()['id']}"
+        self.call_ok("POST", f"{club_path}/restore?at=2027-01-11T18:00")
+        self.assertEqual(self.list_club_titles(), ["Club", "Club, later", "Club"])
+        self.put("club.ics", CLUB, status=204)
+        self.assertEqual(self.list_trash_titles(), [])
+        self.assertEqual(self.list_club_titles(), ["Club"] * 4)
+
+    def find_club(self):
+        """Returns the series."""
+        row = self.service.database.row("SELECT id FROM events WHERE rrule IS NOT NULL")
+        return self.call_ok("GET", f"/v1/events/{row['id']}")
+
+    def change_club(self, **fields):
+        """Changes the whole series in this app."""
+        club = self.find_club()
+        self.call_ok("PATCH", f"/v1/events/{club['id']}", {"base_revision": club["revision"], **fields})
+
+    def send_back(self, content):
+        self.assertEqual(self.dav("PUT", self.folder + "club.ics", content.encode()).status, 204)
+
+    def list_club_titles(self):
+        return [it["title"] for it in self.list_club()]
+
+    def list_trash_titles(self):
+        return [it["instance"]["title"] for it in self.call_ok("GET", "/v1/trash")["items"]]
+
     def list_club(self):
         return self.call_ok("GET", "/v1/instances?from=2027-01-01&to=2027-02-01")["instances"]
 

@@ -240,6 +240,17 @@ class HttpCalendarApi implements CalendarApi {
     return _call('POST', path, Event.fromJson, key: key);
   }
 
+  @override
+  Future<List<DeletedEvent>> trash() =>
+      _call('GET', '/v1/trash', (answer) => readList(answer['items'], DeletedEvent.fromJson));
+
+  @override
+  Future<void> removeFromTrash(String eventId, {String? recurrenceId}) =>
+      _call('DELETE', '/v1/trash/$eventId${_occurrence(recurrenceId)}', (_) {});
+
+  @override
+  Future<void> emptyTrash() => _call('DELETE', '/v1/trash', (_) {});
+
   /// The query that names an occurrence, or nothing.
   String _occurrence(String? recurrenceId) => recurrenceId == null ? '' : '?at=$recurrenceId';
 

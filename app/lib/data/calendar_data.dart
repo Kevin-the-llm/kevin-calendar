@@ -64,6 +64,17 @@ class FoundEntries {
   final bool isFromHome;
 }
 
+/// Something in the trash, with its times in the person's own zone.
+class TrashEntry {
+  const TrashEntry({required this.deleted, required this.entry, required this.deletedAt});
+
+  final DeletedEvent deleted;
+  final CalendarEntry entry;
+
+  /// A clock time, as in days.dart.
+  final DateTime deletedAt;
+}
+
 class CalendarData extends ChangeNotifier {
   CalendarData(this.api, {required this.onSignInNeeded, this.cache, DateTime Function()? now})
     : _now = now ?? DateTime.now;
@@ -942,6 +953,39 @@ class CalendarData extends ChangeNotifier {
       isFromHome: isFromHome,
     );
   }
+
+  /// What was deleted in the last 30 days, the last first.
+  Future<List<TrashEntry>> listTrash() async {
+    final entries = <TrashEntry>[];
+    for (final deleted in await api.trash()) {
+      final calendar = findCalendar(deleted.instance.calendarId);
+      if (calendar == null) continue;
+      entries.add(
+        TrashEntry(
+          deleted: deleted,
+          entry: _makeEntry(deleted.instance, calendar),
+          deletedAt: _zoneClock?.clockTimeAt(deleted.deletedAt) ?? deleted.deletedAt,
+        ),
+      );
+    }
+    return entries;
+  }
+
+  Future<void> restoreFromTrash(TrashEntry entry) async {
+    final deleted = entry.deleted;
+    await api.restoreEvent(
+      deleted.instance.eventId,
+      recurrenceId: deleted.recurrenceId,
+      key: newEventId(),
+    );
+    await refresh();
+  }
+
+  /// Removes one thing from the trash for good.
+  Future<void> removeFromTrash(TrashEntry entry) =>
+      api.removeFromTrash(entry.deleted.instance.eventId, recurrenceId: entry.deleted.recurrenceId);
+
+  Future<void> emptyTrash() => api.emptyTrash();
 
   /// Lets Kevin read an event in a sentence. Nothing is saved.
   Future<KevinDraft> quickAdd(String sentence) => api.quickAdd(sentence, settings.timeZone);

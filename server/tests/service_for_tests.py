@@ -35,6 +35,7 @@ from kevincal.store.reported_plans import ReportedPlanStore
 from kevincal.store.series import SeriesStore
 from kevincal.store.shares import ShareStore
 from kevincal.store.subscriptions import SubscriptionStore
+from kevincal.store.trash import TrashStore
 
 STORE_KEY = bytes(range(32))
 ALEX = Person(user_id_for("alex@example.com"), "Alex")
@@ -61,7 +62,7 @@ def run_housekeeping(service):
     """Does what the service does by itself once a day."""
     services = service.services
     Housekeeping(
-        services.events, services.changes, services.answers, services.dav_objects).run_once()
+        services.events, services.trash, services.changes, services.answers, services.dav_objects).run_once()
 
 
 def make_database():
@@ -95,6 +96,7 @@ class ServiceForTests:
             shares=ShareStore(self.database, changes, calendars),
             events=events,
             series=SeriesStore(self.database, events),
+            trash=TrashStore(self.database, events),
             importer=importer,
             exporter=exporter,
             subscriptions=subscriptions,

@@ -10,8 +10,9 @@ SECONDS_BETWEEN_RUNS = 24 * 60 * 60
 class Housekeeping:
     """Runs on a thread of its own, at the start and then every day."""
 
-    def __init__(self, events, changes, answers, dav_objects):
+    def __init__(self, events, trash, changes, answers, dav_objects):
         self.events = events
+        self.trash = trash
         self.changes = changes
         self.answers = answers
         self.dav_objects = dav_objects
@@ -38,10 +39,12 @@ class Housekeeping:
         try:
             series_count = self.events.instances.extend()
             indexed_events = self.events.index_missing()
+            purged_events = self.trash.purge_old()
             self.changes.forget_old()
             self.answers.forget_old()
             self.dav_objects.forget_old_names()
         except Exception as error:  # The calls must keep working whatever happens here.
             log("housekeeping_failed", error=type(error).__name__)
             return
-        log("housekeeping_done", extended_series=series_count, indexed_events=indexed_events)
+        log("housekeeping_done", extended_series=series_count, indexed_events=indexed_events,
+            purged_events=purged_events)

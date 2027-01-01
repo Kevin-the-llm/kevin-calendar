@@ -1,12 +1,14 @@
 """Saves the events that another calendar app sends over CalDAV."""
 
 import dataclasses
+import json
 
 from ..ical.alarms import MARK
 from ..ical.colours import OWN_COLOUR_PROPERTY, read_colour
 from ..ical.files import find_uid, read_calendar
 from ..ical.parts import NotACalendar
 from ..ical.reader import CannotRead, EventReader
+from ..repeats import is_by_rule
 from .importer import ImportTarget, find_main, make_uid, read_group
 
 
@@ -92,7 +94,7 @@ class DavWriter:
         old_events = {}
         if old_row is not None:
             old_events = self._list_old_events(user_id, old_row)
-            self._make_room(old_row, group)
+            self._make_room(old_row, old_events[None], group)
         _keep_unsaid(group, old_events)
         _settle_reminders(group, calendar)
         target = ImportTarget(calendar_id, reader, is_subscription=False)
@@ -118,15 +120,51 @@ class DavWriter:
             old_events[event.recurrence_id] = event
         return old_events
 
-    def _make_room(self, old_row, group):
+    def _make_room(self, old_row, old_series, group):
         """Brings back a deleted event, and removes the changed occurrences that the
-        app's file doesn't have any more."""
+        app took back to how the series has them."""
         event_id = old_row["id"]
         self.database.execute("UPDATE events SET deleted_at = NULL WHERE id = ?", (event_id,))
-        # Each of these is a deleted day, and in the app's file that is an EXDATE.
-        self.database.execute("DELETE FROM events WHERE series_id = ? AND deleted_at IS NOT NULL", (event_id,))
-        recurrence_ids = [occurrence.recurrence_id for occurrence in group.occurrences]
-        self.events.remove_other_occurrences(event_id, recurrence_ids)
+        sent_recurrence_ids = [occurrence.recurrence_id for occurrence in group.occurrences]
+        # Its place is taken by the one that the app sends.
+        self.database.execute(
+            "DELETE FROM events WHERE series_id = ? AND deleted_at IS NOT NULL "
+            "AND recurrence_id IN (SELECT value FROM json_each(?))",
+            (event_id, json.dumps(sent_recurrence_ids)))
+        occurrence_rows = self.database.rows("SELECT * FROM events WHERE series_id = ?", (event_id,))
+        exdates = set(group.main.event.exdates)
+        kept_recurrence_ids = []
+        for row in occurrence_rows:
+            recurrence_id = row["recurrence_id"]
+            # No app was told of one that the series doesn't have now. An undo can bring it back.
+            if recurrence_id in exdates or not is_by_rule(old_series, recurrence_id):
+                kept_recurrence_ids.append(recurrence_id)
+        self.events.remove_other_occurrences(event_id, sent_recurrence_ids + kept_recurrence_ids)
+        self._note_deleted_days(old_series, exdates)
+        for row in occurrence_rows:
+            if row["deleted_at"] is not None:
+                # Its own row says that it is deleted. Here too, it couldn't be restored.
+                exdates.discard(row["recurrence_id"])
+        group.main.event = dataclasses.replace(group.main.event, exdates=tuple(sorted(exdates)))
+
+    def _note_deleted_days(self, old_series, exdates):
+        """Puts the days in the trash that the app deleted from a series, and takes
+        those out that it brought back."""
+        for recurrence_id in exdates - set(old_series.exdates):
+            if self._has_deleted_row(old_series.id, recurrence_id):
+                continue
+            # An app that moves a series moves its deleted days too. Those are not new.
+            if is_by_rule(old_series, recurrence_id):
+                self.events.deleted_occurrences.add(old_series.id, recurrence_id)
+        for recurrence_id in set(old_series.exdates) - exdates:
+            self.events.deleted_occurrences.remove(old_series.id, recurrence_id)
+
+    def _has_deleted_row(self, series_id, recurrence_id):
+        """Returns whether a changed occurrence was deleted by itself."""
+        row = self.database.row(
+            "SELECT 1 FROM events WHERE series_id = ? AND recurrence_id = ? AND deleted_at IS NOT NULL",
+            (series_id, recurrence_id))
+        return row is not None
 
 
 def _read_one_event(content):
