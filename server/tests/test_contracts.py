@@ -33,6 +33,7 @@ CALLS_WITHOUT_KEY = {
     # The answers have a secret in them, which must not be kept.
     ("/v1/google/access", "post"),
     ("/v1/calendars/{id}/feed", "post"),
+    ("/v1/app-passwords", "post"),
     # These keep nothing.
     ("/v1/kevin/quick-add", "post"),
     ("/v1/kevin/ask", "post"),

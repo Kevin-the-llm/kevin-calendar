@@ -2,6 +2,7 @@
 
 import dataclasses
 import datetime
+import functools
 
 from icalendar import Timezone
 from icalendar.parser import Contentline
@@ -25,12 +26,12 @@ ZONES_UNTIL = datetime.date(2045, 1, 1)
 @dataclasses.dataclass
 class FileEvent:
     """An event as it goes into a file. reminders are the ones that ring, or None
-    to say nothing about them."""
+    to say nothing about them. has_own_reminders is None to not say whose they are."""
 
     event: Event
     uid: str
     reminders: list | None
-    has_own_reminders: bool
+    has_own_reminders: bool | None
     extra: list
     series: Event | None = None
 
@@ -47,13 +48,32 @@ def write_calendar(calendar: Calendar, file_events, now):
         f"X-WR-TIMEZONE:{calendar.time_zone}",
         f"COLOR:{WORDS_IN_FILES[calendar.colour]}",
     ]
-    pieces = [_write_lines(lines)]
+    return _write_file(lines, file_events, now)
+
+
+def write_object(file_events, now):
+    """Returns the bytes of a file with one event and its changed occurrences, as
+    CalDAV wants it. now is a UTC datetime."""
+    lines = ["BEGIN:VCALENDAR", f"PRODID:{PRODUCT}", "VERSION:2.0", "CALSCALE:GREGORIAN"]
+    return _write_file(lines, file_events, now)
+
+
+def _write_file(first_lines, file_events, now):
+    """Returns the bytes of a file that begins with these lines."""
+    pieces = [_write_lines(first_lines)]
     for zone, first_day in sorted(_list_zones(file_events).items()):
-        pieces.append(Timezone.from_tzid(zone, first_date=first_day, last_date=ZONES_UNTIL).to_ical())
+        pieces.append(_write_zone(zone, first_day))
     for file_event in file_events:
         pieces.append(_write_lines(_write_event(file_event, now)))
     pieces.append(_write_lines(["END:VCALENDAR"]))
     return b"".join(pieces)
+
+
+@functools.lru_cache(maxsize=500)
+def _write_zone(zone, first_day):
+    """Returns the bytes of a time zone. They take long to work out, and another
+    app can ask for many events one by one."""
+    return Timezone.from_tzid(zone, first_date=first_day, last_date=ZONES_UNTIL).to_ical()
 
 
 def _write_lines(lines):

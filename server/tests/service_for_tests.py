@@ -17,10 +17,13 @@ from kevincal.memory.reporter import PlanReporter
 from kevincal.metrics import Registry
 from kevincal.models import Person
 from kevincal.store.answers import AnswerStore
+from kevincal.store.app_passwords import AppPasswordStore
 from kevincal.store.calendars import CalendarStore
 from kevincal.store.changes import ChangeStore
 from kevincal.store.crypto import Keyring
 from kevincal.store.database import Database
+from kevincal.store.dav_objects import DavObjectStore
+from kevincal.store.dav_writer import DavWriter
 from kevincal.store.debug_reports import DebugReportStore
 from kevincal.store.events import EventStore
 from kevincal.store.exporter import Exporter
@@ -57,7 +60,8 @@ class FakeAuth:
 def run_housekeeping(service):
     """Does what the service does by itself once a day."""
     services = service.services
-    Housekeeping(services.events, services.changes, services.answers).run_once()
+    Housekeeping(
+        services.events, services.changes, services.answers, services.dav_objects).run_once()
 
 
 def make_database():
@@ -75,6 +79,8 @@ class ServiceForTests:
         calendars = CalendarStore(self.database, changes)
         events = EventStore(self.database, changes, calendars)
         importer = Importer(self.database, calendars, events)
+        exporter = Exporter(self.database, calendars, events)
+        dav_objects = DavObjectStore(self.database, calendars, events, changes, exporter)
         subscriptions = SubscriptionStore(self.database, changes)
         people = PeopleStore(self.database, changes, "Europe/Paris")
         plans = PlanFinder(self.database, calendars, events, subscriptions)
@@ -90,10 +96,13 @@ class ServiceForTests:
             events=events,
             series=SeriesStore(self.database, events),
             importer=importer,
-            exporter=Exporter(self.database, calendars, events),
+            exporter=exporter,
             subscriptions=subscriptions,
             subscriber=Subscriber(calendars, subscriptions, importer, fetcher=None, metrics=metrics),
             feed_tokens=FeedTokenStore(self.database, changes, calendars),
+            app_passwords=AppPasswordStore(self.database),
+            dav_objects=dav_objects,
+            dav_writer=DavWriter(self.database, calendars, events, importer, dav_objects),
             google_access=None,
             google=None,
             google_links=GoogleLinkStore(self.database, calendars),

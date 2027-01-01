@@ -2,6 +2,7 @@
 import 'dart:convert';
 
 import 'app_log.dart';
+import 'app_password.dart';
 import 'calendar_api.dart';
 import 'calendar_file.dart';
 import 'days.dart';
@@ -114,6 +115,24 @@ class HttpCalendarApi implements CalendarApi {
   @override
   Future<void> removeSecretAddress(String calendarId) =>
       _call('DELETE', '/v1/calendars/$calendarId/feed', (_) {});
+
+  @override
+  String get otherAppsAddress => '$base/dav/';
+
+  @override
+  Future<List<AppPassword>> appPasswords() => _call(
+    'GET',
+    '/v1/app-passwords',
+    (answer) => readList(answer['app_passwords'], AppPassword.fromJson),
+  );
+
+  @override
+  Future<NewAppPassword> makeAppPassword(String name) =>
+      _call('POST', '/v1/app-passwords', NewAppPassword.fromJson, body: {'name': name});
+
+  @override
+  Future<void> removeAppPassword(String passwordId) =>
+      _call('DELETE', '/v1/app-passwords/$passwordId', (_) {});
 
   @override
   Future<Shares> shares(String calendarId) =>

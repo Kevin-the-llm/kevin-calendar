@@ -6,7 +6,9 @@ A call function takes the request and returns (status, JSON body).
 import dataclasses
 
 from . import (
+    app_password_calls,
     calendar_calls,
+    dav_calls,
     debug_calls,
     event_calls,
     feed_calls,
@@ -79,7 +81,7 @@ def put_settings(request):
 
 HEALTH_PATH = "/v1/health"
 # service_calls.py looks at a secret instead.
-PATHS_WITHOUT_LOGIN = (HEALTH_PATH, feed_calls.FEED_PATH, service_calls.PLANS_PATH)
+PATHS_WITHOUT_LOGIN = (HEALTH_PATH, feed_calls.FEED_PATH, service_calls.PLANS_PATH, dav_calls.WELL_KNOWN_PATH)
 
 # (method, path template, call function)
 ROUTES = [
@@ -88,7 +90,9 @@ ROUTES = [
     ("GET", "/v1/connection", get_connection),
     ("GET", "/v1/settings", get_settings),
     ("PUT", "/v1/settings", put_settings),
+    *app_password_calls.ROUTES,
     *calendar_calls.ROUTES,
+    *dav_calls.ROUTES,
     *event_calls.ROUTES,
     *feed_calls.ROUTES,
     *file_calls.ROUTES,

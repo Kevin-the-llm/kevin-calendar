@@ -1,5 +1,7 @@
 """Where imported events came from, so that the same file can come in again."""
 
+import json
+
 
 class OriginStore:
     """Reads and writes the event_origins table."""
@@ -40,11 +42,21 @@ class OriginStore:
             (event_id, self._blind_uid(uid), content_key,
              self.database.seal_json({"uid": exported_uid or uid, "extra": extra}, _data_place(event_id))))
 
-    def list(self, calendar_id):
-        """Returns {event id: (UID, extra lines)} for the imported events in a calendar."""
+    def find_content_key(self, event_id):
+        """Returns the content key of an event, or an empty one."""
+        row = self.database.row("SELECT content_key FROM event_origins WHERE event_id = ?", (event_id,))
+        return row["content_key"] if row else ""
+
+    def list(self, calendar_id, event_ids=None):
+        """Returns {event id: (UID, extra lines)} for the imported events in a calendar.
+
+        event_ids leaves out all other events. A series in it brings its changed
+        occurrences along."""
         rows = self.database.rows(
             "SELECT event_id, event_origins.data FROM event_origins "
-            "JOIN events ON events.id = event_id WHERE calendar_id = ?", (calendar_id,))
+            "JOIN events ON events.id = event_id WHERE calendar_id = :calendar_id AND (:event_ids IS NULL "
+            "OR COALESCE(series_id, id) IN (SELECT value FROM json_each(:event_ids)))",
+            {"calendar_id": calendar_id, "event_ids": None if event_ids is None else json.dumps(event_ids)})
         origins = {}
         for row in rows:
             data = self.database.open_json(row["data"], _data_place(row["event_id"]))

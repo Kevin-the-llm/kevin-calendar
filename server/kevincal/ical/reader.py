@@ -50,13 +50,14 @@ class ReadEvent:
     """An event of a file. Its Event has no id and no calendar yet.
 
     reminders is None when the file says nothing about them. recurrence_id is
-    only there for a changed occurrence."""
+    only there for a changed occurrence. names has the properties of the file."""
 
     event: Event
     reminders: list | None
     extra: list
     notes: list
     recurrence_id: str | None = None
+    names: frozenset = frozenset()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -102,7 +103,7 @@ class EventReader:
         if series is None:
             event = self._read_repeats(event, lines, extra, notes)
         reminders = read_reminders(found.get("X-KEVIN-REMINDERS"), alarm_blocks, event, notes, self.read_moment)
-        return ReadEvent(event, reminders, extra, notes, recurrence_id)
+        return ReadEvent(event, reminders, extra, notes, recurrence_id, frozenset(found))
 
     def _read_time(self, value, zone_name, notes):
         """Reads 20261225, 20261225T140000 or 20261225T130000Z."""

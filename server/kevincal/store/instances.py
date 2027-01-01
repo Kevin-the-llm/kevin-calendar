@@ -7,7 +7,15 @@ import zoneinfo
 
 from ..access import hide_details, sees_details
 from ..repeats import has_more, list_occurrences, occurrence_of
-from ..times import ONE_DAY, day_start_in_utc, format_utc, when_it_happens
+from ..times import (
+    DAY_FORMAT,
+    ONE_DAY,
+    ONE_SECOND,
+    day_start_in_utc,
+    format_utc,
+    utc_to_clock,
+    when_it_happens,
+)
 
 DAYS_AHEAD = 3 * 366
 
@@ -102,6 +110,26 @@ class InstanceStore:
         self._add_reminders(user_id, instances)
         instances.sort(key=operator.itemgetter("start", "event_id"))
         return instances
+
+    def list_ids_in_range(self, calendar_id, starts_at, ends_at, time_zone):
+        """Returns the ids of the events in a calendar that happen between two UTC
+        datetimes. The days of all-day events are those of the time zone."""
+        # The last moment that counts is just before ends_at.
+        last_moment = ends_at - ONE_SECOND
+        values = {
+            "calendar_id": calendar_id,
+            "first_day": utc_to_clock(starts_at, time_zone).strftime(DAY_FORMAT),
+            "day_after": (utc_to_clock(last_moment, time_zone) + ONE_DAY).strftime(DAY_FORMAT),
+            "range_start": format_utc(starts_at),
+            "range_end": format_utc(ends_at),
+        }
+        # A series that isn't written out so far counts as well: it goes on.
+        rows = self.database.rows(
+            "SELECT COALESCE(series_id, id) AS id FROM instances JOIN events ON events.id = event_id "
+            f"WHERE instances.calendar_id = :calendar_id AND {IS_IN_RANGE} "
+            "UNION SELECT id FROM events WHERE calendar_id = :calendar_id AND rrule IS NOT NULL "
+            "AND deleted_at IS NULL AND written_until < :day_after", values)
+        return [row["id"] for row in rows]
 
     def list_nearest(self, user_id, event_ids, now, days, time_zone, most):
         """Returns (upcoming, earlier): when each event happens next, and when it

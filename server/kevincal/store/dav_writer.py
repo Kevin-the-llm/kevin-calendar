@@ -1,0 +1,174 @@
+"""Saves the events that another calendar app sends over CalDAV."""
+
+import dataclasses
+
+from ..ical.alarms import MARK
+from ..ical.files import find_uid, read_calendar
+from ..ical.parts import NotACalendar
+from ..ical.reader import CannotRead, EventReader
+from .importer import ImportTarget, find_main, make_uid, read_group
+
+
+class CannotStore(Exception):
+    """The app's file can't become an event. condition is the name that CalDAV has
+    for the reason."""
+
+    def __init__(self, condition):
+        super().__init__(condition)
+        self.condition = condition
+
+
+class ChangedSince(Exception):
+    """The event is not as the app believes."""
+
+
+class DavWriter:
+    """Writes events through the Importer, which knows the files of other apps.
+
+    Every method takes the person who asks."""
+
+    def __init__(self, database, calendars, events, importer, dav_objects):
+        self.database = database
+        self.calendars = calendars
+        self.events = events
+        self.importer = importer
+        self.dav_objects = dav_objects
+
+    def put(self, user_id, calendar_id, name, content, is_expected):
+        """Makes the event called name, or changes it to what content says. Returns
+        whether it is new.
+
+        is_expected takes the DavObject as it is now, or None, and says whether the
+        app knows it like that. Raises ChangedSince or CannotStore."""
+        found_calendar = _read_one_event(content)
+        with self.database.transaction():
+            self.calendars.require_writable(user_id, calendar_id)
+            dav_object = self.dav_objects.find(user_id, calendar_id, name)
+            if not is_expected(dav_object):
+                raise ChangedSince()
+            main_block, _occurrence_blocks = find_main(found_calendar.groups[0])
+            old_row = self._find_old_row(user_id, calendar_id, dav_object, make_uid(main_block))
+            event_id = self._write(user_id, calendar_id, old_row, found_calendar)
+            if dav_object is None:
+                self.dav_objects.set_name(event_id, calendar_id, name)
+        return dav_object is None
+
+    def delete(self, user_id, calendar_id, name, is_expected):
+        """Deletes the event called name. Returns whether there was one."""
+        with self.database.transaction():
+            dav_object = self.dav_objects.find(user_id, calendar_id, name)
+            if dav_object is None:
+                return False
+            if not is_expected(dav_object):
+                raise ChangedSince()
+            self.events.delete(user_id, dav_object.event_id)
+        return True
+
+    def _find_old_row(self, user_id, calendar_id, dav_object, uid):
+        """Returns the row of the event that is written over, or None.
+
+        An app that undoes a delete sends the event again. That brings back the one
+        in the store, with what other people set on it."""
+        same_uid_row, _content_key = self.events.origins.find_event(calendar_id, uid) or (None, None)
+        if dav_object is None and same_uid_row is not None and same_uid_row["deleted_at"] is not None:
+            return same_uid_row
+        if same_uid_row is not None and same_uid_row["deleted_at"] is None:
+            if dav_object is None or same_uid_row["id"] != dav_object.event_id:
+                raise CannotStore("no-uid-conflict")
+        if dav_object is None:
+            return None
+        return self.events.find_row(user_id, dav_object.event_id)
+
+    def _write(self, user_id, calendar_id, old_row, found_calendar):
+        """Saves the event of a file over the one in old_row. Returns its id."""
+        calendar = self.calendars.get(user_id, calendar_id)
+        reader = EventReader(found_calendar.make_zone_finder(calendar.time_zone))
+        main_block, occurrence_blocks = find_main(found_calendar.groups[0])
+        try:
+            group = read_group(reader, main_block, occurrence_blocks, keeps_cancelled=True)
+        except CannotRead:
+            raise CannotStore("valid-calendar-data") from None
+        old_events = {}
+        if old_row is not None:
+            old_events = self._list_old_events(user_id, old_row)
+            self._make_room(old_row, group)
+        _keep_unsaid(group, old_events)
+        _settle_reminders(group, calendar)
+        target = ImportTarget(calendar_id, reader, is_subscription=False)
+        self.importer.write_group(user_id, target, old_row, group)
+        # The same file can still come in again by an import, as after a change in this app.
+        content_key = self.events.origins.find_content_key(group.event_id)
+        self.events.origins.write(
+            group.event_id, make_uid(main_block), content_key, group.main.extra, exported_uid=find_uid(main_block))
+        # The importer doesn't when only the details changed that this app doesn't show.
+        self.events.instances.write(group.event_id)
+        return group.event_id
+
+    def _list_old_events(self, user_id, old_row):
+        """Returns {recurrence id: event} for a series, which itself is under None.
+
+        Raises NotAllowed when the person sees one of them only as "Busy": what
+        their app sends would replace its words with that."""
+        rows = [old_row, *self.database.rows("SELECT * FROM events WHERE series_id = ?", (old_row["id"],))]
+        old_events = {}
+        for row in rows:
+            event = self.events.read(row)
+            self.events.require_changeable(user_id, event)
+            old_events[event.recurrence_id] = event
+        return old_events
+
+    def _make_room(self, old_row, group):
+        """Brings back a deleted event, and removes the changed occurrences that the
+        app's file doesn't have any more."""
+        event_id = old_row["id"]
+        self.database.execute("UPDATE events SET deleted_at = NULL WHERE id = ?", (event_id,))
+        # Each of these is a deleted day, and in the app's file that is an EXDATE.
+        self.database.execute("DELETE FROM events WHERE series_id = ? AND deleted_at IS NOT NULL", (event_id,))
+        recurrence_ids = [occurrence.recurrence_id for occurrence in group.occurrences]
+        self.events.remove_other_occurrences(event_id, recurrence_ids)
+
+
+def _read_one_event(content):
+    """Returns the FoundCalendar in a file, which must have one event with a UID."""
+    try:
+        found_calendar = read_calendar(content)
+    except NotACalendar:
+        raise CannotStore("valid-calendar-data") from None
+    if not found_calendar.groups:
+        raise CannotStore("supported-calendar-component")
+    if len(found_calendar.groups) > 1 or find_uid(found_calendar.groups[0][0]) is None:
+        raise CannotStore("valid-calendar-object-resource")
+    return found_calendar
+
+
+def _keep_unsaid(group, old_events):
+    """Keeps an event private, and its colour, when the app's file doesn't mention
+    them: some apps drop what they don't know, and others could read it then."""
+    for read_event in (group.main, *group.occurrences):
+        old_event = old_events.get(read_event.recurrence_id) or old_events.get(None)
+        if old_event is None:
+            continue
+        kept_fields = {}
+        if "CLASS" not in read_event.names:
+            kept_fields["visibility"] = old_event.visibility
+        if "COLOR" not in read_event.names:
+            kept_fields["colour"] = old_event.colour
+        read_event.event = dataclasses.replace(read_event.event, **kept_fields)
+
+
+def _settle_reminders(group, calendar):
+    """Makes the reminders None where they are what the event has anyway, so that it
+    still follows its calendar or its series."""
+    for read_event in (group.main, *group.occurrences):
+        if read_event.reminders is None and MARK not in read_event.names:
+            # No alarm in an app means that the person wants none.
+            read_event.reminders = []
+    usual_reminders = calendar.reminders_all_day if group.main.event.all_day else calendar.reminders
+    if group.main.reminders == sorted(usual_reminders):
+        group.main.reminders = None
+    for occurrence in group.occurrences:
+        inherited_reminders = group.main.reminders
+        if inherited_reminders is None:
+            inherited_reminders = calendar.reminders_all_day if occurrence.event.all_day else calendar.reminders
+        if occurrence.reminders == sorted(inherited_reminders):
+            occurrence.reminders = None

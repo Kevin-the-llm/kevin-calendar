@@ -13,10 +13,11 @@ What Kevin Calendar protects, from whom, and what it can't protect.
 
 | Who | What they could try | What stops them |
 |---|---|---|
-| Anyone on the internet | Reach the service | Run it on your own network and VPN only. Every call but the health check and a secret address needs a Kevin login |
+| Anyone on the internet | Reach the service | Run it on your own network and VPN only. Every call but the health check and a secret address needs a Kevin login or an app password |
 | Someone recording traffic now to decrypt later with a quantum computer | Read events on the way between phone and home | A VPN with a per-device preshared key; TLS 1.3 with X25519MLKEM768 where the phone and the ingress support it |
 | Another person in the household | Read a calendar that was not shared, or what a private event says | One function decides who may do what, and every call goes through it. Tests run the calls as each role. What someone may not see is "not found"; a private event is "Busy" with its times |
 | Someone who finds a secret address (`/feeds/…`) | Read that calendar | 256 random bits, of which the server keeps only a hash; made new with one tap; read-only. It works only on your network and VPN. Keep `/feeds/` out of the ingress's log |
+| Someone who finds the password of another calendar app | Read and change that person's calendars | 120 random bits, of which the server keeps only a hash; one for each app, removed with one tap. It opens `/dav/` only: no settings, no sharing, no deleting of calendars. What is deleted there can be restored. It stops when the person is taken off the list of owners. It works only on your network and VPN |
 | A hostile calendar file or subscription | Fill the server, or keep it busy forever | 10 MB for a file, 60 MB unpacked, 20 seconds to fetch, one second for a repeat rule. Files are read without running anything in them |
 | A hostile subscription address | Use the server to reach the home network | Https and public addresses only, checked at every redirect and pinned for the connection. Hosts at home need `KEVINCAL_HOST_ALLOWLIST` |
 | Hostile words in an event | Run code, load something from the internet, or make Kevin do something | Flutter draws them as plain text: no web view, no remote pictures. For Kevin they are fenced data, his entry has no tools, code checks each date he gives, and a person saves |
@@ -66,6 +67,8 @@ keeps the 50 newest reports.
   asks.
 - Another program that reads a secret address keeps its own copy. A new address does
   not take that away.
+- Another calendar app keeps its own copy of the events, and may send it on to its
+  maker. Removing its password does not take that away.
 - Google learns that you import your calendars, when, and your home's address.
 - People you share a calendar with can copy what they see.
 - Anyone who can read the cluster's Secrets can read the store's key.

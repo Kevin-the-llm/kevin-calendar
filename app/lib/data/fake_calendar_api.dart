@@ -1,5 +1,6 @@
 // A made-up household in memory, for the demo and the tests. Nothing is sent
 // or kept.
+import 'app_password.dart';
 import 'calendar_api.dart';
 import 'calendar_file.dart';
 import 'days.dart';
@@ -269,6 +270,31 @@ class FakeCalendarApi implements CalendarApi {
   @override
   Future<void> removeSecretAddress(String calendarId) =>
       changeMyCalendar(calendarId, {'has_secret_address': false});
+
+  final _appPasswords = <AppPassword>[];
+
+  @override
+  String get otherAppsAddress => 'https://calendar.example.com/dav/';
+
+  @override
+  Future<List<AppPassword>> appPasswords() async {
+    _checkHome();
+    return [..._appPasswords];
+  }
+
+  @override
+  Future<NewAppPassword> makeAppPassword(String name) async {
+    _checkHome();
+    final appPassword = AppPassword(id: newEventId(), name: name);
+    _appPasswords.add(appPassword);
+    return NewAppPassword(appPassword: appPassword, password: 'demo-only-opens-nothing');
+  }
+
+  @override
+  Future<void> removeAppPassword(String passwordId) async {
+    _checkHome();
+    _appPasswords.removeWhere((appPassword) => appPassword.id == passwordId);
+  }
 
   @override
   Future<void> deleteCalendar(String calendarId) async {

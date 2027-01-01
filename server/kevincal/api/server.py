@@ -21,9 +21,12 @@ from ..kevin_tasks import KevinTasks
 from ..memory.reporter import PlanReporter
 from ..metrics import Registry
 from ..store.answers import AnswerStore
+from ..store.app_passwords import AppPasswordStore
 from ..store.calendars import CalendarStore, NotAllowed, NotFound, ReadOnlyCalendar
 from ..store.changes import ChangeStore
 from ..store.database import Database
+from ..store.dav_objects import DavObjectStore
+from ..store.dav_writer import DavWriter
 from ..store.debug_reports import DebugReportStore
 from ..store.events import EventStore
 from ..store.exporter import Exporter
@@ -34,10 +37,12 @@ from ..store.series import SeriesStore
 from ..store.people import PeopleStore
 from ..store.shares import ShareStore
 from ..store.subscriptions import SubscriptionStore
-from . import debug_calls, feed_calls, file_calls, google_calls, kevin_calls, validate
-from .auth import LibreChatAuth, LoginCheckDown
+from . import app_password_calls, debug_calls, feed_calls, file_calls, google_calls, kevin_calls, validate
+from .auth import LibreChatAuth, LoginCheckDown, read_basic_login, user_id_for
 from .calls import PATHS_WITHOUT_LOGIN, ROUTES
 from .connection import is_post_quantum
+from .dav_answers import DavAnswer, DavProblem, ask_for_app_password
+from .dav_calls import DAV_PATH
 from .errors import (
     ApiError,
     bad_request,
@@ -59,6 +64,7 @@ CALLS_WITHOUT_KEY = (
     file_calls.post_import,
     # The answer has a secret in it.
     feed_calls.post_feed,
+    app_password_calls.post_app_password,
     # Nobody else could write while these wait for another server.
     feed_calls.post_subscription,
     feed_calls.refresh_subscription,
@@ -96,6 +102,9 @@ class Services:
     subscriptions: SubscriptionStore
     subscriber: Subscriber
     feed_tokens: FeedTokenStore
+    app_passwords: AppPasswordStore
+    dav_objects: DavObjectStore
+    dav_writer: DavWriter
     google_access: GoogleCodeExchange | None
     google: GoogleCalendarClient
     google_links: GoogleLinkStore
@@ -170,6 +179,18 @@ class ApiRequest(BaseHTTPRequestHandler):
     def do_DELETE(self):
         self._answer()
 
+    def do_OPTIONS(self):
+        self._answer()
+
+    def do_PROPFIND(self):
+        self._answer()
+
+    def do_PROPPATCH(self):
+        self._answer()
+
+    def do_REPORT(self):
+        self._answer()
+
     def _answer(self):
         """Answers the request, whatever goes wrong, and records it."""
         started_at = time.monotonic()
@@ -180,6 +201,7 @@ class ApiRequest(BaseHTTPRequestHandler):
         self.saved_body = None
         self.status = 500
         route, self.path_values, allowed_methods = find_route(self.routes, self.command, url.path)
+        self.route_template = route.template if route else None
         try:
             self._call(route, allowed_methods)
         except (BrokenPipeError, ConnectionResetError):
@@ -191,7 +213,9 @@ class ApiRequest(BaseHTTPRequestHandler):
         try:
             if route is None:
                 raise _no_such_call(allowed_methods)
-            if route.template not in PATHS_WITHOUT_LOGIN:
+            if route.template.startswith(DAV_PATH):
+                self._sign_in_other_app()
+            elif route.template not in PATHS_WITHOUT_LOGIN:
                 self._sign_in()
             if route.template == LIVE_PATH:
                 route.answer(self)
@@ -199,6 +223,8 @@ class ApiRequest(BaseHTTPRequestHandler):
             status, body = self._answer_once(route)
         except ApiError as error:
             self.send_error_json(error)
+        except DavProblem as problem:
+            self._send_answer(problem.status, problem.answer())
         except NotFound:
             self.send_error_json(not_found())
         except ReadOnlyCalendar:
@@ -251,6 +277,16 @@ class ApiRequest(BaseHTTPRequestHandler):
         self.person = person
         self._count_post_quantum()
 
+    def _sign_in_other_app(self):
+        """Finds out whose app password another calendar app has."""
+        address, password = read_basic_login(self.headers.get("Authorization", ""))
+        user_id = self.services.app_passwords.find_user_id(password) if password else None
+        # Someone who was taken off the list of owners must lose their other apps too.
+        if user_id is None or user_id != user_id_for(address) or not self.services.auth.is_owner(user_id):
+            raise ask_for_app_password()
+        self.person = self.services.people.find(user_id)
+        self._count_post_quantum()
+
     def _count_post_quantum(self):
         """Counts whether the client's connection was post-quantum."""
         tls_group = self.headers.get("X-SSL-Curve")
@@ -299,6 +335,8 @@ class ApiRequest(BaseHTTPRequestHandler):
         if isinstance(body, FileAnswer):
             headers = {"Content-Disposition": body.disposition()}
             self._send(status, body.content, body.content_type, headers)
+        elif isinstance(body, DavAnswer):
+            self._send(status, body.content, body.content_type, body.headers)
         else:
             self.send_json(status, body)
 
