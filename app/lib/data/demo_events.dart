@@ -1,5 +1,6 @@
 // The demo's calendars and events: a family's week around today.
 import 'days.dart';
+import 'demo_guests.dart';
 import 'models.dart';
 
 const demoTimeZone = 'Europe/Paris';
@@ -109,6 +110,8 @@ List<Event> demoEventsAround(DateTime today) {
     add(_personal, addDays(weekStart, 2), '17:00', '18:00', 'Grocery pickup');
     add(_family, addDays(weekStart, 6), '10:00', '11:30', 'Football');
   }
+  final gamesDay = addDays(today, 3);
+  events.add(makeDemoInvitation(_demoId(events.length), _personal, gamesDay, demoTimeZone));
   return events;
 }
 

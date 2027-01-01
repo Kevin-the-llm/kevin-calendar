@@ -79,8 +79,10 @@ void main() {
     expect(_question, findsNothing);
   });
 
-  testWidgets('a browser that hides where it is does not ask', (tester) async {
-    await _openIn(tester, const DeviceZone('UTC', Duration(hours: 1)));
-    expect(_question, findsNothing);
-  });
+  for (final name in ['UTC', 'Etc/UTC']) {
+    testWidgets('a device that only says $name does not ask', (tester) async {
+      await _openIn(tester, DeviceZone(name, const Duration(hours: 1)));
+      expect(_question, findsNothing);
+    });
+  }
 }

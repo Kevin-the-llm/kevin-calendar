@@ -1,7 +1,9 @@
 // The JSON of shared/api/openapi.yaml as Dart classes.
 import 'days.dart';
+import 'guests.dart';
 import 'household.dart';
 
+export 'guests.dart';
 export 'household.dart';
 
 /// How the app reaches home.
@@ -272,6 +274,26 @@ class Calendar {
   };
 }
 
+/// A file at an event. Home keeps the file itself.
+class Attachment {
+  const Attachment({required this.id, required this.name, required this.size});
+
+  factory Attachment.fromJson(Map<String, Object?> json) =>
+      Attachment(id: json['id'] as String, name: json['name'] as String, size: json['size'] as int);
+
+  final String id;
+  final String name;
+
+  /// In bytes.
+  final int size;
+
+  Map<String, Object?> toJson() => {'id': id, 'name': name, 'size': size};
+}
+
+/// What the API calls the kind of an event that is a birthday, and of any other.
+const birthdayKind = 'birthday';
+const eventKind = 'event';
+
 /// An event in full, with its times as the person typed them.
 class Event {
   const Event({
@@ -286,6 +308,7 @@ class Event {
     this.description = '',
     this.location = '',
     this.colour,
+    this.attachments = const [],
     this.busy = true,
     this.visibility = 'default',
     this.status = 'confirmed',
@@ -295,6 +318,13 @@ class Event {
     this.recurrenceId,
     this.reminders,
     this.detailsHidden = false,
+    this.guests = const [],
+    this.organizer,
+    this.myAnswer,
+    this.isReplyDue = false,
+    this.guestsToTell = 0,
+    this.kind = eventKind,
+    this.birthYear,
   });
 
   factory Event.fromJson(Map<String, Object?> json) => Event(
@@ -309,6 +339,8 @@ class Event {
     description: json['description'] as String,
     location: json['location'] as String,
     colour: json['colour'] as String?,
+    // A copy on the phone can be from before there were any.
+    attachments: readList(json['attachments'] ?? const [], Attachment.fromJson),
     busy: json['busy'] as bool,
     visibility: json['visibility'] as String,
     status: json['status'] as String,
@@ -318,6 +350,15 @@ class Event {
     recurrenceId: json['recurrence_id'] as String?,
     reminders: _readMinutes(json['reminders']),
     detailsHidden: json['details_hidden'] as bool? ?? false,
+    // A copy on the phone can be from before there were any guests.
+    guests: readList(json['guests'] ?? const [], Guest.fromJson),
+    organizer: Organizer.orNull(json['organizer']),
+    myAnswer: Answer.orNull(json['my_answer']),
+    isReplyDue: json['is_reply_due'] as bool? ?? false,
+    guestsToTell: json['guests_to_tell'] as int? ?? 0,
+    // A copy on the phone can be from before there were birthdays.
+    kind: json['kind'] as String? ?? eventKind,
+    birthYear: json['birth_year'] as int?,
   );
 
   final String id;
@@ -339,6 +380,7 @@ class Event {
 
   /// Null for the calendar's colour.
   final String? colour;
+  final List<Attachment> attachments;
   final bool busy;
   final String visibility;
   final String status;
@@ -357,6 +399,36 @@ class Event {
 
   /// True when the person may only see when it is.
   final bool detailsHidden;
+
+  /// Everyone who is invited, without the [organizer]. For a repeating event they
+  /// are those of the whole series.
+  final List<Guest> guests;
+
+  /// Null without guests.
+  final Organizer? organizer;
+
+  /// What the person said to an invitation. Null for an event of their own.
+  final Answer? myAnswer;
+
+  /// True when the organizer doesn't know [myAnswer] yet.
+  final bool isReplyDue;
+
+  /// How many guests don't know yet how the event is now.
+  final int guestsToTell;
+
+  /// Whether the person may say who is invited.
+  bool get canInvite => organizer?.isMe ?? true;
+
+  /// What its guests are kept under, also for one occurrence.
+  String get invitationId => seriesId ?? id;
+
+  /// [eventKind] or [birthdayKind].
+  final String kind;
+
+  /// Only for a birthday. Null when nobody knows it.
+  final int? birthYear;
+
+  bool get isBirthday => kind == birthdayKind;
 
   /// A repeating event with the start and end of one of its times.
   Event occurrence(String recurrenceId) {
@@ -381,6 +453,7 @@ class Event {
     'description': description,
     'location': location,
     'colour': colour,
+    'attachments': [for (final attachment in attachments) attachment.toJson()],
     'busy': busy,
     'visibility': visibility,
     'status': status,
@@ -390,6 +463,13 @@ class Event {
     'recurrence_id': recurrenceId,
     'reminders': reminders,
     'details_hidden': detailsHidden,
+    'guests': [for (final guest in guests) guest.toJson()],
+    'organizer': organizer?.toJson(),
+    'my_answer': myAnswer?.apiName,
+    'is_reply_due': isReplyDue,
+    'guests_to_tell': guestsToTell,
+    'kind': kind,
+    'birth_year': birthYear,
   };
 }
 
@@ -410,6 +490,8 @@ class Instance {
     this.recurrenceId,
     this.reminders,
     this.detailsHidden = false,
+    this.myAnswer,
+    this.kind = eventKind,
     this.isWaiting = false,
   });
 
@@ -428,6 +510,8 @@ class Instance {
     recurrenceId: json['recurrence_id'] as String?,
     reminders: _readMinutes(json['reminders']),
     detailsHidden: json['details_hidden'] as bool? ?? false,
+    myAnswer: Answer.orNull(json['my_answer']),
+    kind: json['kind'] as String? ?? eventKind,
   );
 
   final String eventId;
@@ -455,6 +539,22 @@ class Instance {
   /// True when the person may only see when it is.
   final bool detailsHidden;
 
+  /// What the person said to an invitation. Null for an event of their own.
+  final Answer? myAnswer;
+
+  bool get isCancelled => status == 'cancelled';
+
+  /// Whether the person should still answer an invitation.
+  bool get needsAnswer => myAnswer == Answer.needsAction && !isCancelled;
+
+  /// Whether it won't happen for the person.
+  bool get isOff => myAnswer == Answer.declined || isCancelled;
+
+  /// [eventKind] or [birthdayKind].
+  final String kind;
+
+  bool get isBirthday => kind == birthdayKind;
+
   /// True while home doesn't have it like this yet.
   final bool isWaiting;
 
@@ -474,6 +574,8 @@ class Instance {
     recurrenceId: recurrenceId,
     reminders: reminders,
     detailsHidden: detailsHidden,
+    myAnswer: myAnswer,
+    kind: kind,
     isWaiting: true,
   );
 
@@ -492,6 +594,8 @@ class Instance {
     'recurrence_id': recurrenceId,
     'reminders': reminders,
     'details_hidden': detailsHidden,
+    'my_answer': myAnswer?.apiName,
+    'kind': kind,
   };
 }
 
@@ -558,6 +662,27 @@ class SearchResults {
   );
 
   final List<Instance> upcoming, earlier;
+}
+
+/// Something in the trash, which can still be restored.
+class DeletedEvent {
+  const DeletedEvent({required this.deletedAt, required this.instance});
+
+  factory DeletedEvent.fromJson(Map<String, Object?> json) => DeletedEvent(
+    deletedAt: DateTime.parse(json['deleted_at'] as String),
+    instance: Instance.fromJson(json['instance'] as Map<String, Object?>),
+  );
+
+  /// A UTC moment.
+  final DateTime deletedAt;
+  final Instance instance;
+
+  bool get _isOfSeries => instance.eventId == instance.seriesId;
+
+  /// Which occurrence of a repeating event was deleted. Null for a whole event.
+  String? get recurrenceId => _isOfSeries ? instance.recurrenceId : null;
+
+  bool get isWholeSeries => _isOfSeries && instance.recurrenceId == null;
 }
 
 /// What is new since the last time, for the app's own copy. See /v1/sync.

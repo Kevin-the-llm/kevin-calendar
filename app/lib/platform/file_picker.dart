@@ -1,4 +1,4 @@
-// Choosing a file, and saving one: by Android (Files.kt), or by the browser.
+// Choosing a file, and saving one: by Android (CalendarFiles.kt), or by the browser.
 import '../data/calendar_file.dart';
 import 'file_picker_android.dart'
     if (dart.library.js_interop) 'file_picker_web.dart'
@@ -19,6 +19,9 @@ abstract class FilePicker {
   /// Lets the person choose a calendar file. Null when they go back. Throws
   /// [FileNotReadable].
   Future<CalendarFile?> choose();
+
+  /// The same for a file of any kind.
+  Future<CalendarFile?> chooseAny();
 
   /// Saves the file where the person wants it, or where the browser does.
   Future<SaveOutcome> save(CalendarFile file);

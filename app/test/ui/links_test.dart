@@ -13,7 +13,7 @@ List<MethodCall> _answerForAndroid({required bool isOpened}) {
   final calls = <MethodCall>[];
   final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   messenger.setMockMethodCallHandler(platformChannel, (call) async {
-    if (call.method != 'openLink' && call.method != 'openPlace') return null;
+    if (call.method != 'openWebsite' && call.method != 'openPlace') return null;
     calls.add(call);
     return isOpened;
   });
@@ -45,7 +45,7 @@ void main() {
     expect(calls, isEmpty);
 
     await tapOn(tester, find.text('Open link'));
-    expect(calls.single.method, 'openLink');
+    expect(calls.single.method, 'openWebsite');
     expect(calls.single.arguments, {'address': 'https://meet.example.com/grandma'});
   });
 

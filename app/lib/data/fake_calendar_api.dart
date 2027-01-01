@@ -6,6 +6,7 @@ import 'days.dart';
 import 'demo_events.dart';
 import 'demo_kevin.dart';
 import 'demo_files.dart';
+import 'demo_guests.dart';
 import 'demo_google.dart';
 import 'demo_series.dart';
 import 'demo_shares.dart';
@@ -41,6 +42,10 @@ class FakeCalendarApi implements CalendarApi {
   final _deletedEvents = <String, Event>{};
   late final _tasks = demoTasksAround(dayOf(_now().toLocal()));
   final _finishedTasks = <DayTask>[];
+
+  /// The last deleted first.
+  final _trash = <DeletedEvent>[];
+
   late final _series = DemoSeries(_events);
 
   /// The tests turn this on to see what the app does away from home.
@@ -51,6 +56,9 @@ class FakeCalendarApi implements CalendarApi {
   }
 
   final _shares = DemoShares();
+
+  /// The files at events, by id.
+  final _files = <String, CalendarFile>{};
 
   /// Where each calendar of the demo's Google went.
   final _googleTargets = <String, String>{};
@@ -212,6 +220,20 @@ class FakeCalendarApi implements CalendarApi {
   @override
   Future<CalendarFile> exportAll() async =>
       throw const CalendarRefused('The demo can only export one calendar at a time.');
+
+  @override
+  Future<Attachment> uploadFile(CalendarFile file) async {
+    _checkHome();
+    final id = 'f_${newEventId()}';
+    _files[id] = file;
+    return Attachment(id: id, name: file.name, size: file.bytes.length);
+  }
+
+  @override
+  Future<CalendarFile> downloadFile(Attachment attachment) async {
+    _checkHome();
+    return _files[attachment.id]!;
+  }
 
   @override
   Future<Calendar> changeCalendar(String calendarId, Map<String, Object?> changes) {
@@ -386,7 +408,8 @@ class FakeCalendarApi implements CalendarApi {
     return occurrences;
   }
 
-  Instance _instanceOf(Event event, String? seriesId) => Instance(
+  /// [isWhole] is for a series in the trash, which is not one of its occurrences.
+  Instance _instanceOf(Event event, String? seriesId, {bool isWhole = false}) => Instance(
     eventId: event.id,
     calendarId: event.calendarId,
     title: event.title,
@@ -398,9 +421,11 @@ class FakeCalendarApi implements CalendarApi {
     status: event.status,
     busy: event.busy,
     seriesId: seriesId,
-    recurrenceId: event.rrule == null ? event.recurrenceId : event.start,
+    recurrenceId: event.rrule == null || isWhole ? event.recurrenceId : event.start,
     reminders: event.reminders,
     detailsHidden: event.detailsHidden,
+    myAnswer: event.myAnswer,
+    kind: event.kind,
   );
 
   DateTime _toMoment(String clockTime, String? timeZone) {
@@ -418,7 +443,7 @@ class FakeCalendarApi implements CalendarApi {
   @override
   Future<Event> createEvent(Event event, {required String key}) async {
     _checkHome();
-    return _events[event.id] = event;
+    return _events[event.id] = noteDemoGuests(event);
   }
 
   @override
@@ -431,27 +456,116 @@ class FakeCalendarApi implements CalendarApi {
   }) async {
     _checkHome();
     final event = _events[eventId]!;
-    if (scope != null) return _series.change(event, scope, changes);
+    if (scope != null) {
+      final changed = noteDemoGuests(_series.change(event, scope, changes));
+      return _events[changed.id] = changed;
+    }
     final nextRevision = {'revision': event.revision + 1};
-    return _events[eventId] = Event.fromJson({...event.toJson(), ...changes, ...nextRevision});
+    final changed = Event.fromJson({...event.toJson(), ...changes, ...nextRevision});
+    return _events[eventId] = noteDemoGuests(changed);
+  }
+
+  @override
+  Future<int> sendInvitations(String eventId) async {
+    _checkHome();
+    final event = _events[eventId];
+    if (event != null) _events[eventId] = tellDemoGuests(event);
+    return 0;
+  }
+
+  @override
+  Future<bool> answerInvitation(String eventId, Answer answer, {String? note}) async {
+    _checkHome();
+    _events[eventId] = answerDemoInvitation(_events[eventId]!, answer);
+    return true;
+  }
+
+  @override
+  Future<List<Guest>> contacts() async {
+    _checkHome();
+    return demoContacts;
+  }
+
+  @override
+  Future<List<BusyPerson>> busyTimes(
+    List<String> addresses,
+    DateTime firstDay,
+    DateTime dayAfter, {
+    String? withoutEventId,
+  }) async {
+    _checkHome();
+    final offset = Duration(minutes: _offsetOf(_settings.timeZone));
+    final ownAddress = guestOf(demoMe).address;
+    final ownTimes = [
+      for (final instance in await instances(firstDay, dayAfter))
+        if (instance.busy && (instance.seriesId ?? instance.eventId) != withoutEventId)
+          BusyTime(instance.start, instance.end),
+    ];
+    final homeAddresses = [for (final person in demoHousehold) guestOf(person).address];
+    final people = <BusyPerson>[];
+    for (final address in addresses) {
+      final isAtHome = homeAddresses.contains(address);
+      var times = const <BusyTime>[];
+      if (address == ownAddress) times = ownTimes;
+      if (isAtHome) times = listDemoBusyTimes(address, firstDay, dayAfter, offset);
+      final isKnown = isAtHome || address == ownAddress;
+      people.add(BusyPerson(address: address, isKnown: isKnown, times: times));
+    }
+    return people;
   }
 
   @override
   Future<void> deleteEvent(String eventId, {EventScope? scope, required String key}) async {
     _checkHome();
     if (scope != null && scope.covers != RepeatScope.all) {
-      _series.delete(_events[eventId]!, scope);
+      final series = _events[eventId]!;
+      _series.delete(series, scope);
+      if (scope.covers == RepeatScope.one) {
+        _putInTrash(_instanceOf(series.occurrence(scope.recurrenceId), eventId));
+      }
       return;
     }
     final event = _events.remove(eventId);
-    if (event != null) _deletedEvents[eventId] = event;
+    if (event == null) return;
+    _deletedEvents[eventId] = event;
+    _putInTrash(_instanceOf(event, event.rrule == null ? event.seriesId : eventId, isWhole: true));
   }
 
   @override
   Future<Event> restoreEvent(String eventId, {String? recurrenceId, required String key}) async {
     _checkHome();
+    _takeFromTrash(eventId, recurrenceId);
     if (recurrenceId != null) return _series.restore(_events[eventId]!, recurrenceId);
-    return _events[eventId] = _deletedEvents.remove(eventId)!;
+    // An Undo can have brought it back already.
+    return _events[eventId] = _deletedEvents.remove(eventId) ?? _events[eventId]!;
+  }
+
+  void _putInTrash(Instance instance) =>
+      _trash.insert(0, DeletedEvent(deletedAt: _now().toUtc(), instance: instance));
+
+  void _takeFromTrash(String eventId, String? recurrenceId) =>
+      _trash.removeWhere((it) => it.instance.eventId == eventId && it.recurrenceId == recurrenceId);
+
+  @override
+  Future<List<DeletedEvent>> trash() async {
+    _checkHome();
+    // One occurrence can't come back while its series is deleted too.
+    return [
+      for (final it in _trash)
+        if (it.recurrenceId == null || _events.containsKey(it.instance.eventId)) it,
+    ];
+  }
+
+  @override
+  Future<void> removeFromTrash(String eventId, {String? recurrenceId}) async {
+    _checkHome();
+    _takeFromTrash(eventId, recurrenceId);
+  }
+
+  @override
+  Future<void> emptyTrash() async {
+    _checkHome();
+    _trash.clear();
   }
 
   @override

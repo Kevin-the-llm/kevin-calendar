@@ -89,6 +89,29 @@ check_stranger_gets_no_login() {
   fi
 }
 
+# Shows both widgets with what the test gave them, and looks for its words. They
+# need a moment to load, so it looks a few times.
+check_widgets() {
+  local app_id="io.github.kevin_the_llm.kevincalendar"
+  local screen="/sdcard/widgets.xml"
+  local this_month words_on_screen try
+  # The demo lives in Paris.
+  this_month=$(LC_ALL=C TZ=Europe/Paris date "+%B %Y")
+  "$adb" -s "$phone_serial" shell appwidget grantbind --package "$app_id" --user 0
+  "$adb" -s "$phone_serial" shell am start -W -n "$app_id/.WidgetTestActivity"
+  for try in 1 2 3 4 5 6; do
+    sleep 5
+    "$adb" -s "$phone_serial" shell uiautomator dump "$screen" > /dev/null || true
+    words_on_screen=$("$adb" -s "$phone_serial" shell cat "$screen" || true)
+    if grep -q "All day, Family" <<< "$words_on_screen" && grep -q "$this_month" <<< "$words_on_screen"; then
+      echo "Both widgets show the calendar."
+      return
+    fi
+  done
+  echo "The widgets do not show the calendar. They show: $words_on_screen" >&2
+  exit 1
+}
+
 main() {
   cd "$(dirname "$0")/.."
   if [ ! -f app/integration_test/qa_test.dart ]; then
@@ -109,10 +132,12 @@ main() {
   # With all permissions, so that Android asks nothing during the test.
   "$adb" -s "$phone_serial" install -g build/app/outputs/flutter-apk/app-debug.apk
   check_stranger_gets_no_login
-  if ! flutter test integration_test/qa_test.dart --device-id "$phone_serial"; then
+  # The app stays, because the widgets show what the test gave them.
+  if ! flutter test integration_test/qa_test.dart --no-uninstall --device-id "$phone_serial"; then
     print_phone_log
     exit 1
   fi
+  check_widgets
 }
 
 main "$@"
