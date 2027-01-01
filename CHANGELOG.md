@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.32.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.31.0...v0.32.0) (2027-01-01)
+
+
+### Features
+
+* open links and places, suggest titles and follow your time zone ([#96](https://github.com/Kevin-the-llm/kevin-calendar/issues/96)) ([bf99bac](https://github.com/Kevin-the-llm/kevin-calendar/commit/bf99bac49846a1eb482eaed0e1109110849263d9))
+
 ## [0.31.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.30.0...v0.31.0) (2027-01-01)
 
 
