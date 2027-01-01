@@ -301,6 +301,9 @@ Future<void> _seeEveryView(WidgetTester tester) async {
   await _waitFor(tester, find.text('Call Grandma'));
 }
 
+Future<void> _goToToday(WidgetTester tester) =>
+    _tapWhenShown(tester, _hasDrawer() ? find.byTooltip('Go to today') : find.text('Today'));
+
 /// A phone has the year under its pull-down month.
 Future<void> _openTheYearOnPhone(WidgetTester tester) async {
   await _tapWhenShown(tester, find.byIcon(Icons.keyboard_arrow_down));
@@ -351,6 +354,9 @@ Future<void> _formatADescription(WidgetTester tester) async {
 
 /// Invites someone at home, looks for a time that suits them, and tells them.
 Future<void> _inviteSomeone(WidgetTester tester) async {
+  // Late in the evening the event of the steps before is on tomorrow, and the
+  // schedule stays there.
+  await _goToToday(tester);
   await _tapWhenShown(tester, find.text('Call Grandma'));
   await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.edit_outlined));
   await _type(tester, find.widgetWithText(TextField, 'Add guests'), 'sam');
@@ -447,7 +453,7 @@ Future<void> _searchForAnEvent(WidgetTester tester) async {
   await _tapWhenShown(tester, find.byTooltip('Close'));
   await _tapWhenShown(tester, find.byTooltip('Close the search'));
   await _waitUntilGone(tester, find.byTooltip('Close the search'));
-  await _tapWhenShown(tester, _hasDrawer() ? find.byTooltip('Go to today') : find.text('Today'));
+  await _goToToday(tester);
   await _waitFor(tester, find.text('Call Grandma'));
 }
 
