@@ -377,7 +377,7 @@ Future<void> _syncWithOtherApps(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('Sync with other calendar apps'));
   await _tapWhenShown(tester, find.text('Make a password'));
   await _waitFor(tester, find.byType(AlertDialog));
-  await tester.enterText(find.byType(TextField).last, 'Thunderbird');
+  await _type(tester, find.byType(TextField).last, 'Thunderbird');
   await _tapWhenShown(tester, find.text('Make password'));
   await _waitFor(tester, find.text('demo-only-opens-nothing'));
   await _tapWhenShown(tester, find.byTooltip('Remove Thunderbird'));
