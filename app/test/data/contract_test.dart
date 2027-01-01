@@ -187,6 +187,31 @@ void main() {
     expect(Event.fromJson(example).toJson(), example);
   });
 
+  test('Event reads its guests', () {
+    final event = Event.fromJson(_readExample('Event'));
+
+    expect((event.guests.first.name, event.guests.first.answer), ('Sam', Answer.accepted));
+    expect(
+      (event.guests.last.shownName, event.guests.last.isOptional),
+      ('robin@example.org', true),
+    );
+    expect((event.organizer!.isMe, event.guestsToTell), (true, 1));
+  });
+
+  test('Contacts reads its example', () {
+    final contacts = readList(_readExample('Contacts')['contacts'], Guest.fromJson);
+
+    expect((contacts.single.address, contacts.single.name), ('robin@example.org', 'Robin'));
+  });
+
+  test('BusyTimes reads its example', () {
+    final people = readList(_readExample('BusyTimes')['people'], BusyPerson.fromJson);
+
+    expect(people.first.times.single.start, DateTime.utc(2027, 1, 4, 8));
+    expect(people.last.isKnown, isFalse);
+    expect(people.last.times, isEmpty);
+  });
+
   test('Instance reads a day and a moment', () {
     final examples = _readExample('InstanceList')['instances'] as List;
     final [christmas, flight, sync] = [

@@ -3,11 +3,13 @@
 import dataclasses
 import json
 
+from ..birthdays import BIRTHDAY, fits_birthday
 from ..ical.alarms import MARK
 from ..ical.colours import OWN_COLOUR_PROPERTY, read_colour
 from ..ical.files import find_uid, read_calendar
+from ..ical.guests import without_people
 from ..ical.parts import NotACalendar
-from ..ical.reader import CannotRead, EventReader
+from ..ical.reader import KIND_PROPERTY, CannotRead, EventReader
 from ..repeats import is_by_rule
 from .importer import ImportTarget, find_main, make_uid, read_group
 
@@ -101,11 +103,21 @@ class DavWriter:
         self.importer.write_group(user_id, target, old_row, group)
         # The same file can still come in again by an import, as after a change in this app.
         content_key = self.events.origins.find_content_key(group.event_id)
+        extra = self._without_known_guests(group)
         self.events.origins.write(
-            group.event_id, make_uid(main_block), content_key, group.main.extra, exported_uid=find_uid(main_block))
+            group.event_id, make_uid(main_block), content_key, extra, exported_uid=find_uid(main_block))
+        self.events.guests.note_import(user_id, group.event_id, extra)
         # The importer doesn't when only the details changed that this app doesn't show.
         self.events.instances.write(group.event_id)
         return group.event_id
+
+    def _without_known_guests(self, group):
+        """Returns the other lines of the event. Kevin calendar sends the invitations
+        of an event that is organized here, so its own list of guests counts."""
+        invitation = self.events.guests.find_invitation(group.event_id)
+        if invitation is not None and invitation.organizer_id is not None:
+            return without_people(group.main.extra)
+        return group.main.extra
 
     def _list_old_events(self, user_id, old_row):
         """Returns {recurrence id: event} for a series, which itself is under None.
@@ -182,17 +194,25 @@ def _read_one_event(content):
 
 def _keep_unsaid(group, old_events):
     """Keeps an event private, and its colour, when the app's file doesn't mention
-    them: some apps drop what they don't know, and others could read it then."""
+    them: some apps drop what they don't know, and others could read it then. A
+    birthday stays one too."""
     for read_event in (group.main, *group.occurrences):
         old_event = old_events.get(read_event.recurrence_id) or old_events.get(None)
         if old_event is None:
             continue
-        kept_fields = {}
+        # A day that the app changes by itself gets the files of its series.
+        kept_fields = {"attachments": old_event.attachments}
         if "CLASS" not in read_event.names:
             kept_fields["visibility"] = old_event.visibility
         if "COLOR" not in read_event.names or _lost_its_mix(read_event, old_event):
             kept_fields["colour"] = old_event.colour
         read_event.event = dataclasses.replace(read_event.event, **kept_fields)
+    old_main = old_events.get(None)
+    if old_main is not None and old_main.kind == BIRTHDAY and KIND_PROPERTY not in group.main.names:
+        birthday = dataclasses.replace(group.main.event, kind=BIRTHDAY, birth_year=old_main.birth_year)
+        # The app can have given it a clock time, or another rule.
+        if fits_birthday(birthday):
+            group.main.event = birthday
 
 
 def _lost_its_mix(read_event, old_event):

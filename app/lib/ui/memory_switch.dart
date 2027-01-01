@@ -67,7 +67,8 @@ class _MemorySwitchState extends State<MemorySwitch> {
         const SizedBox(height: 8),
         const SmallText(
           'Kevin reads your coming events on your home server, remembers what matters, and '
-          'reminds you in the Kevin app of what to bring or prepare.',
+          'reminds you in the Kevin app of what to bring or prepare. There he can also look up '
+          'your events when you ask.',
         ),
         const SizedBox(height: 24),
       ],

@@ -4,14 +4,16 @@ import '../data/calendar_data.dart';
 import '../data/days.dart';
 import '../data/event_draft.dart';
 import '../platform/kevin_tasks.dart';
+import 'birthday_editor.dart';
 import 'dates.dart';
 import 'editor_rows.dart';
 import 'event_editor.dart';
-import 'event_or_task.dart';
 import 'kevin_help.dart';
 import 'look.dart';
+import 'new_kind.dart';
 import 'pickers.dart';
 import 'popover.dart';
+import 'title_suggestions.dart';
 import 'widgets.dart';
 
 /// Asks only for a title, for an event or a task at the time that was tapped: next to
@@ -137,6 +139,18 @@ class _QuickCreateState extends State<QuickCreate> {
     _showEditor(help: KevinHelp.typed(sentence, read));
   }
 
+  /// A birthday has a page of its own, because it asks for other things.
+  void _pickKind(NewKind kind) {
+    if (kind != NewKind.birthday) {
+      setState(() => _isTask = kind == NewKind.task);
+      return;
+    }
+    _draft.title = _title.text;
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    openNewBirthday(navigator.context, widget.data, _draft);
+  }
+
   void _openEditor() {
     _draft.title = _title.text;
     _showEditor();
@@ -155,18 +169,17 @@ class _QuickCreateState extends State<QuickCreate> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (widget.data.canAddTasks || _isTask)
-          EventOrTask(isTask: _isTask, onChanged: (isTask) => setState(() => _isTask = isTask)),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: TextField(
-            controller: _title,
-            autofocus: true,
-            textCapitalization: TextCapitalization.sentences,
-            onSubmitted: (_) => _save(),
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-            decoration: const InputDecoration(hintText: 'Add a title'),
-          ),
+        NewKindPicker(
+          picked: _isTask ? NewKind.task : NewKind.event,
+          offersTask: widget.data.canAddTasks || _isTask,
+          onChanged: _pickKind,
+        ),
+        TitleSuggestions(
+          data: widget.data,
+          controller: _title,
+          // They come from events.
+          isOn: !_isTask,
+          field: _buildTitle(),
         ),
         if (_isTask) ..._buildTaskRows() else ..._buildEventRows(),
         Padding(
@@ -187,6 +200,20 @@ class _QuickCreateState extends State<QuickCreate> {
       ],
     );
   }
+
+  Widget _buildTitle() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+    child: TextField(
+      controller: _title,
+      autofocus: true,
+      // A click on a suggestion takes a browser's focus away for a moment.
+      selectAllOnFocus: false,
+      textCapitalization: TextCapitalization.sentences,
+      onSubmitted: (_) => _save(),
+      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+      decoration: const InputDecoration(hintText: 'Add a title'),
+    ),
+  );
 
   List<Widget> _buildEventRows() => [
     if (widget.data.settings.kevin) FillInRow(isReading: _isReading, onTap: _fillIn),

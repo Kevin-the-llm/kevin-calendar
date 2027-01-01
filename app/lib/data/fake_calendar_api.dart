@@ -7,6 +7,7 @@ import 'days.dart';
 import 'demo_events.dart';
 import 'demo_kevin.dart';
 import 'demo_files.dart';
+import 'demo_guests.dart';
 import 'demo_google.dart';
 import 'demo_series.dart';
 import 'demo_shares.dart';
@@ -56,6 +57,9 @@ class FakeCalendarApi implements CalendarApi {
   }
 
   final _shares = DemoShares();
+
+  /// The files at events, by id.
+  final _files = <String, CalendarFile>{};
 
   /// Where each calendar of the demo's Google went.
   final _googleTargets = <String, String>{};
@@ -217,6 +221,20 @@ class FakeCalendarApi implements CalendarApi {
   @override
   Future<CalendarFile> exportAll() async =>
       throw const CalendarRefused('The demo can only export one calendar at a time.');
+
+  @override
+  Future<Attachment> uploadFile(CalendarFile file) async {
+    _checkHome();
+    final id = 'f_${newEventId()}';
+    _files[id] = file;
+    return Attachment(id: id, name: file.name, size: file.bytes.length);
+  }
+
+  @override
+  Future<CalendarFile> downloadFile(Attachment attachment) async {
+    _checkHome();
+    return _files[attachment.id]!;
+  }
 
   @override
   Future<Calendar> changeCalendar(String calendarId, Map<String, Object?> changes) {
@@ -432,6 +450,8 @@ class FakeCalendarApi implements CalendarApi {
     recurrenceId: event.rrule == null || isWhole ? event.recurrenceId : event.start,
     reminders: event.reminders,
     detailsHidden: event.detailsHidden,
+    myAnswer: event.myAnswer,
+    kind: event.kind,
   );
 
   DateTime _toMoment(String clockTime, String? timeZone) {
@@ -449,7 +469,7 @@ class FakeCalendarApi implements CalendarApi {
   @override
   Future<Event> createEvent(Event event, {required String key}) async {
     _checkHome();
-    return _events[event.id] = event;
+    return _events[event.id] = noteDemoGuests(event);
   }
 
   @override
@@ -462,9 +482,62 @@ class FakeCalendarApi implements CalendarApi {
   }) async {
     _checkHome();
     final event = _events[eventId]!;
-    if (scope != null) return _series.change(event, scope, changes);
+    if (scope != null) {
+      final changed = noteDemoGuests(_series.change(event, scope, changes));
+      return _events[changed.id] = changed;
+    }
     final nextRevision = {'revision': event.revision + 1};
-    return _events[eventId] = Event.fromJson({...event.toJson(), ...changes, ...nextRevision});
+    final changed = Event.fromJson({...event.toJson(), ...changes, ...nextRevision});
+    return _events[eventId] = noteDemoGuests(changed);
+  }
+
+  @override
+  Future<int> sendInvitations(String eventId) async {
+    _checkHome();
+    final event = _events[eventId];
+    if (event != null) _events[eventId] = tellDemoGuests(event);
+    return 0;
+  }
+
+  @override
+  Future<bool> answerInvitation(String eventId, Answer answer, {String? note}) async {
+    _checkHome();
+    _events[eventId] = answerDemoInvitation(_events[eventId]!, answer);
+    return true;
+  }
+
+  @override
+  Future<List<Guest>> contacts() async {
+    _checkHome();
+    return demoContacts;
+  }
+
+  @override
+  Future<List<BusyPerson>> busyTimes(
+    List<String> addresses,
+    DateTime firstDay,
+    DateTime dayAfter, {
+    String? withoutEventId,
+  }) async {
+    _checkHome();
+    final offset = Duration(minutes: _offsetOf(_settings.timeZone));
+    final ownAddress = guestOf(demoMe).address;
+    final ownTimes = [
+      for (final instance in await instances(firstDay, dayAfter))
+        if (instance.busy && (instance.seriesId ?? instance.eventId) != withoutEventId)
+          BusyTime(instance.start, instance.end),
+    ];
+    final homeAddresses = [for (final person in demoHousehold) guestOf(person).address];
+    final people = <BusyPerson>[];
+    for (final address in addresses) {
+      final isAtHome = homeAddresses.contains(address);
+      var times = const <BusyTime>[];
+      if (address == ownAddress) times = ownTimes;
+      if (isAtHome) times = listDemoBusyTimes(address, firstDay, dayAfter, offset);
+      final isKnown = isAtHome || address == ownAddress;
+      people.add(BusyPerson(address: address, isKnown: isKnown, times: times));
+    }
+    return people;
   }
 
   @override

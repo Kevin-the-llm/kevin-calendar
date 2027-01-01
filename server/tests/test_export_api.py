@@ -54,6 +54,9 @@ class ExportTest(ImportTestCase):
             str(uuid.uuid4()), title="Yoga", all_day=True, start="2027-05-03", end="2027-05-04", time_zone=None,
             rrule="FREQ=MONTHLY;BYDAY=1MO;UNTIL=20270801")
         self.make_event(
+            str(uuid.uuid4()), title="Mia's birthday", kind="birthday", birth_year=1990, all_day=True,
+            start="1990-03-14", end="1990-03-15", time_zone=None, rrule="FREQ=YEARLY")
+        self.make_event(
             str(uuid.uuid4()), title="Mixed", start="2027-05-04T10:00", end="2027-05-04T11:00", colour="#C2185B")
         self.assert_copy_is_the_same()
 

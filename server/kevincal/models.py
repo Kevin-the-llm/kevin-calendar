@@ -71,10 +71,17 @@ class Event:
     description: str = ""
     location: str = ""
     colour: str | None = None
+
+    # Each is {"id", "name", "size"}. The files themselves are in store/files.py.
+    attachments: tuple = ()
     busy: bool = True
     visibility: str = "default"
     status: str = "confirmed"
     revision: int = 1
+
+    # "event" or "birthday", see birthdays.py. birth_year is None when nobody knows it.
+    kind: str = "event"
+    birth_year: int | None = None
 
     # A series has a rule. exdates holds its deleted occurrences and rdates those
     # that an imported one has beside the rule. The API has neither.
@@ -85,3 +92,24 @@ class Event:
     # Only for an occurrence that was changed by itself.
     series_id: str | None = None
     recurrence_id: str | None = None
+
+
+@dataclasses.dataclass(frozen=True)
+class Guest:
+    """Someone who is invited to an event, as in shared/api/openapi.yaml."""
+
+    address: str
+    name: str = ""
+    is_optional: bool = False
+    answer: str = "needs_action"
+
+    # What they wrote with their answer.
+    note: str = ""
+
+
+@dataclasses.dataclass(frozen=True)
+class Organizer:
+    """Who invites people to an event."""
+
+    address: str
+    name: str = ""

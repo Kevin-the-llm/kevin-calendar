@@ -5,6 +5,7 @@ import datetime
 import re
 import zoneinfo
 
+from ..birthdays import BIRTHDAY, fits_birthday
 from ..models import Event
 from ..repeats import MOST_WITHIN_DAYS, is_cut_off, read_time, write_time
 from ..times import ONE_DAY, utc_to_clock
@@ -30,11 +31,14 @@ FILE_TIME = re.compile(r"(\d{8})(?:T(\d{6})(Z?))?")
 # For an event that has occurrences beside the first one, but no rule.
 RULE_FOR_ONCE = "FREQ=DAILY;COUNT=1"
 
+# Only our own files say that an event is a birthday.
+KIND_PROPERTY = "X-KEVIN-KIND"
+
 # Every other property is kept as it is, for the export.
 KNOWN_PROPERTIES = {
     "UID", "DTSTAMP", "LAST-MODIFIED", "SEQUENCE", "DTSTART", "DTEND", "DURATION", "RECURRENCE-ID",
     "RRULE", "RDATE", "EXDATE", "SUMMARY", "DESCRIPTION", "LOCATION", "STATUS", "CLASS", "TRANSP",
-    "COLOR", OWN_COLOUR_PROPERTY, "X-KEVIN-REMINDERS",
+    "COLOR", OWN_COLOUR_PROPERTY, "X-KEVIN-REMINDERS", KIND_PROPERTY, "X-KEVIN-BIRTH-YEAR",
 }
 
 STATUSES = {"TENTATIVE": "tentative", "CANCELLED": "cancelled"}
@@ -101,7 +105,7 @@ class EventReader:
         elif series is not None:
             recurrence_id = self._name_occurrence(found["RECURRENCE-ID"], series)
         if series is None:
-            event = self._read_repeats(event, lines, extra, notes)
+            event = _read_kind(self._read_repeats(event, lines, extra, notes), found)
         reminders = read_reminders(found.get("X-KEVIN-REMINDERS"), alarm_blocks, event, notes, self.read_moment)
         return ReadEvent(event, reminders, extra, notes, recurrence_id, frozenset(found))
 
@@ -297,6 +301,16 @@ def _read_choices(found):
         "status": STATUSES.get(_word_of(found, "STATUS"), "confirmed"),
         "visibility": VISIBILITIES.get(_word_of(found, "CLASS"), "default"),
     }
+
+
+def _read_kind(event, found):
+    """Returns the event as a birthday, if the file says so and it can be one."""
+    if _word_of(found, KIND_PROPERTY) != BIRTHDAY.upper():
+        return event
+    year = _word_of(found, "X-KEVIN-BIRTH-YEAR")
+    has_year = re.fullmatch("[0-9]{4}", year) is not None and int(year) >= FIRST_YEAR
+    birthday = dataclasses.replace(event, kind=BIRTHDAY, birth_year=int(year) if has_year else None)
+    return birthday if fits_birthday(birthday) else event
 
 
 def _word_of(found, name):

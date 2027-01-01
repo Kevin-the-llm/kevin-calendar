@@ -1,0 +1,9 @@
+{
+  "can_email": true,
+  "contacts": [
+    {
+      "address": "robin@example.org",
+      "name": "Robin"
+    }
+  ]
+}

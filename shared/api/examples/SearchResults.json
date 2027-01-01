@@ -14,7 +14,9 @@
       "series_id": "7c2e9d14-5b3f-4f0a-9e61-2d8a4b7c1f55",
       "recurrence_id": "2026-12-28T10:00",
       "reminders": null,
-      "details_hidden": false
+      "details_hidden": false,
+      "my_answer": null,
+      "kind": "event"
     }
   ],
   "earlier": [
@@ -32,7 +34,9 @@
       "series_id": null,
       "recurrence_id": null,
       "reminders": null,
-      "details_hidden": false
+      "details_hidden": false,
+      "my_answer": null,
+      "kind": "event"
     }
   ]
 }

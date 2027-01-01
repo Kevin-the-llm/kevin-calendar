@@ -18,6 +18,9 @@ class _FakePicker implements FilePicker {
   Future<CalendarFile?> choose() async => file;
 
   @override
+  Future<CalendarFile?> chooseAny() async => CalendarFile('Tickets.pdf', utf8.encode('Row 4'));
+
+  @override
   Future<SaveOutcome> save(CalendarFile file) async {
     saved.add(file);
     return SaveOutcome.saved;

@@ -13,6 +13,7 @@ import android.util.Log
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import java.util.TimeZone
 import java.util.concurrent.Executors
 import kotlin.concurrent.thread
 import org.json.JSONObject
@@ -26,6 +27,7 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
     private val vault = Vault(context)
     private val sealedBox = SealedBox(context)
     private val reminders = Reminders(context)
+    private val homeWidgets = HomeWidgets(context)
     private val notices = Notices(context)
     private val channel = MethodChannel(messenger, CHANNEL)
 
@@ -43,6 +45,12 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
     fun openEvent(eventId: String, start: Long) {
         channel.invokeMethod("openEvent", mapOf("event_id" to eventId, "start" to start))
     }
+
+    /** Opens a day, like 2026-12-25. */
+    fun openDay(day: String) = channel.invokeMethod("openDay", day)
+
+    /** Opens the editor for a new event. */
+    fun createEvent() = channel.invokeMethod("createEvent", null)
 
     /** Opens the editor for an event from Kevin Email. [link] is what comes after
      * "kevincalendar:" in its address. */
@@ -91,11 +99,16 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
                 SyncJob.stop(context)
                 reminders.clear()
                 sealedBox.clear()
+                homeWidgets.draw()
                 null
             }
             "planReminders" -> answerFromDisk(result) {
                 reminders.plan(remindersIn(call))
                 SyncJob.start(context)
+                null
+            }
+            "showOnWidgets" -> answerFromDisk(result) {
+                homeWidgets.show(call.argument<String>("calendar")!!)
                 null
             }
             // Only the QA test asks this.
@@ -115,6 +128,9 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
             "chooseFile" -> chooseFile(result)
             "saveFile" -> saveFile(call, result)
             "openKevinTasks" -> result.success(openKevinTasks(call.argument<String>("website")))
+            "openWebsite" -> result.success(openWebsite(call.argument<String>("address")!!))
+            "openPlace" -> result.success(openPlace(call.argument<String>("place")!!))
+            "timeZone" -> result.success(describeTimeZone())
             "tellKevinTasks" -> {
                 tellKevinTasks()
                 result.success(null)
@@ -127,12 +143,28 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
     /** Opens the app if this phone has it, and else its website. Answers whether
      * one of them opened. */
     private fun openKevinTasks(website: String?): Boolean {
-        val screen = activity ?: return false
         var intent = context.packageManager.getLaunchIntentForPackage(KEVIN_TASKS)
         if (intent == null && website != null) {
             intent = Intent(Intent.ACTION_VIEW, Uri.parse(website))
         }
-        if (intent == null) return false
+        return intent != null && openScreen(intent)
+    }
+
+    /** Opens a web address in the browser, or in the app that owns the site.
+     * Another kind of address could start any app on the phone. */
+    private fun openWebsite(address: String): Boolean {
+        val link = Uri.parse(address)
+        if (link.scheme != "https" && link.scheme != "http") return false
+        return openScreen(Intent(Intent.ACTION_VIEW, link).addCategory(Intent.CATEGORY_BROWSABLE))
+    }
+
+    /** Lets the phone's maps app look for a place. */
+    private fun openPlace(place: String): Boolean =
+        openScreen(Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=" + Uri.encode(place))))
+
+    /** Opens a screen of another app. Answers whether there is one. */
+    private fun openScreen(intent: Intent): Boolean {
+        val screen = activity ?: return false
         return try {
             screen.startActivity(intent)
             true
@@ -199,6 +231,14 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
         return mapOf(
             "app_version" to (app.versionName ?: "unknown"),
             "platform" to "android ${Build.VERSION.RELEASE} ${Build.MODEL}",
+        )
+    }
+
+    private fun describeTimeZone(): Map<String, Any> {
+        val timeZone = TimeZone.getDefault()
+        return mapOf(
+            "name" to timeZone.id,
+            "offset_milliseconds" to timeZone.getOffset(System.currentTimeMillis()),
         )
     }
 

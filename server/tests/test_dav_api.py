@@ -212,10 +212,57 @@ class WriteTest(DavTestCase):
                 self.assertEqual(answer.status, 204)
                 self.assertEqual(self.call_ok("GET", f"/v1/events/{LUNCH_ID}")["colour"], colour)
 
+    def test_a_birthday_stays_one_when_an_app_drops_our_lines(self):
+        self.make_event(
+            title="Robin", kind="birthday", birth_year=1990, all_day=True, start="1990-01-05", end="1990-01-06",
+            time_zone=None, rrule="FREQ=YEARLY")
+        content, _etag = self.read(LUNCH_NAME)
+        lines = [line for line in content.splitlines() if not line.startswith("X-KEVIN")]
+        changed_content = "\r\n".join(lines).replace("SUMMARY:Robin", "SUMMARY:Robin B")
+        self.assertEqual(self.dav("PUT", self.folder + LUNCH_NAME, changed_content.encode()).status, 204)
+        event = self.call_ok("GET", f"/v1/events/{LUNCH_ID}")
+        self.assertEqual((event["title"], event["kind"], event["birth_year"]), ("Robin B", "birthday", 1990))
+
+    def test_files_stay_at_an_event_and_at_a_day_that_an_app_changes(self):
+        uploaded = self.call_ok("POST", "/v1/files", {"file": base64.b64encode(b"ticket").decode()})
+        ticket = {"id": uploaded["id"], "name": "Ticket.pdf", "size": uploaded["size"]}
+        self.put("club.ics", CLUB)
+        club = self.find_club()
+        self.call_ok("PATCH", f"/v1/events/{club['id']}", {"base_revision": 1, "attachments": [ticket]})
+        self.put("club.ics", CLUB, CLUB_LATER, status=204)
+        self.assertEqual(self.find_club()["attachments"], [ticket])
+        [later] = [it for it in self.list_club() if it["title"] == "Club, later"]
+        self.assertEqual(self.call_ok("GET", f"/v1/events/{later['event_id']}")["attachments"], [ticket])
+
     def test_other_apps_see_the_mixed_colour_of_a_calendar(self):
         calendar_id = self.call_ok("POST", "/v1/calendars", {"name": "Work", "colour": "#FF2968"})["id"]
         [calendar] = self.dav("PROPFIND", f"/dav/calendars/{calendar_id}/", Depth="0").by_path().values()
         self.assertEqual(calendar.findtext(".//ic:calendar-color", namespaces=NAMESPACES), "#FF2968FF")
+
+    def test_guests_are_in_the_event_once_and_a_change_to_them_is_seen(self):
+        self.make_event(guests=[{"address": "robin@example.org", "name": "Robin"}])
+        _changes, token = self.sync()
+        content, etag = self.read(LUNCH_NAME)
+        answer = self.dav("PUT", self.folder + LUNCH_NAME, content.encode(), If_Match=etag)
+        self.assertEqual(answer.status, 204)
+        content, etag = self.read(LUNCH_NAME)
+        self.assertEqual((content.count("ATTENDEE"), content.count("ORGANIZER")), (1, 1))
+        event = self.call_ok("GET", f"/v1/events/{LUNCH_ID}")
+        self.call_ok("PATCH", f"/v1/events/{LUNCH_ID}", {
+            "base_revision": event["revision"], "guests": [{"address": "kim@example.org", "name": "Kim"}]})
+        new_content, new_etag = self.read(LUNCH_NAME)
+        self.assertNotEqual(new_etag, etag)
+        self.assertNotIn("robin@", new_content)
+        self.assertEqual(self.sync(token)[0], {LUNCH_NAME: "changed"})
+
+    def test_an_invitation_from_another_app_can_be_answered(self):
+        people = (
+            "ORGANIZER;CN=Robin:mailto:robin@example.org\n"
+            "ATTENDEE;PARTSTAT=ACCEPTED:mailto:alex@example.com\n")
+        self.put("dinner.ics", DINNER + people)
+        [dinner] = self.call_ok("GET", "/v1/instances?from=2027-01-01&to=2027-02-01")["instances"]
+        event = self.call_ok("GET", f"/v1/events/{dinner['event_id']}")
+        self.assertEqual(event["my_answer"], "accepted")
 
     def test_a_series_comes_with_its_changed_occurrences(self):
         self.put("club.ics", CLUB, CLUB_LATER)

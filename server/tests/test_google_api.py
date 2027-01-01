@@ -51,6 +51,11 @@ OFFICE = {
     "id": "office", "iCalUID": "office@google.com", "eventType": "workingLocation", "summary": "Office",
     "start": {"date": "2027-01-05"}, "end": {"date": "2027-01-06"},
 }
+BIRTHDAY = {
+    "id": "birthday", "iCalUID": "birthday@google.com", "eventType": "birthday", "summary": "Mia's birthday",
+    "start": {"date": "2024-02-29"}, "end": {"date": "2024-03-01"},
+    "recurrence": ["RRULE:FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=-1"], "transparency": "transparent",
+}
 ALL_EVENTS = [LUNCH, AWAY, SYNC, MOVED_SYNC, DELETED_SYNC, OFFICE]
 
 
@@ -205,6 +210,12 @@ class GoogleApiTest(ImportTestCase):
         self.assertEqual(self.list_starts("Sync"), ["2027-01-04T08:00:00Z", "2027-01-25T08:00:00Z"])
         self.assertEqual(self.list_starts("Sync (later)"), ["2027-01-11T13:00:00Z"])
         self.assertEqual(self.get_by_title("Sync")["reminders"], [])
+
+    def test_a_birthday_stays_one(self):
+        self.google.events = [BIRTHDAY]
+        self.import_google()
+        event = self.get_by_title("Mia's birthday")
+        self.assertEqual((event["kind"], event["birth_year"]), ("birthday", None))
 
     def test_working_locations_stay_out(self):
         self.import_google()

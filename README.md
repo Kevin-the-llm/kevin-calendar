@@ -10,11 +10,17 @@ signing out signs out all of them
 ([kevin-shared-login](https://github.com/kevin-the-llm/kevin-shared-login)).
 
 - **Your days.** Schedule, day, 3 days, week, month and year. Events can repeat, be
-  dragged, and be found by their words. Deleted ones stay in the trash for 30 days.
-  Every screen works with a keyboard and a screen reader.
+  dragged, and be found by their words. Links and places open with a tap, past titles
+  are suggested, and the app asks before it follows you to another time zone. Deleted
+  events stay in the trash for 30 days. Birthdays come back every year, with the age if
+  you know the year. Every screen works with a keyboard and a screen reader.
+- **Files.** An event can have files, like tickets, of up to 10 MB each.
 - **Away from home.** The Android app shows its own sealed copy, takes changes, and
   sends them when it is back. It reminds you with the app closed, without any push
   service.
+- **On your home screen.** The Android app has two widgets: your coming days in a list,
+  and a whole month. They work with the app closed. Tap an event, a day or the plus to
+  open it in the app.
 - **Your calendars.** Bring them in from Google with one tap on Android, or from other
   apps as files, and take them out as files. Subscribe to a calendar from a link, or
   to a country's holidays.
@@ -22,14 +28,15 @@ signing out signs out all of them
   home, your open tasks are drawn between your events. You can add, finish and
   reschedule them here too. Everything else about a task is in Kevin Tasks.
 - **Sharing.** People at home can share calendars, and each chooses who sees what.
+- **Guests.** Invite people at home, or anyone with an email address when you have
+  [Kevin Email](https://github.com/kevin-the-llm/kevin-email). Answer invitations with
+  yes, maybe or no, and find a time at which everyone at home is free.
 - **Kevin.** He fills in an event from a sentence, and answers questions about your
   days, on your own model. He only writes words. You save. If you turn on Kevin's
   memory, he also reads your coming events and reminds you of what to bring.
 
 Other calendar apps, like Apple Calendar, Thunderbird and DAVx5, can read and change
 the same calendars (CalDAV, see below).
-
-Not there yet: inviting guests, and finding a time that suits everyone.
 
 To run it at home, use the [kevin-deploy](https://github.com/kevin-the-llm/kevin-deploy)
 chart (`calendar.enabled`). The app comes from the
@@ -68,6 +75,8 @@ Every setting is an environment variable.
 | `KEVINCAL_INBOX_URL`, `KEVINCAL_INBOX_SECRET` | Optional: kevin-server's inbox, and the secret its services share (`MCP_TRUSTED_SECRET`). Then each person can turn on Kevin's memory, and he gets their coming events. `https://`, or `http://` to a Service inside the cluster |
 | `KEVINCAL_TASKS_URL`, `KEVINCAL_TASKS_SECRET` | Optional: Kevin Tasks' service, and the secret that Kevin's services share (`MCP_TRUSTED_SECRET`). Then each person sees their own open tasks between their events, and can change them. `https://`, or `http://` to a Service inside the cluster |
 | `KEVINCAL_TASKS_WEBSITE` | Optional: the `https://` address of Kevin Tasks' web app, for "Open in Kevin Tasks" in a browser |
+| `KEVINCAL_MAIL_URL` | Optional: Kevin Email's service, to invite people who don't live here. It sends from the mailbox of the person who invites. `https://`, or `http://` to a Service inside the cluster |
+| `KEVINCAL_SERVICE_SECRET` | Optional: the secret that Kevin's services share (`MCP_TRUSTED_SECRET`). Then Kevin Email can hand over the invitations and answers that come by mail |
 | `KEVINCAL_GOOGLE_CLIENT_ID`, `KEVINCAL_GOOGLE_CLIENT_SECRET` | Optional: this server's web client at Google, for "Import from Google" (see below). Without both, the app has no such import |
 | `KEVINCAL_DEBUG_DIR` | Where the app's debug reports are kept, default `debug-reports` next to the store's file |
 | `KEVINCAL_VPN_NETS` | Your VPN's client networks, so the app can say how it connected |
@@ -165,7 +174,8 @@ them:
 
 Both QA checks run the steps in `app/integration_test/qa_test.dart`. A pull
 request that adds a screen adds a step for it there. They use the app's demo, so
-no server is started for them.
+no server is started for them. `qa-phone` then also shows the widgets, and looks for the
+demo's events in them.
 
 Keep the job ids as they are, or the check names stop matching the rulesets in
 `.github/rulesets/`.

@@ -13,9 +13,11 @@ from .feeds.subscriber import Subscriber
 from .google.access import GoogleCodeExchange
 from .google.client import GoogleCalendarClient
 from .housekeeping import Housekeeping
+from .invitations.services import make_invitation_services
 from .kevin.choose import EventChooser
 from .kevin.client import LibreChatKevin
 from .kevin.service import CalendarKevin
+from .kevin_mail import KevinMail
 from .kevin_tasks import KevinTasks
 from .logjson import log
 from .memory.inbox import Inbox
@@ -24,6 +26,7 @@ from .memory.reporter import PlanReporter
 from .metrics import Registry
 from .store.answers import AnswerStore
 from .store.app_passwords import AppPasswordStore
+from .store.busy_times import BusyTimes
 from .store.calendars import CalendarStore
 from .store.changes import ChangeStore
 from .store.crypto import Keyring
@@ -34,6 +37,7 @@ from .store.debug_reports import DebugReportStore
 from .store.events import EventStore
 from .store.exporter import Exporter
 from .store.feed_tokens import FeedTokenStore
+from .store.files import FileStore
 from .store.google_links import GoogleLinkStore
 from .store.importer import Importer
 from .store.people import PeopleStore
@@ -106,6 +110,15 @@ def make_kevin_tasks(environment):
     return KevinTasks(url, secret, website, open_without_redirects(ca_file))
 
 
+def make_kevin_mail(environment):
+    """Makes what sends invitations, or returns None without Kevin Email."""
+    url = environment.get("KEVINCAL_MAIL_URL")
+    if not url:
+        return None
+    ca_file = environment.get("KEVINCAL_CA_FILE") or None
+    return KevinMail(url, open_without_redirects(ca_file))
+
+
 def find_debug_folder(environment):
     """Returns where debug reports go: next to the store, if nothing else is set."""
     store_folder = Path(environment.get("KEVINCAL_DB", DEFAULT_DATABASE)).parent
@@ -150,6 +163,7 @@ def make_services(environment):
         exporter=exporter,
         subscriptions=subscriptions,
         subscriber=Subscriber(calendars, subscriptions, importer, make_fetcher(environment), metrics),
+        files=FileStore(database, calendars, events),
         feed_tokens=FeedTokenStore(database, changes, calendars),
         app_passwords=AppPasswordStore(database),
         dav_objects=dav_objects,
@@ -163,6 +177,10 @@ def make_services(environment):
         plan_reporter=PlanReporter(
             make_inbox(environment), auth, people, changes, plans, ReportedPlanStore(database)),
         kevin_tasks=make_kevin_tasks(environment),
+        invitations=make_invitation_services(
+            auth, database, calendars, events, importer, exporter, people, make_kevin_mail(environment)),
+        busy_times=BusyTimes(calendars, events, people),
+        service_secret=environment.get("KEVINCAL_SERVICE_SECRET") or None,
         debug_reports=DebugReportStore(find_debug_folder(environment)),
         metrics=metrics,
         vpn_networks=parse_networks(environment.get("KEVINCAL_VPN_NETS", DEFAULT_VPN_NETWORKS)))
@@ -178,7 +196,8 @@ def main():
     threading.Thread(target=metrics_server.serve_forever, daemon=True).start()
 
     housekeeping = Housekeeping(
-        services.events, services.trash, services.changes, services.answers, services.dav_objects)
+        services.events, services.trash, services.files, services.changes, services.answers,
+        services.dav_objects)
     housekeeping.start()
     services.subscriber.start()
     services.plan_reporter.start()

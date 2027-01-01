@@ -60,12 +60,14 @@ class DavObjectStore:
         rows_by_object = {}
         for row in rows:
             rows_by_object.setdefault(row["series_id"] or row["id"], []).append(row)
+        guest_parts = self._list_guest_parts(list(rows_by_object))
         names = self._list_names(list(rows_by_object))
         view = _describe_view(calendar)
         objects = []
         for row in rows:
             if row["series_id"] is None and row["deleted_at"] is None:
-                tag = _make_tag(view, rows_by_object[row["id"]], own_reminders)
+                tag = _make_tag(
+                    view, rows_by_object[row["id"]], own_reminders, guest_parts.get(row["id"], []))
                 objects.append(DavObject(row["id"], names[row["id"]], tag))
         return objects
 
@@ -140,6 +142,24 @@ class DavObjectStore:
         series_ids = {row["id"]: row["series_id"] for row in rows}
         return sorted({series_ids.get(event_id, event_id) for event_id in event_ids})
 
+    def _list_guest_parts(self, event_ids):
+        """Returns {event id: texts} that change with the guests who were invited here.
+
+        What they were sent isn't in it, because other apps don't see that."""
+        rows = self.database.rows(
+            "SELECT event_id, address_key, position, is_removed, data FROM guests "
+            "WHERE event_id IN (SELECT value FROM json_each(?)) ORDER BY event_id, position, address_key",
+            (json.dumps(event_ids),))
+        parts = {}
+        for row in rows:
+            parts.setdefault(row["event_id"], []).append(f"guest={tuple(row)!r}")
+        organizer_rows = self.database.rows(
+            "SELECT event_id, organizer_id FROM invitations WHERE organizer_id IS NOT NULL "
+            "AND event_id IN (SELECT value FROM json_each(?))", (json.dumps(event_ids),))
+        for row in organizer_rows:
+            parts.setdefault(row["event_id"], []).append(f"organizer={row['organizer_id']}")
+        return parts
+
     def _list_names(self, event_ids):
         """Returns {event id: name}. What this app made is called by its id."""
         names = {event_id: event_id + NAME_ENDING for event_id in event_ids}
@@ -167,11 +187,11 @@ def _describe_view(calendar):
     return json.dumps([FORMAT_VERSION, calendar.role, calendar.reminders, calendar.reminders_all_day])
 
 
-def _make_tag(view, rows, own_reminders):
+def _make_tag(view, rows, own_reminders, guest_parts):
     """Returns the tag of an event. rows also has its changed occurrences.
 
     Nothing is decrypted for it, because an app asks for all tags of a calendar."""
-    parts = [view]
+    parts = [view, *guest_parts]
     for row in rows:
         for column in row.keys():
             if column not in COLUMNS_WITHOUT_MEANING:

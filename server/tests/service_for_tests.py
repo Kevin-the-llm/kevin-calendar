@@ -10,6 +10,7 @@ from kevincal.api.connection import DEFAULT_VPN_NETWORKS, parse_networks
 from kevincal.api.server import Services, make_api_server
 from kevincal.feeds.subscriber import Subscriber
 from kevincal.housekeeping import Housekeeping
+from kevincal.invitations.services import make_invitation_services
 from kevincal.kevin.choose import EventChooser
 from kevincal.kevin.service import CalendarKevin
 from kevincal.memory.plans import PlanFinder
@@ -18,6 +19,7 @@ from kevincal.metrics import Registry
 from kevincal.models import Person
 from kevincal.store.answers import AnswerStore
 from kevincal.store.app_passwords import AppPasswordStore
+from kevincal.store.busy_times import BusyTimes
 from kevincal.store.calendars import CalendarStore
 from kevincal.store.changes import ChangeStore
 from kevincal.store.crypto import Keyring
@@ -28,6 +30,7 @@ from kevincal.store.debug_reports import DebugReportStore
 from kevincal.store.events import EventStore
 from kevincal.store.exporter import Exporter
 from kevincal.store.feed_tokens import FeedTokenStore
+from kevincal.store.files import FileStore
 from kevincal.store.google_links import GoogleLinkStore
 from kevincal.store.importer import Importer
 from kevincal.store.people import PeopleStore
@@ -37,6 +40,7 @@ from kevincal.store.shares import ShareStore
 from kevincal.store.subscriptions import SubscriptionStore
 from kevincal.store.trash import TrashStore
 
+SERVICE_SECRET = "s3cret"
 STORE_KEY = bytes(range(32))
 ALEX = Person(user_id_for("alex@example.com"), "Alex")
 SAM = Person(user_id_for("sam@example.com"), "Sam")
@@ -62,7 +66,8 @@ def run_housekeeping(service):
     """Does what the service does by itself once a day."""
     services = service.services
     Housekeeping(
-        services.events, services.trash, services.changes, services.answers, services.dav_objects).run_once()
+        services.events, services.trash, services.files, services.changes, services.answers,
+        services.dav_objects).run_once()
 
 
 def make_database():
@@ -73,7 +78,7 @@ def make_database():
 class ServiceForTests:
     """The real API over an empty store, on a free port."""
 
-    def __init__(self, test_case):
+    def __init__(self, test_case, kevin_mail=None):
         self.auth = FakeAuth()
         self.database = make_database()
         changes = ChangeStore(self.database)
@@ -101,6 +106,7 @@ class ServiceForTests:
             exporter=exporter,
             subscriptions=subscriptions,
             subscriber=Subscriber(calendars, subscriptions, importer, fetcher=None, metrics=metrics),
+            files=FileStore(self.database, calendars, events),
             feed_tokens=FeedTokenStore(self.database, changes, calendars),
             app_passwords=AppPasswordStore(self.database),
             dav_objects=dav_objects,
@@ -114,6 +120,10 @@ class ServiceForTests:
             plan_reporter=PlanReporter(
                 None, self.auth, people, changes, plans, ReportedPlanStore(self.database)),
             kevin_tasks=None,
+            invitations=make_invitation_services(
+                self.auth, self.database, calendars, events, importer, exporter, people, kevin_mail),
+            busy_times=BusyTimes(calendars, events, people),
+            service_secret=SERVICE_SECRET,
             debug_reports=DebugReportStore(debug_folder.name),
             metrics=metrics,
             vpn_networks=parse_networks(DEFAULT_VPN_NETWORKS))

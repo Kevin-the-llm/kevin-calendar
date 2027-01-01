@@ -7,6 +7,7 @@ import functools
 from icalendar import Timezone
 from icalendar.parser import Contentline
 
+from ..birthdays import BIRTHDAY
 from ..models import Calendar, Event
 from ..repeats import read_time
 from ..times import format_utc
@@ -35,6 +36,9 @@ class FileEvent:
     extra: list
     series: Event | None = None
 
+    # For an invitation. An export counts the event's changes.
+    sequence: int | None = None
+
 
 def write_calendar(calendar: Calendar, file_events, now):
     """Returns the bytes of a file with these events in it. now is a UTC datetime."""
@@ -55,6 +59,19 @@ def write_object(file_events, now):
     """Returns the bytes of a file with one event and its changed occurrences, as
     CalDAV wants it. now is a UTC datetime."""
     lines = ["BEGIN:VCALENDAR", f"PRODID:{PRODUCT}", "VERSION:2.0", "CALSCALE:GREGORIAN"]
+    return _write_file(lines, file_events, now)
+
+
+def write_invitation(method, file_events, now):
+    """Returns the bytes of a message about these events, like a REQUEST. It says
+    nothing about the calendar that they are in."""
+    lines = [
+        "BEGIN:VCALENDAR",
+        f"PRODID:{PRODUCT}",
+        "VERSION:2.0",
+        "CALSCALE:GREGORIAN",
+        f"METHOD:{method}",
+    ]
     return _write_file(lines, file_events, now)
 
 
@@ -98,12 +115,13 @@ def _list_zones(file_events):
 def _write_event(file_event, now):
     """Returns the lines of one event."""
     event = file_event.event
+    sequence = event.revision - 1 if file_event.sequence is None else file_event.sequence
     lines = [
         "BEGIN:VEVENT",
         f"UID:{write_text(file_event.uid)}",
         f"DTSTAMP:{_shorten_time(format_utc(now))}",
         # Other apps take a file's event for a newer one when this went up.
-        f"SEQUENCE:{event.revision - 1}",
+        f"SEQUENCE:{sequence}",
         _write_time("DTSTART", event.start, event.time_zone),
         _write_time("DTEND", event.end, event.end_time_zone or event.time_zone),
         f"SUMMARY:{write_text(event.title)}",
@@ -124,6 +142,10 @@ def _write_event(file_event, now):
         lines.append(f"LOCATION:{write_text(event.location)}")
     if event.colour is not None:
         lines += write_colour(event.colour)
+    if event.kind == BIRTHDAY:
+        lines.append(f"X-KEVIN-KIND:{BIRTHDAY.upper()}")
+    if event.birth_year is not None:
+        lines.append(f"X-KEVIN-BIRTH-YEAR:{event.birth_year}")
     if event.visibility != "default":
         lines.append(f"CLASS:{event.visibility.upper()}")
     for text in file_event.extra:

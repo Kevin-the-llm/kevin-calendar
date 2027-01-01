@@ -1,4 +1,4 @@
-"""The calls that take and give calendar files."""
+"""The calls that take and give files: calendars, and what is attached to events."""
 
 import base64
 import binascii
@@ -8,6 +8,7 @@ import re
 import zipfile
 
 from ..ical.files import UnreadableFile, open_file
+from ..store.files import NoRoomForFile
 from . import validate
 from .errors import ApiError, bad_request
 from .file_answer import CALENDAR_TYPE, FileAnswer
@@ -91,6 +92,24 @@ def get_export_of_all(request):
     return 200, FileAnswer(packed.getvalue(), "application/zip", "Kevin calendars.zip")
 
 
+def post_file(request):
+    """POST /v1/files"""
+    body = validate.json_object(request.read_json(MOST_BODY_BYTES))
+    content = _read_file(body.get("file"))
+    try:
+        file_id = request.services.files.add(request.person.id, content)
+    except NoRoomForFile:
+        raise ApiError(413, "Your files take all the space that there is. Delete some first.") from None
+    return 201, {"id": file_id, "size": len(content)}
+
+
+def get_file(request):
+    """GET /v1/files/{id}"""
+    content = request.services.files.read(request.person.id, request.path_values["id"])
+    # Never as what it is: a browser must save it, and not run a page in it.
+    return 200, FileAnswer(content, "application/octet-stream", "file")
+
+
 def _safe_name(name):
     """Returns a calendar's name as the name of a file."""
     return UNSAFE_IN_NAMES.sub("_", name).strip(". ") or "Calendar"
@@ -98,6 +117,8 @@ def _safe_name(name):
 
 ROUTES = [
     ("POST", "/v1/import", post_import),
+    ("POST", "/v1/files", post_file),
+    ("GET", "/v1/files/{id}", get_file),
     ("GET", "/v1/export.zip", get_export_of_all),
     ("GET", "/v1/calendars/{id}/export.ics", get_export),
 ]
