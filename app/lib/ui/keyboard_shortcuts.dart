@@ -12,6 +12,7 @@ class KeyboardShortcuts extends StatefulWidget {
     super.key,
     required this.actions,
     required this.onUndo,
+    required this.onPrint,
     required this.child,
   });
 
@@ -19,6 +20,9 @@ class KeyboardShortcuts extends StatefulWidget {
 
   /// For Ctrl+Z too, or Cmd+Z on a Mac.
   final VoidCallback onUndo;
+
+  /// For Ctrl+P, or Cmd+P on a Mac. The browser would print only what it sees.
+  final VoidCallback onPrint;
   final Widget child;
 
   @override
@@ -49,6 +53,10 @@ class _KeyboardShortcutsState extends State<KeyboardShortcuts> {
     if (keyboard.isAltPressed) return false;
     var key = event.logicalKey;
     if (hasControl) {
+      if (key == LogicalKeyboardKey.keyP) {
+        widget.onPrint();
+        return true;
+      }
       if (key != LogicalKeyboardKey.keyZ) return false;
       widget.onUndo();
       return true;
@@ -87,6 +95,7 @@ const _help = [
   ('Delete', 'Delete the open event'),
   ('Ctrl+S', 'Save the event'),
   ('z or Ctrl+Z', 'Undo, while it is offered'),
+  ('Ctrl+P', 'Print the days on the screen'),
   ('r', 'Load again'),
   ('s', 'Settings'),
   ('+', 'Add a calendar'),

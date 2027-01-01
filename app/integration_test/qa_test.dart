@@ -12,6 +12,7 @@ import 'package:kevincalendar/data/calendar_file.dart';
 import 'package:kevincalendar/main.dart' as app;
 import 'package:kevincalendar/platform/channel.dart';
 import 'package:kevincalendar/platform/file_picker.dart';
+import 'package:kevincalendar/platform/printer.dart';
 import 'package:kevincalendar/platform/reminder_watch.dart';
 import 'package:kevincalendar/ui/app.dart';
 import 'package:kevincalendar/ui/ask_kevin.dart';
@@ -385,6 +386,31 @@ Future<void> _chooseDarkTheme(WidgetTester tester) async {
   await _leaveSettings(tester);
 }
 
+/// The real print window would stay over the app, out of a test's reach.
+class _PrinterForQa implements Printer {
+  String? printedHtml;
+
+  @override
+  Future<bool> printPage(String html, {required String title, required bool isWide}) async {
+    printedHtml = html;
+    return true;
+  }
+}
+
+/// Prints the days on the screen, from the drawer on a phone.
+Future<void> _printTheDays(WidgetTester tester) async {
+  final printerForQa = _PrinterForQa();
+  printer = printerForQa;
+  if (find.byType(WideTopBar).evaluate().isNotEmpty) {
+    await _tapWhenShown(tester, find.byTooltip('Print'));
+  } else {
+    await _openDrawer(tester);
+    await _tapWhenShown(tester, find.text('Print'));
+  }
+  await _waitUntil(tester, () => printerForQa.printedHtml != null, 'Nothing was printed');
+  await _waitUntilGone(tester, find.byType(Drawer));
+}
+
 /// Android's and the browser's own file windows are out of a test's reach.
 class _FilesForQa implements FilePicker {
   CalendarFile? saved;
@@ -528,6 +554,7 @@ void main() {
     await _addAReminder(tester);
     await _repeatAnEvent(tester);
     await _seeEveryView(tester);
+    await _printTheDays(tester);
     await _dragAnEvent(tester);
     await _searchForAnEvent(tester);
     await _askKevin(tester);

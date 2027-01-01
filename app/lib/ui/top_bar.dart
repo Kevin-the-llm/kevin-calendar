@@ -18,6 +18,7 @@ class WideTopBar extends StatelessWidget {
     required this.onStep,
     required this.onView,
     required this.onSearch,
+    required this.onPrint,
     required this.onKevin,
     required this.onSettings,
   });
@@ -38,6 +39,7 @@ class WideTopBar extends StatelessWidget {
   final ValueChanged<int> onStep;
   final ValueChanged<CalendarView> onView;
   final VoidCallback onSearch;
+  final VoidCallback onPrint;
 
   /// Shows or hides the questions to Kevin. Null when Kevin is off.
   final VoidCallback? onKevin;
@@ -76,6 +78,7 @@ class WideTopBar extends StatelessWidget {
           ),
         ),
         IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: onSearch),
+        IconButton(tooltip: 'Print', icon: const Icon(Icons.print_outlined), onPressed: onPrint),
         const SizedBox(width: 12),
         _ViewPicker(view: view, customDays: customDays, onView: onView),
         const SizedBox(width: 12),

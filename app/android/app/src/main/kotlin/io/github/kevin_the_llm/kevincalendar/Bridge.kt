@@ -25,6 +25,7 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
     private val sealedBox = SealedBox(context)
     private val reminders = Reminders(context)
     private val notices = Notices(context)
+    private val printer = PagePrinter()
     private val channel = MethodChannel(messenger, CHANNEL)
 
     val files = CalendarFiles(context)
@@ -106,6 +107,7 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
             "deviceFacts" -> answerFromDisk(result) { describeDevice() }
             "chooseFile" -> chooseFile(result)
             "saveFile" -> saveFile(call, result)
+            "printPage" -> printPage(call, result)
             "openKevinTasks" -> result.success(openKevinTasks(call.argument<String>("website")))
             "askGoogleForCode" -> askGoogleForCode(call, result)
             else -> result.notImplemented()
@@ -149,6 +151,20 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
                     true
                 }
             }
+        }
+    }
+
+    /** Answers whether the print window is open. */
+    private fun printPage(call: MethodCall, result: MethodChannel.Result) {
+        val screen = activity ?: return result.success(false)
+        val title = call.argument<String>("title")!!
+        val html = call.argument<String>("html")!!
+        val isWide = call.argument<Boolean>("isWide")!!
+        try {
+            printer.print(screen, title, html, isWide) { result.success(true) }
+        } catch (error: RuntimeException) {
+            // A phone can be without the part of Android that draws web pages.
+            answerFailure(result, error)
         }
     }
 

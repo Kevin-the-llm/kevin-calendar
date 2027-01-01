@@ -11,7 +11,7 @@ signing out signs out all of them
 
 - **Your days.** Schedule, day, 3 days, week, month and year. Events can repeat, be
   dragged, and be found by their words. Every screen works with a keyboard and a
-  screen reader.
+  screen reader. What is on the screen can be printed.
 - **Away from home.** The Android app shows its own sealed copy, takes changes, and
   sends them when it is back. It reminds you with the app closed, without any push
   service.
