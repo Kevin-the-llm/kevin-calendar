@@ -21,6 +21,7 @@ class Me {
     required this.household,
     this.offersFamily = false,
     this.googleClientId,
+    this.sendsEmail = false,
   });
 
   factory Me.fromJson(Map<String, Object?> json) {
@@ -33,6 +34,7 @@ class Me {
       household: household,
       offersFamily: json['offers_family'] as bool? ?? false,
       googleClientId: json['google_client_id'] as String?,
+      sendsEmail: json['sends_email'] as bool? ?? false,
     );
   }
 
@@ -46,6 +48,9 @@ class Me {
 
   /// Home's own client at Google. Null when home can't import from there.
   final String? googleClientId;
+
+  /// Whether home can send reminders by email.
+  final bool sendsEmail;
 }
 
 /// What a person may do with a calendar. The names are the API's.

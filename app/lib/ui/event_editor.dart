@@ -217,6 +217,7 @@ class _EventEditorState extends State<EventEditor> {
       }
       // They mean something else now.
       _draft.reminders = null;
+      _draft.emailReminders = null;
       _help?.unsure.removeAll([DraftPart.start, DraftPart.end]);
     });
   }
@@ -354,6 +355,7 @@ class _EventEditorState extends State<EventEditor> {
       ),
       _buildCalendar(),
       _buildReminders(),
+      if (widget.data.sendsEmail) _buildEmailReminders(),
       EditorText(
         icon: Icons.notes,
         hint: 'Add a description',
@@ -528,6 +530,18 @@ class _EventEditorState extends State<EventEditor> {
       allDay: _draft.allDay,
       timeWords: TimeWords.of(widget.data.settings.timeFormat),
       onChanged: (reminders) => setState(() => _draft.reminders = reminders),
+    );
+  }
+
+  Widget _buildEmailReminders() {
+    final calendar = _calendar;
+    final fromCalendar = _draft.allDay ? calendar?.allDayEmailReminders : calendar?.emailReminders;
+    return ReminderRows(
+      reminders: _draft.emailReminders ?? fromCalendar ?? const [],
+      allDay: _draft.allDay,
+      timeWords: TimeWords.of(widget.data.settings.timeFormat),
+      byEmail: true,
+      onChanged: (reminders) => setState(() => _draft.emailReminders = reminders),
     );
   }
 

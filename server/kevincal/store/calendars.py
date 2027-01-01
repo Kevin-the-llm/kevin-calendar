@@ -13,7 +13,7 @@ FIRST_CALENDAR_COLOUR = "indigo"
 
 SELECT_CALENDARS = (
     "SELECT calendars.id, kind, time_zone, calendars.data, role, colour, shown, position, reminders, "
-    "reminders_all_day, refresh_hours, refreshed_at, problem, subscriptions.data AS subscription_data, "
+    "reminders_all_day, email_reminders, email_reminders_all_day, refresh_hours, refreshed_at, problem, subscriptions.data AS subscription_data, "
     "feed_tokens.calendar_id IS NOT NULL AS has_secret_address, owner_id, people.data AS owner_data "
     "FROM calendars JOIN calendar_users ON calendar_users.calendar_id = calendars.id "
     "LEFT JOIN subscriptions ON subscriptions.calendar_id = calendars.id "
@@ -145,10 +145,15 @@ class CalendarStore:
             position = changes.get("position", calendar.position)
             reminders = changes.get("reminders", calendar.reminders)
             reminders_all_day = changes.get("reminders_all_day", calendar.reminders_all_day)
+            email_reminders = changes.get("email_reminders", calendar.email_reminders)
+            email_reminders_all_day = changes.get(
+                "email_reminders_all_day", calendar.email_reminders_all_day)
             self.database.execute(
                 "UPDATE calendar_users SET colour = ?, shown = ?, position = ?, reminders = ?, "
-                "reminders_all_day = ? WHERE calendar_id = ? AND user_id = ?",
+                "reminders_all_day = ?, email_reminders = ?, email_reminders_all_day = ? "
+                "WHERE calendar_id = ? AND user_id = ?",
                 (colour, shown, position, json.dumps(reminders), json.dumps(reminders_all_day),
+                 json.dumps(email_reminders), json.dumps(email_reminders_all_day),
                  calendar_id, user_id))
             self.changes.add_person(user_id)
         return self.get(user_id, calendar_id)
@@ -203,6 +208,8 @@ class CalendarStore:
             position=row["position"],
             reminders=json.loads(row["reminders"]),
             reminders_all_day=json.loads(row["reminders_all_day"]),
+            email_reminders=json.loads(row["email_reminders"]),
+            email_reminders_all_day=json.loads(row["email_reminders_all_day"]),
             subscription=describe_subscription(self.database, row),
             has_secret_address=bool(row["has_secret_address"]) and row["role"] == "owner")
 

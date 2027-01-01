@@ -185,6 +185,8 @@ class Calendar {
     this.position = 0,
     this.reminders = const [],
     this.allDayReminders = const [],
+    this.emailReminders = const [],
+    this.allDayEmailReminders = const [],
     this.subscription,
     this.hasSecretAddress = false,
   });
@@ -202,6 +204,8 @@ class Calendar {
     position: json['position'] as int,
     reminders: _readMinutes(json['reminders']) ?? const [],
     allDayReminders: _readMinutes(json['reminders_all_day']) ?? const [],
+    emailReminders: _readMinutes(json['email_reminders']) ?? const [],
+    allDayEmailReminders: _readMinutes(json['email_reminders_all_day']) ?? const [],
     subscription: _readSubscription(json['subscription']),
     // A copy on the phone can be from before there were any.
     hasSecretAddress: json['has_secret_address'] as bool? ?? false,
@@ -232,6 +236,9 @@ class Calendar {
   /// says otherwise. An all-day event starts at midnight.
   final List<int> reminders, allDayReminders;
 
+  /// The same for the reminders that home sends by email.
+  final List<int> emailReminders, allDayEmailReminders;
+
   /// Null for a calendar that people fill in here.
   final Subscription? subscription;
 
@@ -257,6 +264,8 @@ class Calendar {
     'position': position,
     'reminders': reminders,
     'reminders_all_day': allDayReminders,
+    'email_reminders': emailReminders,
+    'email_reminders_all_day': allDayEmailReminders,
     'subscription': subscription?.toJson(),
     'has_secret_address': hasSecretAddress,
   };
@@ -284,6 +293,7 @@ class Event {
     this.seriesId,
     this.recurrenceId,
     this.reminders,
+    this.emailReminders,
     this.detailsHidden = false,
   });
 
@@ -307,6 +317,7 @@ class Event {
     seriesId: json['series_id'] as String?,
     recurrenceId: json['recurrence_id'] as String?,
     reminders: _readMinutes(json['reminders']),
+    emailReminders: _readMinutes(json['email_reminders']),
     detailsHidden: json['details_hidden'] as bool? ?? false,
   );
 
@@ -345,6 +356,9 @@ class Event {
   /// those of its calendar.
   final List<int>? reminders;
 
+  /// The same for the reminders that home sends by email.
+  final List<int>? emailReminders;
+
   /// True when the person may only see when it is.
   final bool detailsHidden;
 
@@ -379,6 +393,7 @@ class Event {
     'series_id': seriesId,
     'recurrence_id': recurrenceId,
     'reminders': reminders,
+    'email_reminders': emailReminders,
     'details_hidden': detailsHidden,
   };
 }

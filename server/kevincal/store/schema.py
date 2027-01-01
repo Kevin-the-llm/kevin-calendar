@@ -223,4 +223,25 @@ MIGRATIONS = [
         user_id TEXT NOT NULL
     );
     """,
+    """
+    -- JSON: how many minutes before its events the person gets an email.
+    ALTER TABLE calendar_users ADD COLUMN email_reminders TEXT NOT NULL DEFAULT '[]';
+    ALTER TABLE calendar_users ADD COLUMN email_reminders_all_day TEXT NOT NULL DEFAULT '[]';
+
+    -- The same for one event, as in event_users.
+    CREATE TABLE event_emails (
+        event_id TEXT NOT NULL REFERENCES events (id) ON DELETE CASCADE,
+        user_id TEXT NOT NULL,
+        reminders TEXT NOT NULL,
+        PRIMARY KEY (event_id, user_id)
+    );
+
+    -- The emails of the last hours. due_at is in seconds.
+    CREATE TABLE sent_reminders (
+        user_id TEXT NOT NULL,
+        event_id TEXT NOT NULL,
+        due_at INTEGER NOT NULL,
+        PRIMARY KEY (user_id, event_id, due_at)
+    );
+    """,
 ]

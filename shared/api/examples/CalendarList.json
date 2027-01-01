@@ -18,6 +18,8 @@
         30
       ],
       "reminders_all_day": [],
+      "email_reminders": [],
+      "email_reminders_all_day": [],
       "subscription": null,
       "has_secret_address": false
     },
@@ -41,6 +43,10 @@
       "reminders_all_day": [
         420
       ],
+      "email_reminders": [],
+      "email_reminders_all_day": [
+        420
+      ],
       "subscription": null,
       "has_secret_address": true
     },
@@ -60,6 +66,8 @@
       "position": 2,
       "reminders": [],
       "reminders_all_day": [],
+      "email_reminders": [],
+      "email_reminders_all_day": [],
       "subscription": {
         "source": "France",
         "refresh_hours": 6,
@@ -84,6 +92,8 @@
       "position": 3,
       "reminders": [],
       "reminders_all_day": [],
+      "email_reminders": [],
+      "email_reminders_all_day": [],
       "subscription": {
         "source": "calendar.google.com",
         "refresh_hours": 12,
@@ -108,6 +118,8 @@
       "position": 4,
       "reminders": [],
       "reminders_all_day": [],
+      "email_reminders": [],
+      "email_reminders_all_day": [],
       "subscription": null,
       "has_secret_address": false
     }

@@ -40,6 +40,14 @@ def day_start_in_utc(day, time_zone):
     return clock_to_utc(f"{day}T00:00", time_zone)
 
 
+def moments_of_instance(instance, time_zone):
+    """Returns the start and end of an Instance of the API as UTC moments. A whole
+    day starts at the person's midnight."""
+    if not instance["all_day"]:
+        return instance["start"], instance["end"]
+    return day_start_in_utc(instance["start"], time_zone), day_start_in_utc(instance["end"], time_zone)
+
+
 def when_it_happens(event):
     """Returns an event's start and end: UTC moments, or days for all_day."""
     if event.all_day:

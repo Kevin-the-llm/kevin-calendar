@@ -24,6 +24,7 @@ class EventDraft {
     this.visibility = 'default',
     String? rrule,
     this.reminders,
+    this.emailReminders,
   }) : _pickedRule = rrule,
        _pickedRuleOn = start;
 
@@ -45,6 +46,7 @@ class EventDraft {
       visibility: event.visibility,
       rrule: event.rrule,
       reminders: event.reminders,
+      emailReminders: event.emailReminders,
     );
   }
 
@@ -73,6 +75,9 @@ class EventDraft {
 
   /// The person's own reminders, or null for those of the calendar.
   List<int>? reminders;
+
+  /// The same for the reminders that home sends by email.
+  List<int>? emailReminders;
 
   /// How it repeats, as the API writes it, or null. "Every Monday" becomes
   /// "every Tuesday" when the start moves to a Tuesday.
@@ -211,6 +216,7 @@ class EventDraft {
     visibility: visibility,
     rrule: rrule,
     reminders: reminders,
+    emailReminders: emailReminders,
   );
 
   /// The fields that differ from [event], by their API names.

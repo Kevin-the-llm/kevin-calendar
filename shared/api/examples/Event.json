@@ -21,5 +21,8 @@
     180,
     1440
   ],
+  "email_reminders": [
+    1440
+  ],
   "details_hidden": false
 }

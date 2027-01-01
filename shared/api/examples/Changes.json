@@ -33,7 +33,9 @@
       "reminders": [
         30
       ],
-      "reminders_all_day": []
+      "reminders_all_day": [],
+      "email_reminders": [],
+      "email_reminders_all_day": []
     },
     {
       "id": "c_family",
@@ -53,6 +55,10 @@
         30
       ],
       "reminders_all_day": [
+        420
+      ],
+      "email_reminders": [],
+      "email_reminders_all_day": [
         420
       ]
     }
@@ -92,6 +98,9 @@
       "recurrence_id": null,
       "reminders": [
         180,
+        1440
+      ],
+      "email_reminders": [
         1440
       ],
       "details_hidden": false

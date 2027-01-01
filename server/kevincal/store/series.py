@@ -50,13 +50,12 @@ class SeriesStore:
         """Changes what scope says. Returns the event that the change is in.
 
         recurrence_id can be None for all, and for an event that doesn't repeat.
-        own_changes holds "reminders" when the person changed theirs."""
+        own_changes holds the reminders that the person changed for themselves."""
         has_own_changes = bool(own_changes)
         with self.database.transaction():
             event = self._change_event(
                 user_id, series_id, base_revision, make_changed, scope, recurrence_id, has_own_changes)
-            if has_own_changes:
-                self.events.reminders.set(user_id, event.id, own_changes["reminders"])
+            self.events.change_mine(user_id, event.id, own_changes)
         return event
 
     def _change_event(
@@ -137,6 +136,7 @@ class SeriesStore:
         self._end_series(user_id, series_row, recurrence_id)
         self.events.write(new_series, field_revisions={}, author_id=author_id)
         self.events.reminders.copy(series.id, new_series.id)
+        self.events.email_reminders.copy(series.id, new_series.id)
         self.events.origins.copy_extra(series.id, new_series.id)
         self._change_occurrences(user_id, series, new_series, shift, first=recurrence_id)
         return new_series

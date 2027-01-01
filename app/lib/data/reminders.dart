@@ -1,6 +1,7 @@
 // When to remind the person of what. A phone sets its alarms from this, and an
 // open page its timers.
 import 'calendar_entry.dart';
+import 'models.dart';
 import 'zone_clock.dart';
 
 /// A calendar can remind up to four weeks before an event.
@@ -31,6 +32,13 @@ List<int> reminderMinutesOf(CalendarEntry entry) {
   final own = entry.instance.reminders;
   if (own != null) return own;
   return entry.instance.allDay ? entry.calendar.allDayReminders : entry.calendar.reminders;
+}
+
+/// When home sends the person an email about [event], in minutes before its start.
+List<int> emailReminderMinutesOf(Event event, Calendar calendar) {
+  final own = event.emailReminders;
+  if (own != null) return own;
+  return event.allDay ? calendar.allDayEmailReminders : calendar.emailReminders;
 }
 
 /// The reminders for [entry]. An all-day event starts at midnight on the

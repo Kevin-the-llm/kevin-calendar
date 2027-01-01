@@ -37,12 +37,12 @@ def post_event(request):
     """POST /v1/events"""
     body = request.read_json()
     new_event = validate.new_event(body)
-    own_reminders = validate.my_event_change(body).get("reminders")
+    own_changes = validate.my_event_change(body)
     events = request.services.events
     with request.services.database.transaction():
         event, is_new = events.create(request.person.id, new_event)
-        if is_new and own_reminders is not None:
-            events.reminders.set(request.person.id, event.id, own_reminders)
+        if is_new:
+            events.change_mine(request.person.id, event.id, own_changes)
     return 201 if is_new else 200, write_event(request, event)
 
 
@@ -107,7 +107,9 @@ def write_event(request, event):
     answer["details_hidden"] = not sees_details(role, event)
     del answer["exdates"]
     del answer["rdates"]
-    answer["reminders"] = request.services.events.reminders.get(request.person.id, event)
+    events = request.services.events
+    answer["reminders"] = events.reminders.get(request.person.id, event)
+    answer["email_reminders"] = events.email_reminders.get(request.person.id, event)
     return answer
 
 

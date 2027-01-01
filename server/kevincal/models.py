@@ -48,6 +48,8 @@ class Calendar:
     position: int
     reminders: list
     reminders_all_day: list
+    email_reminders: list
+    email_reminders_all_day: list
 
     # Where the events of a subscription come from, or None.
     subscription: dict | None = None

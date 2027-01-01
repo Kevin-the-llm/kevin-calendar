@@ -1,8 +1,10 @@
 // Reminders that an open page shows itself, and where a person picks them.
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kevincalendar/data/calendar_data.dart';
+import 'package:kevincalendar/data/fake_calendar_api.dart';
 import 'package:kevincalendar/platform/reminder_watch.dart';
 import 'package:kevincalendar/ui/calendar_screen.dart';
+import 'package:kevincalendar/ui/calendar_settings.dart';
 import 'package:kevincalendar/ui/look.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -22,6 +24,10 @@ class _RecordingRinger implements Ringer {
 
   List<String> get titles => [for (final reminder in plans.last) reminder.title];
 }
+
+/// The app asks home what it can do once someone sees the app.
+void _letPersonSeeApp(WidgetTester tester) =>
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 
 void main() {
   test('reminders are planned again when something changes, and only then', () async {
@@ -134,6 +140,48 @@ void main() {
 
     await tapOn(tester, find.text('Call Grandma'));
     expect(find.text('1 hour before\n3 days before'), findsOneWidget);
+  });
+
+  testWidgets('an event can remind by email', (tester) async {
+    _letPersonSeeApp(tester);
+    await openDemo(tester, phoneSize);
+    await tapOn(tester, find.text('Call Grandma'));
+    await tapOn(tester, find.byTooltip('Edit'));
+    await tapOn(tester, find.text('Add an email reminder'));
+    await tapOn(tester, find.text('1 day before'));
+    await tapOn(tester, find.text('Save'));
+
+    await tapOn(tester, find.text('Call Grandma'));
+    expect(find.text('30 minutes before'), findsOneWidget);
+    expect(find.text('1 day before'), findsOneWidget);
+  });
+
+  testWidgets('a calendar can send emails about its all-day events', (tester) async {
+    _letPersonSeeApp(tester);
+    await openDemo(tester, computerSize);
+    await tapOn(tester, find.byTooltip('Settings'));
+    await tapOn(tester, find.widgetWithText(InkWell, 'Family').last);
+
+    await tapOn(tester, find.text('Add an email reminder').last);
+    await tapOn(tester, find.text('The day before at 5:00 pm'));
+
+    expect(find.text('The day before at 5:00 pm'), findsOneWidget);
+    expect(find.byTooltip('Remove email reminder'), findsOneWidget);
+  });
+
+  testWidgets('a home without a mail account offers no emails', (tester) async {
+    final data = CalendarData(FakeCalendarApi()..sendsEmail = false, onSignInNeeded: () {});
+    await data.start();
+    final calendar = data.calendars.first;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: calendarTheme(Brightness.light),
+        home: CalendarSettingsScreen(data: data, calendarId: calendar.id),
+      ),
+    );
+
+    expect(find.text('Add a reminder'), findsWidgets);
+    expect(find.text('Add an email reminder'), findsNothing);
   });
 
   testWidgets('a calendar can remind of its all-day events', (tester) async {

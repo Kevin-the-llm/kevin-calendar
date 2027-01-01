@@ -24,6 +24,7 @@
       180,
       1440
     ],
+    "email_reminders": null,
     "details_hidden": false
   }
 }

@@ -216,15 +216,18 @@ Future<void> _pickView(WidgetTester tester, String view) async {
   }
 }
 
-/// Adds a reminder to an event.
+/// Adds a reminder to an event, and one by email.
 Future<void> _addAReminder(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('Post cards'));
   await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.edit_outlined));
   await _tapWhenShown(tester, find.text('Add a reminder'));
   await _tapWhenShown(tester, find.textContaining('The day before'));
+  await _tapWhenShown(tester, find.text('Add an email reminder'));
+  await _tapWhenShown(tester, find.textContaining('On the day'));
   await _save(tester);
   await _tapWhenShown(tester, find.text('Post cards'));
   await _waitFor(tester, find.textContaining('The day before'));
+  await _waitFor(tester, find.textContaining('On the day'));
   await _tapWhenShown(tester, find.byTooltip('Close'));
   await _waitUntilGone(tester, find.byTooltip('Close'));
 }

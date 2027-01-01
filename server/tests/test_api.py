@@ -52,7 +52,7 @@ class MeTest(ApiTestCase):
         _status, body = self.service.call("GET", "/v1/me")
         self.assertEqual(body, {
             "user": {"id": ALEX.id, "name": "Alex"}, "household": [], "offers_family": True,
-            "google_client_id": None})
+            "google_client_id": None, "sends_email": False})
         self.service.call("GET", "/v1/me", token="sam")
         _status, body = self.service.call("GET", "/v1/me")
         self.assertEqual(body["household"], [{"id": SAM.id, "name": "Sam"}])

@@ -88,6 +88,9 @@ class CalendarData extends ChangeNotifier {
   /// the first answer.
   String? googleClientId;
 
+  /// Whether home can send reminders by email.
+  bool sendsEmail = false;
+
   /// True after a call failed because home can't be reached.
   bool cantReachHome = false;
 
@@ -155,6 +158,7 @@ class CalendarData extends ChangeNotifier {
     final me = await api.me();
     offersFamily = me.offersFamily;
     googleClientId = me.googleClientId;
+    sendsEmail = me.sendsEmail;
   });
 
   /// Loads what changed at home. Also a new try after home could not be reached.

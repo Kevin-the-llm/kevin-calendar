@@ -12,6 +12,8 @@ from kevincal.feeds.subscriber import Subscriber
 from kevincal.housekeeping import Housekeeping
 from kevincal.kevin.choose import EventChooser
 from kevincal.kevin.service import CalendarKevin
+from kevincal.mail.finder import EmailReminderFinder
+from kevincal.mail.reminder_mailer import ReminderMailer
 from kevincal.memory.plans import PlanFinder
 from kevincal.memory.reporter import PlanReporter
 from kevincal.metrics import Registry
@@ -29,6 +31,7 @@ from kevincal.store.google_links import GoogleLinkStore
 from kevincal.store.importer import Importer
 from kevincal.store.people import PeopleStore
 from kevincal.store.reported_plans import ReportedPlanStore
+from kevincal.store.sent_reminders import SentReminderStore
 from kevincal.store.series import SeriesStore
 from kevincal.store.shares import ShareStore
 from kevincal.store.subscriptions import SubscriptionStore
@@ -102,6 +105,9 @@ class ServiceForTests:
             kevin=CalendarKevin(None, EventChooser(calendars, events), metrics),
             plan_reporter=PlanReporter(
                 None, self.auth, people, changes, plans, ReportedPlanStore(self.database)),
+            reminder_mailer=ReminderMailer(
+                None, self.auth, people, changes, EmailReminderFinder(calendars, events),
+                SentReminderStore(self.database)),
             kevin_tasks=None,
             debug_reports=DebugReportStore(debug_folder.name),
             metrics=metrics,

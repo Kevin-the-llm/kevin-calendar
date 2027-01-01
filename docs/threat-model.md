@@ -50,6 +50,12 @@ signed in, for the days on their screen. It passes on the titles, days and times
 keeps none of them. The secret for that lets this service speak for every person there
 too, so whoever takes over the service could read and change everyone's tasks.
 
+With a mail account in the settings, a person can ask for reminders by email. Such a mail
+leaves the home: it holds the title, time and place of the event and the name of its
+calendar, and both mail providers can read it. It holds no description. It only goes to
+the address that the person signs in with, and only says what that person may see. Nobody
+gets one without asking for it.
+
 ## Debug reports
 
 The app's log says what the app did, like `call path=/v1/sync status=200`, with stack

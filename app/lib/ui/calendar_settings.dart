@@ -99,10 +99,10 @@ class CalendarSettingsScreen extends StatelessWidget {
               ],
               const SizedBox(height: 24),
               const SettingsHeading('Reminders'),
-              EditorCard(rows: [_buildReminders(context, calendar, allDay: false)]),
+              EditorCard(rows: _buildReminders(context, calendar, allDay: false)),
               const SizedBox(height: 24),
               const SettingsHeading('Reminders for all-day events'),
-              EditorCard(rows: [_buildReminders(context, calendar, allDay: true)]),
+              EditorCard(rows: _buildReminders(context, calendar, allDay: true)),
               if (calendar.isOwn) ...[
                 const SizedBox(height: 24),
                 const SettingsHeading('For other calendar apps'),
@@ -134,15 +134,27 @@ class CalendarSettingsScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildReminders(BuildContext context, Calendar calendar, {required bool allDay}) {
-    final name = allDay ? 'reminders_all_day' : 'reminders';
-    return ReminderRows(
-      reminders: allDay ? calendar.allDayReminders : calendar.reminders,
-      allDay: allDay,
-      timeWords: TimeWords.of(data.settings.timeFormat),
-      onChanged: (reminders) =>
-          callHome(context, () => data.changeMyCalendar(calendar, {name: reminders})),
-    );
+  List<Widget> _buildReminders(BuildContext context, Calendar calendar, {required bool allDay}) {
+    final timeWords = TimeWords.of(data.settings.timeFormat);
+    final ending = allDay ? '_all_day' : '';
+    Future<void> change(String name, List<int> reminders) =>
+        callHome(context, () => data.changeMyCalendar(calendar, {'$name$ending': reminders}));
+    return [
+      ReminderRows(
+        reminders: allDay ? calendar.allDayReminders : calendar.reminders,
+        allDay: allDay,
+        timeWords: timeWords,
+        onChanged: (reminders) => change('reminders', reminders),
+      ),
+      if (data.sendsEmail)
+        ReminderRows(
+          reminders: allDay ? calendar.allDayEmailReminders : calendar.emailReminders,
+          allDay: allDay,
+          timeWords: timeWords,
+          byEmail: true,
+          onChanged: (reminders) => change('email_reminders', reminders),
+        ),
+    ];
   }
 
   Future<void> _change(BuildContext context, Calendar calendar, String name, Object value) =>

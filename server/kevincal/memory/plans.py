@@ -8,7 +8,7 @@ import datetime
 import zoneinfo
 
 from ..access import ROLES_THAT_WRITE
-from ..times import ONE_DAY, UTC_FORMAT, day_start_in_utc, format_utc
+from ..times import ONE_DAY, UTC_FORMAT, format_utc, moments_of_instance
 
 # Kevin gets ready for a plan some days ahead. Later ones are sent in time.
 DAYS_AHEAD = 60
@@ -57,7 +57,7 @@ class PlanFinder:
         for instance in instances:
             if instance["calendar_id"] not in calendar_ids or not _is_plan(instance):
                 continue
-            starts, ends = _find_moments(instance, time_zone)
+            starts, ends = moments_of_instance(instance, time_zone)
             if ends > format_utc(now):
                 plan_id = instance["series_id"] or instance["event_id"]
                 coming.setdefault(plan_id, []).append((starts, ends, instance))
@@ -132,14 +132,6 @@ def _is_plan(instance):
     """Returns whether an instance says what will happen."""
     is_cancelled = instance["status"] == "cancelled"
     return bool(instance["title"].strip()) and not instance["details_hidden"] and not is_cancelled
-
-
-def _find_moments(instance, time_zone):
-    """Returns the start and end as UTC moments. A whole day starts at the
-    person's midnight, which tells the inbox that it is one."""
-    if not instance["all_day"]:
-        return instance["start"], instance["end"]
-    return day_start_in_utc(instance["start"], time_zone), day_start_in_utc(instance["end"], time_zone)
 
 
 def _is_routine(times):

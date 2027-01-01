@@ -16,6 +16,7 @@ class ReminderRows extends StatelessWidget {
     required this.allDay,
     required this.timeWords,
     required this.onChanged,
+    this.byEmail = false,
   });
 
   /// In minutes before the start.
@@ -23,6 +24,11 @@ class ReminderRows extends StatelessWidget {
   final bool allDay;
   final TimeWords timeWords;
   final ValueChanged<List<int>> onChanged;
+
+  /// True for the reminders that home sends by email.
+  final bool byEmail;
+
+  IconData get _icon => byEmail ? Icons.mail_outline : Icons.notifications_none;
 
   void _add(int minutes) => onChanged({...reminders, minutes}.toList()..sort());
 
@@ -42,9 +48,9 @@ class ReminderRows extends StatelessWidget {
     children: [
       for (final (index, minutes) in reminders.indexed)
         EditorRow(
-          icon: index == 0 ? Icons.notifications_none : null,
+          icon: index == 0 ? _icon : null,
           trailing: IconButton(
-            tooltip: 'Remove reminder',
+            tooltip: byEmail ? 'Remove email reminder' : 'Remove reminder',
             icon: const Icon(Icons.close, size: 18),
             onPressed: () => _remove(minutes),
           ),
@@ -67,23 +73,30 @@ class ReminderRows extends StatelessWidget {
         MenuItemButton(onPressed: () => _addOwn(context), child: const Text('Custom…')),
       ],
       builder: (context, menu, _) => EditorRow(
-        icon: reminders.isEmpty ? Icons.notifications_none : null,
+        icon: reminders.isEmpty ? _icon : null,
         onTap: () => menu.isOpen ? menu.close() : menu.open(),
-        child: Text('Add a reminder', style: TextStyle(color: context.palette.soft)),
+        child: Text(
+          byEmail ? 'Add an email reminder' : 'Add a reminder',
+          style: TextStyle(color: context.palette.soft),
+        ),
       ),
     );
   }
 }
 
+/// The reminders of an event, on the person's devices and by email.
+typedef ChosenReminders = ({List<int> onDevices, List<int> byEmail});
+
 /// Asks for the reminders of an event. Returns null when the person goes back.
-Future<List<int>?> askReminders(
+Future<ChosenReminders?> askReminders(
   BuildContext context,
-  List<int> reminders, {
+  ChosenReminders reminders, {
   required bool allDay,
+  required bool sendsEmail,
   required TimeWords timeWords,
 }) {
-  var chosen = reminders;
-  return showDialog<List<int>>(
+  var (:onDevices, :byEmail) = reminders;
+  return showDialog<ChosenReminders>(
     context: context,
     builder: (context) => AlertDialog(
       backgroundColor: context.palette.bg,
@@ -92,18 +105,33 @@ Future<List<int>?> askReminders(
         width: 360,
         child: StatefulBuilder(
           builder: (context, setState) => SingleChildScrollView(
-            child: ReminderRows(
-              reminders: chosen,
-              allDay: allDay,
-              timeWords: timeWords,
-              onChanged: (changed) => setState(() => chosen = changed),
+            child: Column(
+              children: [
+                ReminderRows(
+                  reminders: onDevices,
+                  allDay: allDay,
+                  timeWords: timeWords,
+                  onChanged: (changed) => setState(() => onDevices = changed),
+                ),
+                if (sendsEmail)
+                  ReminderRows(
+                    reminders: byEmail,
+                    allDay: allDay,
+                    timeWords: timeWords,
+                    byEmail: true,
+                    onChanged: (changed) => setState(() => byEmail = changed),
+                  ),
+              ],
             ),
           ),
         ),
       ),
       actions: [
         TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
-        TextButton(onPressed: () => Navigator.of(context).pop(chosen), child: const Text('Save')),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop((onDevices: onDevices, byEmail: byEmail)),
+          child: const Text('Save'),
+        ),
       ],
     ),
   );

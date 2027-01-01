@@ -18,6 +18,9 @@ from .kevin.client import LibreChatKevin
 from .kevin.service import CalendarKevin
 from .kevin_tasks import KevinTasks
 from .logjson import log
+from .mail.finder import EmailReminderFinder
+from .mail.mailbox import Mailbox
+from .mail.reminder_mailer import ReminderMailer
 from .memory.inbox import Inbox
 from .memory.plans import PlanFinder
 from .memory.reporter import PlanReporter
@@ -35,6 +38,7 @@ from .store.google_links import GoogleLinkStore
 from .store.importer import Importer
 from .store.people import PeopleStore
 from .store.reported_plans import ReportedPlanStore
+from .store.sent_reminders import SentReminderStore
 from .store.series import SeriesStore
 from .store.shares import ShareStore
 from .store.subscriptions import SubscriptionStore
@@ -102,6 +106,19 @@ def make_kevin_tasks(environment):
     return KevinTasks(url, secret, website, open_without_redirects(ca_file))
 
 
+def make_mailbox(environment):
+    """Makes what sends emails, or returns None without an account to send from."""
+    host = environment.get("KEVINCAL_SMTP_HOST")
+    user = environment.get("KEVINCAL_SMTP_USER")
+    password = environment.get("KEVINCAL_SMTP_PASSWORD")
+    if not host or not user or not password:
+        return None
+    return Mailbox(
+        host, int(environment.get("KEVINCAL_SMTP_PORT") or 587), user, password,
+        environment.get("KEVINCAL_SMTP_FROM") or user,
+        make_tls_context(environment.get("KEVINCAL_CA_FILE") or None))
+
+
 def find_debug_folder(environment):
     """Returns where debug reports go: next to the store, if nothing else is set."""
     store_folder = Path(environment.get("KEVINCAL_DB", DEFAULT_DATABASE)).parent
@@ -152,6 +169,9 @@ def make_services(environment):
         kevin=CalendarKevin(make_asker(environment), EventChooser(calendars, events), metrics),
         plan_reporter=PlanReporter(
             make_inbox(environment), auth, people, changes, plans, ReportedPlanStore(database)),
+        reminder_mailer=ReminderMailer(
+            make_mailbox(environment), auth, people, changes,
+            EmailReminderFinder(calendars, events), SentReminderStore(database)),
         kevin_tasks=make_kevin_tasks(environment),
         debug_reports=DebugReportStore(find_debug_folder(environment)),
         metrics=metrics,
@@ -171,6 +191,7 @@ def main():
     housekeeping.start()
     services.subscriber.start()
     services.plan_reporter.start()
+    services.reminder_mailer.start()
 
     def stop(_signal_number, _frame):
         # shutdown() waits for serve_forever(), which runs on this thread.
@@ -181,6 +202,7 @@ def main():
     log("started", port=api_server.server_port)
     api_server.serve_forever()
     metrics_server.shutdown()
+    services.reminder_mailer.stop()
     services.plan_reporter.stop()
     services.subscriber.stop()
     housekeeping.stop()

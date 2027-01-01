@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -117,22 +118,43 @@ class _EventDetailsState extends State<EventDetails> {
     if (isDeleted && mounted) navigator.pop();
   }
 
+  /// Nothing when home sends the person no email about this event.
+  Widget _buildEmailReminders(Event event, TimeWords timeWords) {
+    final reminders = emailReminderMinutesOf(event, widget.entry.calendar);
+    if (reminders.isEmpty) return const SizedBox.shrink();
+    final words = remindersInWords(reminders, timeWords, allDay: event.allDay);
+    return _DetailRow(
+      mark: const _DetailIcon(Icons.mail_outline),
+      child: Text(words, semanticsLabel: 'By email: $words'),
+    );
+  }
+
   /// Reminders are the person's own, also for an event that they can't change.
   Future<void> _changeReminders(Event event) async {
     final entry = widget.entry;
-    final oldReminders = reminderMinutesOf(entry);
-    final reminders = await askReminders(
+    final old = (
+      onDevices: reminderMinutesOf(entry),
+      byEmail: emailReminderMinutesOf(event, entry.calendar),
+    );
+    final chosen = await askReminders(
       context,
-      oldReminders,
+      old,
       allDay: event.allDay,
+      sendsEmail: widget.data.sendsEmail,
       timeWords: TimeWords.of(widget.data.settings.timeFormat),
     );
-    if (reminders == null || !mounted) return;
+    if (chosen == null || !mounted) return;
+    // What didn't change goes on following the calendar's own.
+    final changes = {
+      if (!listEquals(chosen.onDevices, old.onDevices)) 'reminders': chosen.onDevices,
+      if (!listEquals(chosen.byEmail, old.byEmail)) 'email_reminders': chosen.byEmail,
+    };
+    if (changes.isEmpty) return;
     final saved = await callHome(
       context,
       () => widget.data.changeEvent(
         event,
-        {'reminders': reminders},
+        changes,
         instance: entry.instance,
         covers: RepeatScope.all,
       ),
@@ -258,6 +280,7 @@ class _EventDetailsState extends State<EventDetails> {
               remindersInWords(reminderMinutesOf(entry), timeWords, allDay: entry.instance.allDay),
             ),
           ),
+          if (event != null && widget.data.sendsEmail) _buildEmailReminders(event, timeWords),
         ],
       ),
     );

@@ -45,6 +45,7 @@ class EventStore:
         self.changes = changes
         self.calendars = calendars
         self.reminders = ReminderStore(database, changes)
+        self.email_reminders = ReminderStore(database, changes, "event_emails")
         self.words = SearchIndex(database)
         self.origins = OriginStore(database)
         self.authors = AuthorStore(database)
@@ -56,6 +57,13 @@ class EventStore:
         if row["deleted_at"] is not None:
             raise NotFound()
         return self.read(row)
+
+    def change_mine(self, user_id, event_id, own_changes):
+        """Saves what a person changed about an event for themselves only."""
+        if "reminders" in own_changes:
+            self.reminders.set(user_id, event_id, own_changes["reminders"])
+        if "email_reminders" in own_changes:
+            self.email_reminders.set(user_id, event_id, own_changes["email_reminders"])
 
     def list_by_id(self, user_id, event_ids):
         """Returns those of the events that the person may see and are not deleted."""

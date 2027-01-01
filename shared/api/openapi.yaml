@@ -1196,6 +1196,11 @@ components:
           description: >
             This server's own client at Google, for /v1/google/access. The app
             shows the import from Google only when it is there. Null without one.
+        sends_email:
+          type: boolean
+          description: >
+            Whether this server can send reminders by email. The app offers them
+            only then. They go to the address that the person signs in with.
 
     Role:
       type: string
@@ -1353,6 +1358,12 @@ components:
         reminders_all_day:
           description: The same for its all-day events.
           allOf: [{$ref: "#/components/schemas/Reminders"}]
+        email_reminders:
+          description: When the person gets an email, besides the reminders on their devices.
+          allOf: [{$ref: "#/components/schemas/Reminders"}]
+        email_reminders_all_day:
+          description: The same for its all-day events.
+          allOf: [{$ref: "#/components/schemas/Reminders"}]
         subscription: {$ref: "#/components/schemas/Subscription"}
         has_secret_address:
           type: boolean
@@ -1495,6 +1506,8 @@ components:
         position: {type: integer, minimum: 0, maximum: 1000}
         reminders: {$ref: "#/components/schemas/Reminders"}
         reminders_all_day: {$ref: "#/components/schemas/Reminders"}
+        email_reminders: {$ref: "#/components/schemas/Reminders"}
+        email_reminders_all_day: {$ref: "#/components/schemas/Reminders"}
 
     EventChange:
       description: base_revision is the revision the person was looking at.
@@ -1557,6 +1570,7 @@ components:
             counts itself. An imported event can have any other rule.
           example: FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270131
         reminders: {$ref: "#/components/schemas/OwnReminders"}
+        email_reminders: {$ref: "#/components/schemas/OwnReminders"}
 
     NewEvent:
       description: >

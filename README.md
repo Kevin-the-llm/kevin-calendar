@@ -65,6 +65,8 @@ Every setting is an environment variable.
 | `KEVINCAL_INBOX_URL`, `KEVINCAL_INBOX_SECRET` | Optional: kevin-server's inbox, and the secret its services share (`MCP_TRUSTED_SECRET`). Then each person can turn on Kevin's memory, and he gets their coming events. `https://`, or `http://` to a Service inside the cluster |
 | `KEVINCAL_TASKS_URL`, `KEVINCAL_TASKS_SECRET` | Optional: Kevin Tasks' service, and the secret that Kevin's services share (`MCP_TRUSTED_SECRET`). Then each person sees their own open tasks between their events. `https://`, or `http://` to a Service inside the cluster |
 | `KEVINCAL_TASKS_WEBSITE` | Optional: the `https://` address of Kevin Tasks' web app, for "Open in Kevin Tasks" in a browser |
+| `KEVINCAL_SMTP_HOST`, `KEVINCAL_SMTP_USER`, `KEVINCAL_SMTP_PASSWORD` | Optional: an account at a mail server, to send reminders by email. They only go to the address that a person signs in with. Without all three, the app doesn't offer them |
+| `KEVINCAL_SMTP_PORT`, `KEVINCAL_SMTP_FROM` | The mail server's port, default 587 with STARTTLS. 465 is encrypted from the start, and nothing is sent unencrypted. The sender's address is the user's name if it is not set |
 | `KEVINCAL_GOOGLE_CLIENT_ID`, `KEVINCAL_GOOGLE_CLIENT_SECRET` | Optional: this server's web client at Google, for "Import from Google" (see below). Without both, the app has no such import |
 | `KEVINCAL_DEBUG_DIR` | Where the app's debug reports are kept, default `debug-reports` next to the store's file |
 | `KEVINCAL_VPN_NETS` | Your VPN's client networks, so the app can say how it connected |

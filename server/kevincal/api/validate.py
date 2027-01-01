@@ -203,6 +203,8 @@ MY_CALENDAR_CHECKS = {
     "position": number_between(0, 1000),
     "reminders": reminders,
     "reminders_all_day": reminders,
+    "email_reminders": reminders,
+    "email_reminders_all_day": reminders,
 }
 
 # start and end are checked together with all_day, in check_event_times().
@@ -268,7 +270,7 @@ EVENT_CHECKS = {
 
 
 # What a person changes on an event for themselves only.
-MY_EVENT_CHECKS = {"reminders": optional_reminders}
+MY_EVENT_CHECKS = {"reminders": optional_reminders, "email_reminders": optional_reminders}
 
 
 def checked_fields(body, checks, required=()):
