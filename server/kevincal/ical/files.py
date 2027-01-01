@@ -5,7 +5,7 @@ import io
 import zipfile
 import zlib
 
-from .colours import read_colour
+from .colours import read_colour, read_own_colour
 from .parts import NotACalendar, first_by_name, read_lines, split_file
 from .texts import read_text
 from .zones import ZoneFinder, find_by_name
@@ -88,7 +88,7 @@ def read_calendar(content, file_name=""):
         name=name[:200],
         description=_first_text(found, ("X-WR-CALDESC", "DESCRIPTION"))[:8000],
         time_zone=time_zone,
-        colour=read_colour(colour),
+        colour=read_own_colour(found) or read_colour(colour),
         groups=group_by_uid(file.events),
         zone_blocks=file.time_zones)
 

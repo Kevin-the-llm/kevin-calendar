@@ -11,7 +11,7 @@ from ..models import Calendar, Event
 from ..repeats import read_time
 from ..times import format_utc
 from .alarms import write_alarms
-from .colours import WORDS_IN_FILES
+from .colours import write_colour
 from .rules import write_file_rule
 from .texts import write_text
 
@@ -46,7 +46,7 @@ def write_calendar(calendar: Calendar, file_events, now):
         f"X-WR-CALNAME:{write_text(calendar.name)}",
         f"X-WR-CALDESC:{write_text(calendar.description)}",
         f"X-WR-TIMEZONE:{calendar.time_zone}",
-        f"COLOR:{WORDS_IN_FILES[calendar.colour]}",
+        *write_colour(calendar.colour),
     ]
     return _write_file(lines, file_events, now)
 
@@ -123,7 +123,7 @@ def _write_event(file_event, now):
     if event.location:
         lines.append(f"LOCATION:{write_text(event.location)}")
     if event.colour is not None:
-        lines.append(f"COLOR:{WORDS_IN_FILES[event.colour]}")
+        lines += write_colour(event.colour)
     if event.visibility != "default":
         lines.append(f"CLASS:{event.visibility.upper()}")
     for text in file_event.extra:

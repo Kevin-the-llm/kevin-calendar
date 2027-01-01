@@ -53,7 +53,18 @@ class ExportTest(ImportTestCase):
         self.make_event(
             str(uuid.uuid4()), title="Yoga", all_day=True, start="2027-05-03", end="2027-05-04", time_zone=None,
             rrule="FREQ=MONTHLY;BYDAY=1MO;UNTIL=20270801")
+        self.make_event(
+            str(uuid.uuid4()), title="Mixed", start="2027-05-04T10:00", end="2027-05-04T11:00", colour="#C2185B")
         self.assert_copy_is_the_same()
+
+    def test_a_mixed_colour_has_the_nearest_word_for_other_apps(self):
+        self.call_ok("PUT", f"/v1/calendars/{self.calendar_id}/mine", {"colour": "#FF0000"}, schema="Calendar")
+        self.make_event(title="Mixed", start="2027-05-04T10:00", end="2027-05-04T11:00", colour="#2F6F45")
+        lines = self.export().decode().splitlines()
+        self.assertEqual(
+            [line for line in lines if "COLO" in line],
+            ["COLOR:red", "X-KEVIN-COLOUR:#FF0000", "COLOR:green", "X-KEVIN-COLOUR:#2F6F45"])
+        self.assertEqual(self.look_inside(self.export())[0]["colour"], "#FF0000")
 
     def test_changed_and_deleted_days_come_back_the_same(self):
         event_id = str(uuid.uuid4())
