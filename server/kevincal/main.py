@@ -39,6 +39,7 @@ from .store.reported_plans import ReportedPlanStore
 from .store.series import SeriesStore
 from .store.shares import ShareStore
 from .store.subscriptions import SubscriptionStore
+from .store.trash import TrashStore
 from .times import known_time_zones
 
 DEFAULT_DATABASE = "/data/kevincal.db"
@@ -140,6 +141,7 @@ def make_services(environment):
         shares=ShareStore(database, changes, calendars),
         events=events,
         series=SeriesStore(database, events),
+        trash=TrashStore(database, events),
         importer=importer,
         exporter=Exporter(database, calendars, events),
         subscriptions=subscriptions,
@@ -169,7 +171,8 @@ def main():
         services, host, int(os.environ.get("KEVINCAL_METRICS_PORT", "9100")))
     threading.Thread(target=metrics_server.serve_forever, daemon=True).start()
 
-    housekeeping = Housekeeping(services.events, services.files, services.changes, services.answers)
+    housekeeping = Housekeeping(
+        services.events, services.trash, services.files, services.changes, services.answers)
     housekeeping.start()
     services.subscriber.start()
     services.plan_reporter.start()

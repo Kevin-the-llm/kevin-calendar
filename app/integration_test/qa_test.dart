@@ -182,12 +182,36 @@ Future<void> _repeatAnEvent(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text("Doesn't repeat"));
   await _tapWhenShown(tester, find.widgetWithText(MenuItemButton, 'Every day'));
   await _save(tester);
+  await _deleteWaterPlants(tester);
+}
+
+/// Deletes the event that happens every day, all of it.
+Future<void> _deleteWaterPlants(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('Water plants').first);
   await _waitFor(tester, find.text('Every day'));
   await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.delete_outline));
   await _tapWhenShown(tester, find.text('All events'));
   await _tapWhenShown(tester, find.text('Delete'));
   await _waitUntilGone(tester, find.text('Water plants'));
+}
+
+/// Brings a deleted event back from the trash, and empties the trash.
+Future<void> _useTheTrash(WidgetTester tester) async {
+  await _openSettings(tester);
+  await _tapWhenShown(tester, find.text('Trash'));
+  await _tapWhenShown(tester, find.byTooltip('Restore Water plants'));
+  await _waitFor(tester, find.textContaining('Nothing here'));
+  await _tapWhenShown(tester, find.byTooltip('Back').last);
+  await _leaveSettings(tester);
+  await _deleteWaterPlants(tester);
+  await _openSettings(tester);
+  await _tapWhenShown(tester, find.text('Trash'));
+  await _tapWhenShown(tester, find.text('Empty trash'));
+  final question = find.byType(AlertDialog);
+  await _tapWhenShown(tester, find.descendant(of: question, matching: find.text('Empty trash')));
+  await _waitFor(tester, find.textContaining('Nothing here'));
+  await _tapWhenShown(tester, find.byTooltip('Back').last);
+  await _leaveSettings(tester);
 }
 
 /// Looks at each view, and goes back to the one that the app starts with.
@@ -590,6 +614,7 @@ void main() {
     await _addAReminder(tester);
     await _attachAFile(tester);
     await _repeatAnEvent(tester);
+    await _useTheTrash(tester);
     await _seeEveryView(tester);
     await _dragAnEvent(tester);
     await _searchForAnEvent(tester);
