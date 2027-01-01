@@ -90,28 +90,27 @@ class PlanFinder:
         return self._describe_plans(user_id, instances)
 
     def find_by_words(self, user_id, time_zone, words, now):
-        """Returns the title and start of the events with these words: when each
-        happens next, the soonest first, then when each happened last.
+        """Returns the title and start of the events with all these words. When
+        there are none, of those with any: "dentist appointment" can be just
+        "Dentist". now is a UTC datetime."""
+        event_ids = self.events.search(user_id, words)
+        plans = self._list_nearest_plans(user_id, time_zone, event_ids, now)
+        if plans:
+            return plans
+        found_ids = set()
+        for word in list_words(words):
+            if len(word) > 2 and word not in COMMON_WORDS:
+                found_ids.update(self.events.search(user_id, word))
+        return self._list_nearest_plans(user_id, time_zone, sorted(found_ids), now)
 
-        now is a UTC datetime."""
-        event_ids = self._search(user_id, words)
+    def _list_nearest_plans(self, user_id, time_zone, event_ids, now):
+        """Returns the plans among these events: when each happens next, the
+        soonest first, then when each happened last."""
         upcoming, earlier = self.events.instances.list_nearest(
             user_id, event_ids, now, (None, None), time_zone, MOST_LOOKED_AT)
         coming_plans = self._describe_plans(user_id, upcoming)
         past_plans = self._describe_plans(user_id, earlier)
         return coming_plans[:MOST_FOUND] + past_plans[:MOST_FOUND]
-
-    def _search(self, user_id, words):
-        """Returns the ids of the events with all the words. When there are none,
-        those with any of them: "dentist appointment" can be just "Dentist"."""
-        event_ids = self.events.search(user_id, words)
-        if event_ids:
-            return event_ids
-        found_ids = set()
-        for word in list_words(words):
-            if len(word) > 2 and word not in COMMON_WORDS:
-                found_ids.update(self.events.search(user_id, word))
-        return sorted(found_ids)
 
     def _describe_plans(self, user_id, instances):
         """Returns the title and start of those instances that Kevin may know."""

@@ -292,6 +292,14 @@ class ServiceSearchTest(MemoryTestCase):
         self.assertEqual(self.find_titles("my dentist appointment"), ["Dentist"])
         self.assertEqual(self.find_titles("plumber"), [])
 
+    def test_an_event_that_stays_out_does_not_hide_another(self):
+        self.list_calendars(token="sam")
+        self.call_ok("PUT", f"/v1/calendars/{self.calendar_id}/shares",
+                     {"user_id": SAM.id, "role": "write"})
+        self.make_event(title="Dentist appointment", visibility="private", token="sam")
+        self.make_event(TRIP_ID, title="Dentist")
+        self.assertEqual(self.find_titles("dentist appointment"), ["Dentist"])
+
     def test_says_when_the_memory_or_kevin_is_off(self):
         self.make_event()
         self.call_ok("PUT", "/v1/settings", {"kevin": False})
