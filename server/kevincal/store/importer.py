@@ -37,7 +37,7 @@ class ImportReport:
 
 
 @dataclasses.dataclass(frozen=True)
-class _Target:
+class ImportTarget:
     """The calendar that events go to, and what reads their times."""
 
     calendar_id: str
@@ -85,7 +85,7 @@ class Importer:
         its id. Raises CannotRead."""
         report = ImportReport(done=0, total=1)
         # Its alarms are its sender's, as in a subscription.
-        target = _Target(calendar_id, EventReader(zone_finder), is_subscription=True)
+        target = ImportTarget(calendar_id, EventReader(zone_finder), is_subscription=True)
         event_id = self._import_group(user_id, target, blocks, report)
         if event_id is None:
             raise CannotRead(report.notes[-1]["text"])
@@ -116,7 +116,7 @@ class Importer:
         for found_calendar, calendar_id in targets:
             calendar = self.calendars.get(user_id, calendar_id)
             reader = EventReader(found_calendar.make_zone_finder(calendar.time_zone))
-            target = _Target(calendar_id, reader, is_subscription)
+            target = ImportTarget(calendar_id, reader, is_subscription)
             for blocks in found_calendar.groups:
                 steps.append((target, blocks))
         report = ImportReport(done=min(start_at, len(steps)), total=len(steps))
@@ -132,7 +132,7 @@ class Importer:
         """Imports an event with its changed occurrences, or notes why not.
 
         Returns its id, or None."""
-        main_block, occurrence_blocks = _find_main(blocks)
+        main_block, occurrence_blocks = find_main(blocks)
         uid = make_uid(main_block)
         content_key = self.events.origins.make_content_key(_content_of(blocks))
         try:
@@ -147,8 +147,8 @@ class Importer:
                 if old_content_key == content_key:
                     report.unchanged += 1
                     return old_row["id"]
-                group = _read_group(target.reader, main_block, occurrence_blocks)
-                is_changed = self._write_group(user_id, target, old_row, group)
+                group = read_group(target.reader, main_block, occurrence_blocks)
+                is_changed = self.write_group(user_id, target, old_row, group)
                 self.events.origins.write(
                     group.event_id, uid, content_key, group.main.extra, exported_uid=find_uid(main_block))
                 if not target.is_subscription:
@@ -168,7 +168,7 @@ class Importer:
             report.add_note(group.main.event.title, group.main.event.start[:10], note)
         return group.event_id
 
-    def _write_group(self, user_id, target, old_row, group):
+    def write_group(self, user_id, target, old_row, group):
         """Saves the event and its changed occurrences. Returns whether anything
         is different now."""
         group.event_id = old_row["id"] if old_row else str(uuid.uuid4())
@@ -228,7 +228,7 @@ class _Group:
     event_id: str = ""
 
 
-def _find_main(blocks):
+def find_main(blocks):
     """Returns (the series or single event, its changed occurrences).
 
     A file can have an event twice. The last one counts."""
@@ -275,11 +275,13 @@ def _lasting_lines(block):
     return [line for line in block if not line.upper().startswith("DTSTAMP")]
 
 
-def _read_group(reader, main_block, occurrence_blocks):
-    """Returns the _Group of an event. Raises CannotRead."""
+def read_group(reader, main_block, occurrence_blocks, keeps_cancelled=False):
+    """Returns the _Group of an event. Raises CannotRead.
+
+    With keeps_cancelled, an event that is cancelled is an event like others."""
     main = reader.read(main_block)
     notes = list(main.notes)
-    if main.event.status == "cancelled":
+    if main.event.status == "cancelled" and not keeps_cancelled:
         raise CannotRead("It was cancelled.")
     if main.event.rrule is None:
         return _Group(main, [], notes)

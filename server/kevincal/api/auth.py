@@ -8,6 +8,7 @@ Only the whole addresses in KEVINCAL_OWNERS get in. An empty list lets nobody
 in.
 """
 
+import base64
 import hashlib
 import json
 import ssl
@@ -59,6 +60,20 @@ def parse_owners(text):
 def user_id_for(address):
     """Returns a person's id. Kevin Email uses the same one."""
     return "u_" + address.strip().lower()
+
+
+def read_basic_login(header):
+    """Returns the (address, password) of an Authorization header that another
+    calendar app sends. Both are empty when it has none."""
+    scheme, _space, encoded_login = header.partition(" ")
+    if scheme.lower() != "basic":
+        return "", ""
+    try:
+        login = base64.b64decode(encoded_login, validate=True).decode()
+    except ValueError:
+        return "", ""
+    address, _colon, password = login.partition(":")
+    return address, password
 
 
 def check_chat_url(chat_url):

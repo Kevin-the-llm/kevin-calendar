@@ -528,6 +528,23 @@ Future<void> _shareWithOtherApps(WidgetTester tester) async {
   await _leaveSettings(tester);
 }
 
+/// Makes a password for another calendar app, and removes it again.
+Future<void> _syncWithOtherApps(WidgetTester tester) async {
+  await _openSettings(tester);
+  await _tapWhenShown(tester, find.text('Sync with other calendar apps'));
+  await _tapWhenShown(tester, find.text('Make a password'));
+  await _waitFor(tester, find.byType(AlertDialog));
+  await _type(tester, find.byType(TextField).last, 'Thunderbird');
+  await _tapWhenShown(tester, find.text('Make password'));
+  await _waitFor(tester, find.text('demo-only-opens-nothing'));
+  await _tapWhenShown(tester, find.byTooltip('Remove Thunderbird'));
+  await _tapWhenShown(tester, find.text('Remove'));
+  await _waitUntilGone(tester, find.byTooltip('Remove Thunderbird'));
+  await _tapWhenShown(tester, find.byTooltip('Back').last);
+  await _waitUntilGone(tester, find.text('Make a password'));
+  await _leaveSettings(tester);
+}
+
 Future<void> _openCalendarSettings(WidgetTester tester, String calendar) async {
   await _openSettings(tester);
   final settings = find.byType(SettingsScreen);
@@ -773,6 +790,7 @@ void main() {
     await _addAndRemoveHolidays(tester);
     await _shareAtHome(tester);
     await _shareWithOtherApps(tester);
+    await _syncWithOtherApps(tester);
     await _seeTheWorldClock(tester);
     await _chooseDarkTheme(tester);
     await _importAndExport(tester);
