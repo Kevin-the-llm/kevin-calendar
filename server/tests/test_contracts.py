@@ -21,6 +21,7 @@ PATHS_WITHOUT_LOGIN = {"/v1/health", "/feeds/{token}.ics"}
 # Kevin's other services make these calls, with a secret.
 SERVICE_PATHS = {
     "/v1/service/plans",
+    "/v1/service/search",
     "/v1/service/invitations",
     "/v1/service/invitations/look",
     "/v1/service/invitations/answer",

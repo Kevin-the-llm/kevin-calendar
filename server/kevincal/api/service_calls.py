@@ -5,29 +5,50 @@ import hmac
 from ..ical.reader import CannotRead
 from ..invitations.receiving import Delivery
 from ..memory import InboxDown
+from ..memory.reporter import ACCESS_ON
 from . import validate
 from .auth import user_id_for
 from .errors import ApiError, kevin_busy, not_found, sign_in_again
 
 PLANS_PATH = "/v1/service/plans"
+SEARCH_PATH = "/v1/service/search"
 RECEIVE_PATH = "/v1/service/invitations"
 LOOK_PATH = "/v1/service/invitations/look"
 ANSWER_PATH = "/v1/service/invitations/answer"
-PATHS = (PLANS_PATH, RECEIVE_PATH, LOOK_PATH, ANSWER_PATH)
+PATHS = (PLANS_PATH, SEARCH_PATH, RECEIVE_PATH, LOOK_PATH, ANSWER_PATH)
 
 
 def get_plans(request):
     """GET /v1/service/plans"""
+    reporter, user_id = _find_reporter_and_person(request)
+    day = validate.one_day(request.query)
+    try:
+        access = reporter.find_access(user_id)
+        plans = reporter.list_day(user_id, day) if access == ACCESS_ON else []
+    except InboxDown:
+        raise kevin_busy() from None
+    return 200, {"access": access, "plans": plans}
+
+
+def get_search(request):
+    """GET /v1/service/search"""
+    reporter, user_id = _find_reporter_and_person(request)
+    words, _days, _calendar_id = validate.search_query(request.query)
+    try:
+        access = reporter.find_access(user_id)
+        plans = reporter.find_by_words(user_id, words) if access == ACCESS_ON else []
+    except InboxDown:
+        raise kevin_busy() from None
+    return 200, {"access": access, "plans": plans}
+
+
+def _find_reporter_and_person(request):
+    """Returns the reporter and the id of the person whom the service names."""
     reporter = request.services.plan_reporter
     if reporter.inbox is None:
         raise not_found()
     _require_secret(request, reporter.inbox.secret)
-    user_id = user_id_for(request.headers.get("X-User-Email", ""))
-    day = validate.one_day(request.query)
-    try:
-        return 200, {"plans": reporter.list_day(user_id, day)}
-    except InboxDown:
-        raise kevin_busy() from None
+    return reporter, user_id_for(request.headers.get("X-User-Email", ""))
 
 
 def post_invitation(request):
@@ -108,4 +129,5 @@ ROUTES = [
     ("POST", RECEIVE_PATH, post_invitation),
     ("POST", LOOK_PATH, post_look),
     ("POST", ANSWER_PATH, post_service_answer),
+    ("GET", SEARCH_PATH, get_search),
 ]
