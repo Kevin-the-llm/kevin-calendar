@@ -27,6 +27,7 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
     private val vault = Vault(context)
     private val sealedBox = SealedBox(context)
     private val reminders = Reminders(context)
+    private val homeWidgets = HomeWidgets(context)
     private val notices = Notices(context)
     private val channel = MethodChannel(messenger, CHANNEL)
 
@@ -44,6 +45,12 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
     fun openEvent(eventId: String, start: Long) {
         channel.invokeMethod("openEvent", mapOf("event_id" to eventId, "start" to start))
     }
+
+    /** Opens a day, like 2026-12-25. */
+    fun openDay(day: String) = channel.invokeMethod("openDay", day)
+
+    /** Opens the editor for a new event. */
+    fun createEvent() = channel.invokeMethod("createEvent", null)
 
     /** Opens the editor for an event from Kevin Email. [link] is what comes after
      * "kevincalendar:" in its address. */
@@ -92,11 +99,16 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
                 SyncJob.stop(context)
                 reminders.clear()
                 sealedBox.clear()
+                homeWidgets.draw()
                 null
             }
             "planReminders" -> answerFromDisk(result) {
                 reminders.plan(remindersIn(call))
                 SyncJob.start(context)
+                null
+            }
+            "showOnWidgets" -> answerFromDisk(result) {
+                homeWidgets.show(call.argument<String>("calendar")!!)
                 null
             }
             // Only the QA test asks this.
