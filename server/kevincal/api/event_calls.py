@@ -38,10 +38,9 @@ def get_search(request):
 
 def post_event(request):
     """POST /v1/events"""
-    body = request.read_json()
+    body = _without_gone_files(request, request.read_json())
     new_event = validate.new_event(body)
     own_reminders = validate.my_event_change(body).get("reminders")
-    _require_files(request, body)
     events = request.services.events
     with request.services.database.transaction():
         event, is_new = events.create(request.person.id, new_event)
@@ -65,10 +64,9 @@ def get_event(request):
 
 def patch_event(request):
     """PATCH /v1/events/{id}"""
-    body = request.read_json()
+    body = _without_gone_files(request, request.read_json())
     base_revision, make_changed = validate.event_change(body)
     scope, recurrence_id = validate.occurrence_query(request.query)
-    _require_files(request, body)
     try:
         with request.services.database.transaction():
             event = request.services.series.change(
@@ -85,12 +83,24 @@ def patch_event(request):
     return 200, write_event(request, event)
 
 
-def _require_files(request, body):
-    """Refuses an event with a file that the person may not have."""
+def _without_gone_files(request, body):
+    """Returns the body without the attached files that the store no longer has.
+
+    A phone can send a change days later. Refusing it then would lose all of it."""
+    file_ids = validate.attached_file_ids(body)
+    if not file_ids:
+        return body
+    files = request.services.files
+    present_ids = files.list_present(file_ids)
     try:
-        request.services.files.require_readable(request.person.id, validate.attached_file_ids(body))
+        files.require_readable(request.person.id, present_ids)
     except NotFound:
-        raise bad_request("An attached file is not there any more. Take it away or add it again.") from None
+        raise bad_request("You may not attach this file.") from None
+    present_attachments = []
+    for attachment in body["attachments"]:
+        if attachment["id"] in present_ids:
+            present_attachments.append(attachment)
+    return {**body, "attachments": present_attachments}
 
 
 def _set_guests(request, event, body):

@@ -1973,6 +1973,7 @@ components:
           maxItems: 20
           description: >
             Files from /v1/files. They are not in exported files and feeds.
+            An event is saved without those whose file was deleted meanwhile.
           items: {$ref: "#/components/schemas/Attachment"}
         busy: {type: boolean, description: False shows the person as free.}
         visibility:

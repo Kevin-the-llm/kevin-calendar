@@ -84,6 +84,20 @@ class AttachTest(AttachmentsTestCase):
                     "id": TRIP_ID, "calendar_id": self.calendar_id, "all_day": True,
                     "start": "2026-12-27", "end": "2026-12-28", "attachments": attachments})
 
+    def test_a_late_change_is_saved_without_a_file_that_is_gone(self):
+        ticket = self.upload()
+        kept = self.upload()
+        self.make_event(attachments=[kept])
+        self.age_files()
+        event = self.call_ok("PATCH", LUNCH_PATH, {
+            "base_revision": 1, "title": "Brunch", "attachments": [kept, ticket]}, schema="Event")
+        self.assertEqual((event["title"], event["attachments"]), ("Brunch", [kept]))
+
+    def test_a_late_new_event_is_saved_without_a_file_that_is_gone(self):
+        ticket = self.upload()
+        self.age_files()
+        self.assertEqual(self.make_event(attachments=[ticket])["attachments"], [])
+
     def test_importing_the_event_again_keeps_them(self):
         ticket = self.upload()
         self.make_event(attachments=[ticket])

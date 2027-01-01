@@ -48,6 +48,13 @@ class FileStore:
         row = self.database.row("SELECT data FROM files WHERE id = ?", (file_id,))
         return self.database.keyring.open(row["data"], _data_place(file_id))
 
+    def list_present(self, file_ids):
+        """Returns those of these ids whose file is still here."""
+        rows = self.database.rows(
+            "SELECT id FROM files WHERE id IN (SELECT value FROM json_each(?))",
+            (json.dumps(file_ids),))
+        return [row["id"] for row in rows]
+
     def require_readable(self, user_id, file_ids):
         """Raises NotFound unless the person may have each of these files.
 
