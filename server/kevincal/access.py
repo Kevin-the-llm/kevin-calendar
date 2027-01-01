@@ -31,6 +31,7 @@ def hide_details(role, event):
         description="",
         location="",
         colour=None,
+        attachments=(),
         visibility="private",
         kind=EVENT,
         birth_year=None)

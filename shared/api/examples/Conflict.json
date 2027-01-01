@@ -14,6 +14,7 @@
     "time_zone": "Europe/Paris",
     "end_time_zone": "America/New_York",
     "colour": null,
+    "attachments": [],
     "busy": true,
     "visibility": "default",
     "status": "confirmed",

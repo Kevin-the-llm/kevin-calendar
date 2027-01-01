@@ -274,6 +274,22 @@ class Calendar {
   };
 }
 
+/// A file at an event. Home keeps the file itself.
+class Attachment {
+  const Attachment({required this.id, required this.name, required this.size});
+
+  factory Attachment.fromJson(Map<String, Object?> json) =>
+      Attachment(id: json['id'] as String, name: json['name'] as String, size: json['size'] as int);
+
+  final String id;
+  final String name;
+
+  /// In bytes.
+  final int size;
+
+  Map<String, Object?> toJson() => {'id': id, 'name': name, 'size': size};
+}
+
 /// What the API calls the kind of an event that is a birthday, and of any other.
 const birthdayKind = 'birthday';
 const eventKind = 'event';
@@ -292,6 +308,7 @@ class Event {
     this.description = '',
     this.location = '',
     this.colour,
+    this.attachments = const [],
     this.busy = true,
     this.visibility = 'default',
     this.status = 'confirmed',
@@ -322,6 +339,8 @@ class Event {
     description: json['description'] as String,
     location: json['location'] as String,
     colour: json['colour'] as String?,
+    // A copy on the phone can be from before there were any.
+    attachments: readList(json['attachments'] ?? const [], Attachment.fromJson),
     busy: json['busy'] as bool,
     visibility: json['visibility'] as String,
     status: json['status'] as String,
@@ -361,6 +380,7 @@ class Event {
 
   /// Null for the calendar's colour.
   final String? colour;
+  final List<Attachment> attachments;
   final bool busy;
   final String visibility;
   final String status;
@@ -433,6 +453,7 @@ class Event {
     'description': description,
     'location': location,
     'colour': colour,
+    'attachments': [for (final attachment in attachments) attachment.toJson()],
     'busy': busy,
     'visibility': visibility,
     'status': status,

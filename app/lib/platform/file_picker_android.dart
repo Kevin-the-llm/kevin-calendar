@@ -18,6 +18,10 @@ class AndroidFilePicker implements FilePicker {
     }
   }
 
+  /// Many apps don't know the type of a calendar file, so [choose] offers all.
+  @override
+  Future<CalendarFile?> chooseAny() => choose();
+
   @override
   Future<SaveOutcome> save(CalendarFile file) async {
     try {

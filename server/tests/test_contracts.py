@@ -30,6 +30,8 @@ SERVICE_PATHS = {
 CALLS_WITHOUT_KEY = {
     # Doing these again changes nothing.
     ("/v1/import", "post"),
+    # A file that came twice is in no event once, and leaves after a day.
+    ("/v1/files", "post"),
     ("/v1/google/calendars", "post"),
     ("/v1/google/import", "post"),
     ("/v1/subscriptions/{id}/refresh", "post"),

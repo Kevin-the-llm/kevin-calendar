@@ -8,11 +8,13 @@ import '../data/days.dart';
 import '../data/event_draft.dart';
 import '../data/models.dart';
 import '../data/reminders.dart';
+import 'attachments.dart';
 import 'birthday_editor.dart';
 import 'dates.dart';
 import 'event_changes.dart';
 import 'event_colours.dart';
 import 'event_editor.dart';
+import 'export.dart';
 import 'guest_list.dart';
 import 'invitations.dart';
 import 'links.dart';
@@ -307,6 +309,19 @@ class _EventDetailsState extends State<EventDetails> {
             ),
           if (event != null && event.description.isNotEmpty)
             _DetailRow(mark: const _DetailIcon(Icons.notes), child: LinkedText(event.description)),
+          for (final attachment in event?.attachments ?? const <Attachment>[])
+            _DetailRow(
+              mark: const _DetailIcon(Icons.attach_file),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                  onPressed: () =>
+                      exportFile(context, () => widget.data.api.downloadFile(attachment)),
+                  child: Text('${attachment.name} (${fileSizeWords(attachment.size)})'),
+                ),
+              ),
+            ),
           _DetailRow(
             mark: const _DetailIcon(Icons.calendar_today_outlined),
             child: Text(entry.calendar.name),

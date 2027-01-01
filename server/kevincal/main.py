@@ -34,6 +34,7 @@ from .store.debug_reports import DebugReportStore
 from .store.events import EventStore
 from .store.exporter import Exporter
 from .store.feed_tokens import FeedTokenStore
+from .store.files import FileStore
 from .store.google_links import GoogleLinkStore
 from .store.importer import Importer
 from .store.people import PeopleStore
@@ -158,6 +159,7 @@ def make_services(environment):
         exporter=exporter,
         subscriptions=subscriptions,
         subscriber=Subscriber(calendars, subscriptions, importer, make_fetcher(environment), metrics),
+        files=FileStore(database, calendars, events),
         feed_tokens=FeedTokenStore(database, changes, calendars),
         google_access=make_google_access(environment),
         google=GoogleCalendarClient(open_without_redirects()),
@@ -186,7 +188,8 @@ def main():
         services, host, int(os.environ.get("KEVINCAL_METRICS_PORT", "9100")))
     threading.Thread(target=metrics_server.serve_forever, daemon=True).start()
 
-    housekeeping = Housekeeping(services.events, services.trash, services.changes, services.answers)
+    housekeeping = Housekeeping(
+        services.events, services.trash, services.files, services.changes, services.answers)
     housekeeping.start()
     services.subscriber.start()
     services.plan_reporter.start()

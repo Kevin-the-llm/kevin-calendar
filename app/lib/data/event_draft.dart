@@ -19,6 +19,7 @@ class EventDraft {
     this.description = '',
     this.location = '',
     this.colour,
+    this.attachments = const [],
     this.busy = true,
     this.visibility = 'default',
     String? rrule,
@@ -43,6 +44,7 @@ class EventDraft {
       description: event.description,
       location: event.location,
       colour: event.colour,
+      attachments: event.attachments,
       busy: event.busy,
       visibility: event.visibility,
       rrule: event.rrule,
@@ -69,6 +71,7 @@ class EventDraft {
 
   /// Null for the calendar's colour.
   String? colour;
+  List<Attachment> attachments;
   bool busy;
   String visibility;
 
@@ -219,6 +222,7 @@ class EventDraft {
     description: description.trim(),
     location: location.trim(),
     colour: colour,
+    attachments: attachments,
     busy: busy,
     visibility: visibility,
     rrule: rrule,
@@ -251,7 +255,7 @@ class EventDraft {
   }
 }
 
-/// Reminders and guests are lists, which are never equal by themselves.
+/// Reminders, guests and attachments are lists, which are never equal by themselves.
 bool _isSame(Object? before, Object? after) => jsonEncode(before) == jsonEncode(after);
 
 /// A new random UUID (version 4). The app makes it, so that sending an event

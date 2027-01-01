@@ -427,6 +427,31 @@ class HttpCalendarApi implements CalendarApi {
   @override
   Future<CalendarFile> exportAll() => _download('/v1/export.zip', 'Kevin calendars.zip');
 
+  @override
+  Future<Attachment> uploadFile(CalendarFile file) => _call(
+    'POST',
+    '/v1/files',
+    (answer) => Attachment(
+      id: answer['id'] as String,
+      name: _attachmentName(file),
+      size: answer['size'] as int,
+    ),
+    body: {'file': base64Encode(file.bytes)},
+    timeout: _fileTimeout,
+  );
+
+  /// The service takes 200 characters. The ending says what kind of file it is.
+  String _attachmentName(CalendarFile file) {
+    const longest = 200;
+    final name = file.name.trim();
+    if (name.isEmpty) return 'File';
+    return name.length <= longest ? name : name.substring(name.length - longest);
+  }
+
+  @override
+  Future<CalendarFile> downloadFile(Attachment attachment) =>
+      _download('/v1/files/${attachment.id}', attachment.name);
+
   Future<CalendarFile> _download(String path, String name) async {
     final response = await _sendWithLogin('GET', path, timeout: _fileTimeout);
     if (response.status == 200) return CalendarFile(name, response.bytes);

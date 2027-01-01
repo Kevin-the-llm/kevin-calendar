@@ -57,6 +57,9 @@ class FakeCalendarApi implements CalendarApi {
 
   final _shares = DemoShares();
 
+  /// The files at events, by id.
+  final _files = <String, CalendarFile>{};
+
   /// Where each calendar of the demo's Google went.
   final _googleTargets = <String, String>{};
 
@@ -217,6 +220,20 @@ class FakeCalendarApi implements CalendarApi {
   @override
   Future<CalendarFile> exportAll() async =>
       throw const CalendarRefused('The demo can only export one calendar at a time.');
+
+  @override
+  Future<Attachment> uploadFile(CalendarFile file) async {
+    _checkHome();
+    final id = 'f_${newEventId()}';
+    _files[id] = file;
+    return Attachment(id: id, name: file.name, size: file.bytes.length);
+  }
+
+  @override
+  Future<CalendarFile> downloadFile(Attachment attachment) async {
+    _checkHome();
+    return _files[attachment.id]!;
+  }
 
   @override
   Future<Calendar> changeCalendar(String calendarId, Map<String, Object?> changes) {

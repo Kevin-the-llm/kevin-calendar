@@ -617,6 +617,49 @@ paths:
         "502": {$ref: "#/components/responses/GoogleDown"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
+  /v1/files:
+    post:
+      summary: Upload a file, to attach it to an event.
+      description: >
+        Send the event with the file in its attachments after this. A file that no
+        event has is deleted after a day. A file may have 10 MB, which is a body of
+        14 MB in base64, and all files of a person 200 MB. It takes no
+        Idempotency-Key, because a second copy only waits to be deleted.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/NewFile"}
+      responses:
+        "201":
+          description: The file is kept.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/UploadedFile"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "413":
+          description: The file is larger than 10 MB, or there is no room for it. The message is safe to show.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/files/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      summary: A file that the person uploaded, or that an event has whose details they see.
+      responses:
+        "200":
+          description: The file, always as plain bytes.
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
   /v1/export.zip:
     get:
       summary: Every calendar that the person owns, as a ZIP of iCalendar files.
@@ -1925,6 +1968,13 @@ components:
           nullable: true
           type: string
           pattern: "^(#[0-9A-F]{6}|[a-z]+)$"
+        attachments:
+          type: array
+          maxItems: 20
+          description: >
+            Files from /v1/files. They are not in exported files and feeds.
+            An event is saved without those whose file was deleted meanwhile.
+          items: {$ref: "#/components/schemas/Attachment"}
         busy: {type: boolean, description: False shows the person as free.}
         visibility:
           type: string
@@ -2121,6 +2171,27 @@ components:
             method: {type: string, enum: [REPLY]}
             ics: {type: string}
 
+    Attachment:
+      type: object
+      required: [id, name, size]
+      properties:
+        id: {type: string, description: From /v1/files.}
+        name: {type: string, minLength: 1, maxLength: 200, example: Tickets.pdf}
+        size: {type: integer, description: In bytes.}
+
+    NewFile:
+      type: object
+      required: [file]
+      properties:
+        file: {type: string, format: byte, description: The file in base64.}
+
+    UploadedFile:
+      type: object
+      required: [id, size]
+      properties:
+        id: {type: string}
+        size: {type: integer, description: In bytes.}
+
     NewEvent:
       description: >
         What is left out is empty, busy, of default visibility and in the
@@ -2184,7 +2255,7 @@ components:
       description: >
         True when the person may only see when it is: a private event, or a
         calendar with the role freebusy. Every field is still sent. Its title is
-        Busy or Free then, description and location are empty, colour is null and
+        Busy or Free then, description, location and attachments are empty, colour is null and
         visibility is private. The times, rrule and the person's own reminders
         are as they are. Such an event can't be changed. A search never finds it,
         and an exported file holds it in this way too.

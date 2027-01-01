@@ -4,10 +4,11 @@ import dataclasses
 import datetime
 
 from ..access import hide_details, sees_details
+from ..store.calendars import NotFound
 from ..store.events import ChangedElsewhere, DeletedElsewhere, WholeSeriesOnly
 from ..store.guests import NotTheOrganizer
 from . import validate
-from .errors import ApiError, not_the_organizer
+from .errors import ApiError, bad_request, not_the_organizer
 from .guest_calls import describe_guests
 
 LONGEST_RANGE_IN_DAYS = 400
@@ -37,7 +38,7 @@ def get_search(request):
 
 def post_event(request):
     """POST /v1/events"""
-    body = request.read_json()
+    body = _without_gone_files(request, request.read_json())
     new_event = validate.new_event(body)
     own_reminders = validate.my_event_change(body).get("reminders")
     events = request.services.events
@@ -63,7 +64,7 @@ def get_event(request):
 
 def patch_event(request):
     """PATCH /v1/events/{id}"""
-    body = request.read_json()
+    body = _without_gone_files(request, request.read_json())
     base_revision, make_changed = validate.event_change(body)
     scope, recurrence_id = validate.occurrence_query(request.query)
     try:
@@ -80,6 +81,26 @@ def patch_event(request):
     except ChangedElsewhere as conflict:
         raise _conflict(request, "This event was changed elsewhere.", "changed_elsewhere", conflict) from None
     return 200, write_event(request, event)
+
+
+def _without_gone_files(request, body):
+    """Returns the body without the attached files that the store no longer has.
+
+    A phone can send a change days later. Refusing it then would lose all of it."""
+    file_ids = validate.attached_file_ids(body)
+    if not file_ids:
+        return body
+    files = request.services.files
+    present_ids = files.list_present(file_ids)
+    try:
+        files.require_readable(request.person.id, present_ids)
+    except NotFound:
+        raise bad_request("You may not attach this file.") from None
+    present_attachments = []
+    for attachment in body["attachments"]:
+        if attachment["id"] in present_ids:
+            present_attachments.append(attachment)
+    return {**body, "attachments": present_attachments}
 
 
 def _set_guests(request, event, body):

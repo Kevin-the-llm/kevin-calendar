@@ -201,9 +201,10 @@ class Importer:
         if old_row is None:
             self.events.save(event, field_revisions={})
             return True
-        # The file knows nothing about the store's revisions.
+        # The file knows nothing about the store's revisions and attachments.
+        attachments = self.events.read(old_row).attachments
         next_version = self.events.make_next_version(
-            old_row, dataclasses.replace(event, revision=old_row["revision"]))
+            old_row, dataclasses.replace(event, revision=old_row["revision"], attachments=attachments))
         if next_version is None:
             return False
         self.events.save(*next_version)

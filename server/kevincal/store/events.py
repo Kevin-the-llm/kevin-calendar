@@ -8,6 +8,7 @@ from ..access import sees_details
 from ..models import Event
 from .authors import AuthorStore
 from .calendars import NotAllowed, NotFound
+from .files import link_files
 from .guests import GuestStore
 from .instances import InstanceStore
 from .origins import OriginStore
@@ -16,7 +17,7 @@ from .search import SearchIndex, is_match
 from .trash import DeletedOccurrenceStore
 
 # An event from before a field was there gets its default from Event.
-SEALED_FIELDS = ("title", "description", "location", "colour", "kind", "birth_year")
+SEALED_FIELDS = ("title", "description", "location", "colour", "kind", "birth_year", "attachments")
 
 # Merging these one by one could make an event that ends before it starts.
 TIME_FIELDS = {"all_day", "start", "end", "time_zone", "end_time_zone", "rrule", "exdates", "rdates"}
@@ -243,10 +244,12 @@ class EventStore:
         elif author_id is not None:
             self.authors.start(event.id, author_id)
         self.words.write(event)
+        link_files(self.database, event)
 
     def read(self, row):
         """Turns a row of the events table into an Event."""
         words = self.database.open_json(row["data"], _data_place(row["id"]))
+        words["attachments"] = tuple(words.get("attachments", ()))
         return Event(
             id=row["id"],
             calendar_id=row["calendar_id"],

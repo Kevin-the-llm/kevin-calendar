@@ -237,6 +237,12 @@ abstract class CalendarApi {
   /// All of the person's own calendars in a .zip file.
   Future<CalendarFile> exportAll();
 
+  /// Sends a file home, for an event that is saved after this.
+  Future<Attachment> uploadFile(CalendarFile file);
+
+  /// A file at an event.
+  Future<CalendarFile> downloadFile(Attachment attachment);
+
   /// Lets Kevin read a sentence like "Dinner Friday 7pm". Its times are in
   /// [timeZone]. Nothing is saved.
   Future<KevinDraft> quickAdd(String sentence, String timeZone);
