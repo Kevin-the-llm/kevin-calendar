@@ -9,6 +9,7 @@ import 'event_editor.dart';
 import 'kevin_help.dart';
 import 'look.dart';
 import 'popover.dart';
+import 'title_suggestions.dart';
 import 'widgets.dart';
 
 /// Asks only for a title, for an event at the time that was tapped: next to
@@ -112,17 +113,7 @@ class _QuickCreateState extends State<QuickCreate> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: TextField(
-            controller: _title,
-            autofocus: true,
-            textCapitalization: TextCapitalization.sentences,
-            onSubmitted: (_) => _save(),
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-            decoration: const InputDecoration(hintText: 'Add a title'),
-          ),
-        ),
+        TitleSuggestions(data: widget.data, controller: _title, field: _buildTitle()),
         if (widget.data.settings.kevin) FillInRow(isReading: _isReading, onTap: _fillIn),
         EditorRow(icon: Icons.schedule, child: Text(_when())),
         EditorChoice<String>(
@@ -146,6 +137,20 @@ class _QuickCreateState extends State<QuickCreate> {
       ],
     );
   }
+
+  Widget _buildTitle() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+    child: TextField(
+      controller: _title,
+      autofocus: true,
+      // A click on a suggestion takes a browser's focus away for a moment.
+      selectAllOnFocus: false,
+      textCapitalization: TextCapitalization.sentences,
+      onSubmitted: (_) => _save(),
+      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+      decoration: const InputDecoration(hintText: 'Add a title'),
+    ),
+  );
 
   String _when() {
     final day = fullDay(_draft.start);

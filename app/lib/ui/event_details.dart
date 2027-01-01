@@ -11,6 +11,7 @@ import 'dates.dart';
 import 'event_changes.dart';
 import 'event_colours.dart';
 import 'event_editor.dart';
+import 'links.dart';
 import 'look.dart';
 import 'popover.dart';
 import 'reminder_rows.dart';
@@ -241,13 +242,10 @@ class _EventDetailsState extends State<EventDetails> {
           if (entry.instance.location.isNotEmpty)
             _DetailRow(
               mark: const _DetailIcon(Icons.place_outlined),
-              child: SelectableText(entry.instance.location),
+              child: LinkedText(entry.instance.location, isPlace: true),
             ),
           if (event != null && event.description.isNotEmpty)
-            _DetailRow(
-              mark: const _DetailIcon(Icons.notes),
-              child: SelectableText(event.description),
-            ),
+            _DetailRow(mark: const _DetailIcon(Icons.notes), child: LinkedText(event.description)),
           _DetailRow(
             mark: const _DetailIcon(Icons.calendar_today_outlined),
             child: Text(entry.calendar.name),

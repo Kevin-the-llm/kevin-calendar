@@ -54,6 +54,7 @@ List<Event> demoEventsAround(DateTime today) {
     String end,
     String title, {
     String location = '',
+    String description = '',
   }) {
     events.add(
       Event(
@@ -65,6 +66,7 @@ List<Event> demoEventsAround(DateTime today) {
         timeZone: demoTimeZone,
         title: title,
         location: location,
+        description: description,
       ),
     );
   }
@@ -83,7 +85,14 @@ List<Event> demoEventsAround(DateTime today) {
     );
   }
 
-  add(_family, today, '11:00', '11:45', 'Call Grandma');
+  add(
+    _family,
+    today,
+    '11:00',
+    '11:45',
+    'Call Grandma',
+    description: 'Video call: https://meet.example.com/grandma',
+  );
   add(_personal, today, '14:00', '15:30', 'Walk');
   addAllDay(_family, addDays(today, 1), 2, 'Sam is away');
   add(_family, addDays(today, 1), '12:30', '14:30', 'Lunch', location: "Mum and Dad's");

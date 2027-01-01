@@ -1,0 +1,43 @@
+// Finding the web addresses in what a person or another calendar wrote.
+
+final _webAddress = RegExp(r'''https?://[^\s<>"]+''', caseSensitive: false);
+
+/// Marks that end a sentence, not the address before them.
+const _sentenceEnds = '.,;:!?\'*]';
+
+/// A web address in a text, and where it is.
+class WebLink {
+  const WebLink({required this.start, required this.words, required this.address});
+
+  final int start;
+
+  /// The address as it was written.
+  final String words;
+  final Uri address;
+
+  int get end => start + words.length;
+}
+
+/// The web addresses in [text], the first one first.
+List<WebLink> findWebLinks(String text) {
+  final links = <WebLink>[];
+  for (final match in _webAddress.allMatches(text)) {
+    final words = _withoutSentenceEnd(match[0]!);
+    final address = Uri.tryParse(words);
+    if (address == null || address.host.isEmpty) continue;
+    links.add(WebLink(start: match.start, words: words, address: address));
+  }
+  return links;
+}
+
+/// An address is often in brackets, but it can also have brackets of its own.
+String _withoutSentenceEnd(String words) {
+  var end = words.length;
+  while (end > 0) {
+    final last = words[end - 1];
+    final closesOutside = last == ')' && !words.substring(0, end).contains('(');
+    if (!closesOutside && !_sentenceEnds.contains(last)) break;
+    end--;
+  }
+  return words.substring(0, end);
+}

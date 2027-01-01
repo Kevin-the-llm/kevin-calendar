@@ -21,6 +21,7 @@ import 'models.dart';
 import 'outbox.dart';
 import 'pending_change.dart';
 import 'reminders.dart';
+import 'title_suggestions.dart';
 import 'word_search.dart';
 import 'zone_clock.dart';
 
@@ -130,6 +131,9 @@ class CalendarData extends ChangeNotifier {
   }
 
   DateTime get today => dayOf(clockNow);
+
+  /// How far the person's clock is ahead of UTC now. Null until home has said it.
+  Duration? get zoneOffsetNow => _zoneClock?.clockTimeAt(now).difference(now);
 
   DateTime get now => _now().toUtc();
 
@@ -890,6 +894,19 @@ class CalendarData extends ChangeNotifier {
       earlier: _makeEntries(results.earlier),
       isFromHome: isFromHome,
     );
+  }
+
+  /// Titles from past events that fit what the person has [typed], out of the
+  /// months that the app has. Holidays and other people's calendars have none.
+  List<String> suggestTitlesFor(String typed) {
+    final calendarIds = {for (final calendar in changeableCalendars) calendar.id};
+    final pastInstances = <Instance>[];
+    for (final instance in _listInstances(_firstKeptMonth, addDays(today, 1))) {
+      final isPast = instance.start.isBefore(now);
+      final isOwn = calendarIds.contains(instance.calendarId) && !instance.detailsHidden;
+      if (isPast && isOwn) pastInstances.add(instance);
+    }
+    return suggestTitles(pastInstances, typed);
   }
 
   /// Lets Kevin read an event in a sentence. Nothing is saved.

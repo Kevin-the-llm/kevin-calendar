@@ -28,7 +28,7 @@ SearchResults searchInstances(
     if (calendarId != null && instance.calendarId != calendarId) continue;
     if (firstDay != null && !instance.end.isAfter(firstDay)) continue;
     if (dayAfter != null && !instance.start.isBefore(dayAfter)) continue;
-    if (!_hasAllWords('${instance.title} ${instance.location}', queryWords)) continue;
+    if (!_hasWords('${instance.title} ${instance.location}', queryWords)) continue;
     final isOver = !instance.end.isAfter(instance.allDay ? today : now);
     if (isOver) {
       final last = lastByEvent[instance.eventId];
@@ -47,7 +47,13 @@ SearchResults searchInstances(
   return SearchResults(upcoming: upcoming, earlier: earlier);
 }
 
-bool _hasAllWords(String text, List<String> queryWords) {
+/// Whether [text] has every word of [query], or a word that begins with it.
+bool hasAllWords(String text, String query) {
+  final queryWords = _listWords(query);
+  return queryWords.isNotEmpty && _hasWords(text, queryWords);
+}
+
+bool _hasWords(String text, List<String> queryWords) {
   final words = _listWords(text);
   return queryWords.every((queryWord) => words.any((word) => word.startsWith(queryWord)));
 }

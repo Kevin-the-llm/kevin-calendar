@@ -18,6 +18,7 @@ import 'pickers.dart';
 import 'reminder_rows.dart';
 import 'repeat_picker.dart';
 import 'repeat_words.dart';
+import 'title_suggestions.dart';
 import 'widgets.dart';
 import 'zone_picker.dart';
 
@@ -330,12 +331,16 @@ class _EventEditorState extends State<EventEditor> {
 
   Widget _buildFields() => EditorCard(
     rows: [
-      _TitleField(
+      TitleSuggestions(
+        data: widget.data,
         controller: _title,
-        startsHere: widget.event == null,
-        isGuess: _isGuess(DraftPart.title),
-        onChanged: () => _change(DraftPart.title, () {}),
-        onSubmitted: _save,
+        field: _TitleField(
+          controller: _title,
+          startsHere: widget.event == null,
+          isGuess: _isGuess(DraftPart.title),
+          onChanged: () => _change(DraftPart.title, () {}),
+          onSubmitted: _save,
+        ),
       ),
       if (_offersKevin) FillInRow(isReading: _isReading, onTap: _fillIn),
       _buildStartDay(),
@@ -591,6 +596,8 @@ class _TitleField extends StatelessWidget {
     child: TextField(
       controller: controller,
       autofocus: startsHere,
+      // A click on a suggestion takes a browser's focus away for a moment.
+      selectAllOnFocus: false,
       textCapitalization: TextCapitalization.sentences,
       onChanged: (_) => onChanged(),
       onSubmitted: (_) => onSubmitted(),
