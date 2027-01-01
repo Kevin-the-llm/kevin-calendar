@@ -377,6 +377,21 @@ Future<void> _openCalendarSettings(WidgetTester tester, String calendar) async {
   await _tapWhenShown(tester, find.descendant(of: settings, matching: find.text(calendar)));
 }
 
+/// Shows the time in another city, and takes it away again.
+Future<void> _seeTheWorldClock(WidgetTester tester) async {
+  await _openSettings(tester);
+  await _tapWhenShown(tester, find.text('Add a city'));
+  await _tapWhenShown(tester, find.text('Tokyo'));
+  await _waitFor(tester, find.byTooltip('Remove Tokyo'));
+  await _leaveSettings(tester);
+  await _openPanel(tester);
+  await _waitFor(tester, find.text('World clock'));
+  await _tapWhenShown(tester, _settingsButton());
+  await _tapWhenShown(tester, find.byTooltip('Remove Tokyo'));
+  await _waitUntilGone(tester, find.byTooltip('Remove Tokyo'));
+  await _leaveSettings(tester);
+}
+
 /// Picks the dark theme in settings and goes back to the calendar.
 Future<void> _chooseDarkTheme(WidgetTester tester) async {
   await _openSettings(tester);
@@ -538,6 +553,7 @@ void main() {
     await _addAndRemoveHolidays(tester);
     await _shareAtHome(tester);
     await _shareWithOtherApps(tester);
+    await _seeTheWorldClock(tester);
     await _chooseDarkTheme(tester);
     await _importAndExport(tester);
     await _importFromGoogle(tester);
