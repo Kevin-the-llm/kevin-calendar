@@ -47,8 +47,8 @@ them only while the person's memory is on. The secret for the inbox lets this se
 there, so whoever takes over the service could read and change what Kevin remembers.
 
 With Kevin Tasks at home, the service asks it for the open tasks of the person who is
-signed in, for the days on their screen. It passes on the titles, days and times, and
-keeps none of them. The secret for that lets this service speak for every person there
+signed in, for the days on their screen. It also passes on what that person adds,
+finishes and moves. It keeps none of the titles, days and times. The secret for that lets this service speak for every person there
 too, so whoever takes over the service could read and change everyone's tasks.
 
 ## Debug reports
