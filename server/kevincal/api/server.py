@@ -15,12 +15,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from ..feeds.subscriber import Subscriber
 from ..google.access import GoogleCodeExchange
 from ..google.client import GoogleCalendarClient
+from ..invitations.services import InvitationServices
 from ..kevin.service import CalendarKevin
 from ..logjson import hide_id, log
 from ..kevin_tasks import KevinTasks
 from ..memory.reporter import PlanReporter
 from ..metrics import Registry
 from ..store.answers import AnswerStore
+from ..store.busy_times import BusyTimes
 from ..store.calendars import CalendarStore, NotAllowed, NotFound, ReadOnlyCalendar
 from ..store.changes import ChangeStore
 from ..store.database import Database
@@ -30,13 +32,15 @@ from ..store.exporter import Exporter
 from ..store.feed_tokens import FeedTokenStore
 from ..store.files import FileStore
 from ..store.google_links import GoogleLinkStore
+from ..store.guests import NotTheOrganizer
 from ..store.importer import Importer
 from ..store.series import SeriesStore
 from ..store.people import PeopleStore
 from ..store.shares import ShareStore
 from ..store.subscriptions import SubscriptionStore
 from ..store.trash import TrashStore
-from . import debug_calls, feed_calls, file_calls, google_calls, kevin_calls, task_calls, validate
+from . import (
+    debug_calls, feed_calls, file_calls, google_calls, guest_calls, kevin_calls, task_calls, validate)
 from .auth import LibreChatAuth, LoginCheckDown
 from .calls import PATHS_WITHOUT_LOGIN, ROUTES
 from .connection import is_post_quantum
@@ -46,6 +50,7 @@ from .errors import (
     login_check_down,
     not_allowed,
     not_found,
+    not_the_organizer,
     read_only,
     sign_in_again,
 )
@@ -68,6 +73,11 @@ CALLS_WITHOUT_KEY = (
     google_calls.post_google_access,
     google_calls.post_google_calendars,
     google_calls.post_google_import,
+    # Nobody else could write while these wait for Kevin Email.
+    guest_calls.post_invitations,
+    guest_calls.post_answer,
+    # This keeps nothing.
+    guest_calls.post_busy_times,
     kevin_calls.post_quick_add,
     kevin_calls.post_ask,
     # Nobody else could write while this waits for Kevin's inbox.
@@ -114,6 +124,9 @@ class Services:
     kevin: CalendarKevin
     plan_reporter: PlanReporter
     kevin_tasks: KevinTasks | None
+    invitations: InvitationServices
+    busy_times: BusyTimes
+    service_secret: str | None
     debug_reports: DebugReportStore
     metrics: Registry
     vpn_networks: list
@@ -211,6 +224,8 @@ class ApiRequest(BaseHTTPRequestHandler):
             self.send_error_json(error)
         except NotFound:
             self.send_error_json(not_found())
+        except NotTheOrganizer:
+            self.send_error_json(not_the_organizer())
         except ReadOnlyCalendar:
             self.send_error_json(read_only())
         except NotAllowed:

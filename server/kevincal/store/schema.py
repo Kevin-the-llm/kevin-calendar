@@ -235,6 +235,35 @@ MIGRATIONS = [
     CREATE INDEX events_by_deletion ON events (deleted_at) WHERE deleted_at IS NOT NULL;
     """,
     """
+    -- Who is invited to an event that someone here organizes. Those of an event
+    -- from elsewhere are in event_origins. address_key is a blind token. sent_key
+    -- is one of what they were sent last, or null. Someone who was taken off the
+    -- list stays until they know.
+    CREATE TABLE guests (
+        event_id TEXT NOT NULL REFERENCES events (id) ON DELETE CASCADE,
+        address_key TEXT NOT NULL,
+        position INTEGER NOT NULL,
+        is_removed INTEGER NOT NULL DEFAULT 0,
+        sent_key TEXT,
+        data BLOB NOT NULL,
+        PRIMARY KEY (event_id, address_key)
+    );
+
+    -- organizer_id is the person here who invites, or null when it is someone
+    -- else. my_answer is null for an organizer. is_reply_due is 1 when the
+    -- organizer doesn't know the answer yet. data is sealed: the organizer, and
+    -- the address that was invited.
+    CREATE TABLE invitations (
+        event_id TEXT PRIMARY KEY REFERENCES events (id) ON DELETE CASCADE,
+        organizer_id TEXT,
+        my_answer TEXT,
+        is_reply_due INTEGER NOT NULL DEFAULT 0,
+        sequence INTEGER NOT NULL DEFAULT 0,
+        sent_key TEXT,
+        data BLOB NOT NULL
+    );
+    """,
+    """
     -- The files at events. data is sealed. uploaded_at is in seconds.
     CREATE TABLE files (
         id TEXT PRIMARY KEY,

@@ -17,6 +17,7 @@
         "recurrence_id": null,
         "reminders": null,
         "details_hidden": false,
+        "my_answer": null,
         "kind": "event"
       }
     },
@@ -37,6 +38,7 @@
         "recurrence_id": "2027-01-04T09:00",
         "reminders": null,
         "details_hidden": false,
+        "my_answer": null,
         "kind": "event"
       }
     }

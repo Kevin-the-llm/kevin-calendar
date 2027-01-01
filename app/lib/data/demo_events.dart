@@ -1,5 +1,6 @@
 // The demo's calendars and events: a family's week around today.
 import 'days.dart';
+import 'demo_guests.dart';
 import 'models.dart';
 
 const demoTimeZone = 'Europe/Paris';
@@ -54,6 +55,7 @@ List<Event> demoEventsAround(DateTime today) {
     String end,
     String title, {
     String location = '',
+    String description = '',
   }) {
     events.add(
       Event(
@@ -65,6 +67,7 @@ List<Event> demoEventsAround(DateTime today) {
         timeZone: demoTimeZone,
         title: title,
         location: location,
+        description: description,
       ),
     );
   }
@@ -83,7 +86,14 @@ List<Event> demoEventsAround(DateTime today) {
     );
   }
 
-  add(_family, today, '11:00', '11:45', 'Call Grandma');
+  add(
+    _family,
+    today,
+    '11:00',
+    '11:45',
+    'Call Grandma',
+    description: 'Video call: https://meet.example.com/grandma',
+  );
   add(_personal, today, '14:00', '15:30', 'Walk');
   addAllDay(_family, addDays(today, 1), 2, 'Sam is away');
   add(_family, addDays(today, 1), '12:30', '14:30', 'Lunch', location: "Mum and Dad's");
@@ -100,6 +110,8 @@ List<Event> demoEventsAround(DateTime today) {
     add(_personal, addDays(weekStart, 2), '17:00', '18:00', 'Grocery pickup');
     add(_family, addDays(weekStart, 6), '10:00', '11:30', 'Football');
   }
+  final gamesDay = addDays(today, 3);
+  events.add(makeDemoInvitation(_demoId(events.length), _personal, gamesDay, demoTimeZone));
   return events;
 }
 

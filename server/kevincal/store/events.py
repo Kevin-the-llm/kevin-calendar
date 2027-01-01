@@ -9,6 +9,7 @@ from ..models import Event
 from .authors import AuthorStore
 from .calendars import NotAllowed, NotFound
 from .files import link_files
+from .guests import GuestStore
 from .instances import InstanceStore
 from .origins import OriginStore
 from .reminders import ReminderStore
@@ -51,6 +52,7 @@ class EventStore:
         self.reminders = ReminderStore(database, changes)
         self.words = SearchIndex(database)
         self.origins = OriginStore(database)
+        self.guests = GuestStore(database, changes, self.origins)
         self.authors = AuthorStore(database)
         self.deleted_occurrences = DeletedOccurrenceStore(database)
         self.instances = InstanceStore(database, changes, self.read, self.reminders)

@@ -21,6 +21,7 @@ import 'event_changes.dart';
 import 'event_details.dart';
 import 'event_editor.dart';
 import 'household_banner.dart';
+import 'invitations_panel.dart';
 import 'keyboard_shortcuts.dart';
 import 'look.dart';
 import 'month_grid.dart';
@@ -34,6 +35,7 @@ import 'side_panel.dart';
 import 'task_changes.dart';
 import 'time_grid.dart';
 import 'top_bar.dart';
+import 'travel_question.dart';
 import 'widgets.dart';
 import 'year_grid.dart';
 
@@ -357,6 +359,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             period: drawn.view.period(drawn.customDays),
             onStep: (steps) => _step(drawn, steps),
             onView: _pickView,
+            invitations: InvitationsButton(data: widget.data, isWide: true),
             onSearch: () => _openSearch(isWide: true),
             onKevin: _kevinAction(isWide: true),
             onSettings: _openSettings,
@@ -442,6 +445,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             isMonthOpen: _isMonthOpen,
             onTitle: () => setState(() => _isMonthOpen = !_isMonthOpen),
             onMenu: () => _scaffoldKey.currentState!.openDrawer(),
+            invitations: InvitationsButton(data: widget.data, isWide: false),
             onSearch: () => _openSearch(isWide: false),
             onKevin: _kevinAction(isWide: false),
             onToday: _goToday,
@@ -478,7 +482,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
       if (widget.data.cantReachHome)
         NotHomeBanner(waitingCount: widget.data.waitingCount, onRetry: widget.data.refresh)
       else
-        HouseholdBanner(data: widget.data),
+        TravelQuestion(
+          data: widget.data,
+          child: HouseholdBanner(data: widget.data),
+        ),
       Expanded(
         child: ArrowKeys(
           focusNode: _daysFocus,

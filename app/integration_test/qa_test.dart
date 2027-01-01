@@ -15,16 +15,20 @@ import 'package:kevincalendar/data/days.dart';
 import 'package:kevincalendar/data/fake_calendar_api.dart';
 import 'package:kevincalendar/main.dart' as app;
 import 'package:kevincalendar/platform/channel.dart';
+import 'package:kevincalendar/platform/device_zone.dart';
 import 'package:kevincalendar/platform/file_picker.dart';
 import 'package:kevincalendar/platform/home_widgets.dart';
+import 'package:kevincalendar/platform/link_opener.dart';
 import 'package:kevincalendar/platform/reminder_watch.dart';
 import 'package:kevincalendar/ui/app.dart';
 import 'package:kevincalendar/ui/ask_kevin.dart';
 import 'package:kevincalendar/ui/day_heads.dart';
+import 'package:kevincalendar/ui/event_details.dart';
 import 'package:kevincalendar/ui/month_grid.dart';
 import 'package:kevincalendar/ui/schedule_list.dart';
 import 'package:kevincalendar/ui/settings_screen.dart';
 import 'package:kevincalendar/ui/time_grid.dart';
+import 'package:kevincalendar/ui/title_suggestions.dart';
 import 'package:kevincalendar/ui/top_bar.dart';
 import 'package:kevincalendar/ui/year_grid.dart';
 import 'package:material_ui/material_ui.dart';
@@ -87,6 +91,15 @@ Future<void> _tapWhenShown(WidgetTester tester, Finder finder) async {
   await tester.pump();
 }
 
+/// Taps [words] that are a link in the details of an event.
+Future<void> _tapWords(WidgetTester tester, String words) async {
+  final details = find.byType(EventDetails);
+  await _waitFor(tester, find.descendant(of: details, matching: find.textContaining(words)));
+  // A screen that slides in would move away from the tap.
+  await tester.pump(const Duration(seconds: 1));
+  await tester.tapOnText(find.textRange.ofSubstring(words, descendentOf: details));
+}
+
 /// Types [text] in a field, in place of what it holds. Not enterText: in a
 /// browser the page's own field stays empty then, and empties this one again.
 Future<void> _type(WidgetTester tester, Finder field, String text) async {
@@ -131,8 +144,24 @@ Future<void> _startDemo(WidgetTester tester) async {
 Future<void> _readAnEvent(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('Call Grandma'));
   await _waitFor(tester, find.textContaining('11:00 to 11:45 am'));
+  await _openALink(tester);
   await _tapWhenShown(tester, find.byTooltip('Close'));
   await _waitUntilGone(tester, find.byTooltip('Close'));
+}
+
+/// Opens the video call in a description. Another app or tab is out of a test's
+/// reach, so the last step is only noted.
+Future<void> _openALink(WidgetTester tester) async {
+  Uri? opened;
+  openInBrowser = (address) async {
+    opened = address;
+    return true;
+  };
+  await _tapWords(tester, 'https://meet.example.com/grandma');
+  await _waitFor(tester, find.text('meet.example.com'));
+  await _tapWhenShown(tester, find.text('Open link'));
+  await _waitUntilGone(tester, find.text('Open link'));
+  await _waitUntil(tester, () => opened != null, 'The link was not opened');
 }
 
 /// Creates an event with the create button, then deletes it and takes that back.
@@ -153,6 +182,20 @@ Future<void> _createAndDeleteAnEvent(WidgetTester tester) async {
 Future<void> _save(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('Save'));
   await _waitUntilGone(tester, find.text('Save'));
+}
+
+/// Starts a title and takes the suggestion, which comes from a past event.
+Future<void> _pickASuggestedTitle(WidgetTester tester) async {
+  await _tapWhenShown(tester, _createButton());
+  await _type(tester, find.widgetWithText(TextField, 'Title'), 'plann');
+  // The calendar behind has one too, until the editor has slid in.
+  final suggestions = find.byType(TitleSuggestions);
+  final suggestion = find.descendant(of: suggestions, matching: find.text('Planning review'));
+  await _tapWhenShown(tester, suggestion);
+  await _waitFor(tester, find.widgetWithText(TextField, 'Planning review'));
+  await _tapWhenShown(tester, find.byTooltip('Close without saving'));
+  await _tapWhenShown(tester, find.text('Discard'));
+  await _waitUntilGone(tester, find.byTooltip('Close without saving'));
 }
 
 /// Gives an event another name.
@@ -288,6 +331,35 @@ Future<void> _addAReminder(WidgetTester tester) async {
   await _waitUntilGone(tester, find.byTooltip('Close'));
 }
 
+/// Invites someone at home, looks for a time that suits them, and tells them.
+Future<void> _inviteSomeone(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.text('Call Grandma'));
+  await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.edit_outlined));
+  await _type(tester, find.widgetWithText(TextField, 'Add guests'), 'sam');
+  await _tapWhenShown(tester, find.widgetWithText(ListTile, 'Sam'));
+  await _tapWhenShown(tester, find.text('Find a time'));
+  await _waitFor(tester, find.byType(ChoiceChip));
+  await _tapWhenShown(tester, find.byTooltip('Close'));
+  await _waitUntilGone(tester, find.text('Use this time'));
+  await _save(tester);
+  await _tapWhenShown(tester, find.text('Send'));
+  await _waitFor(tester, find.text('Sent'));
+  await _tapWhenShown(tester, find.text('Call Grandma'));
+  await _waitFor(tester, find.text('1 guest: 1 no answer yet'));
+  await _tapWhenShown(tester, find.byTooltip('Close'));
+  await _waitUntilGone(tester, find.byTooltip('Close'));
+}
+
+/// Answers the invitation that waits in the demo.
+Future<void> _answerAnInvitation(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.byTooltip('1 invitation'));
+  await _tapWhenShown(tester, find.text('Yes'));
+  await _waitFor(tester, find.text('You answered them all.'));
+  await _tapWhenShown(tester, find.byTooltip('Close'));
+  await _waitUntilGone(tester, find.byTooltip('1 invitation'));
+  await _waitUntilGone(tester, find.byTooltip('Close'));
+}
+
 /// Lets the phone itself ring. The demo only reminds in its own page.
 Future<void> _ringOnThePhone(WidgetTester tester) async {
   final soon = DateTime.now().add(const Duration(seconds: 3));
@@ -353,11 +425,23 @@ Future<void> _searchForAnEvent(WidgetTester tester) async {
   await _tapWhenShown(tester, find.byTooltip('Search'));
   await _type(tester, find.byType(TextField), 'dinner lui');
   await _tapWhenShown(tester, find.text('Dinner with Sam'));
+  await _openAPlace(tester);
   await _tapWhenShown(tester, find.byTooltip('Close'));
   await _tapWhenShown(tester, find.byTooltip('Close the search'));
   await _waitUntilGone(tester, find.byTooltip('Close the search'));
   await _tapWhenShown(tester, _hasDrawer() ? find.byTooltip('Go to today') : find.text('Today'));
   await _waitFor(tester, find.text('Call Grandma'));
+}
+
+/// Taps the place of an event. The map itself is out of a test's reach.
+Future<void> _openAPlace(WidgetTester tester) async {
+  String? shown;
+  openOnMap = (place) async {
+    shown = place;
+    return true;
+  };
+  await _tapWords(tester, "Luigi's");
+  await _waitUntil(tester, () => shown == "Luigi's", 'The place was not opened');
 }
 
 /// Hides a calendar, which takes its events away, and shows it again.
@@ -607,6 +691,30 @@ Future<void> _sendDebugLogs(WidgetTester tester) async {
   await _leaveSettings(tester);
 }
 
+/// A device that has travelled to Tokyo.
+class _ZonesForQa implements DeviceZones {
+  @override
+  Future<DeviceZone?> read() async => const DeviceZone('Asia/Tokyo', Duration(hours: 9));
+
+  @override
+  Future<String?> readDeclined() async => null;
+
+  @override
+  Future<void> writeDeclined(String? name) async {}
+}
+
+/// Opens the demo again in another time zone, and moves the calendar there.
+Future<void> _travel(WidgetTester tester) async {
+  await _openSettings(tester);
+  await _tapWhenShown(tester, find.text('Sign out'));
+  deviceZones = _ZonesForQa();
+  await _startDemo(tester);
+  await _tapWhenShown(tester, find.text('Use Tokyo time'));
+  await _waitUntilGone(tester, find.text('Use Tokyo time'));
+  await _openSettings(tester);
+  await _waitFor(tester, find.text('Tokyo'));
+}
+
 /// A phone has the calendars and the settings in a drawer. A wide window shows
 /// them all the time.
 bool _hasDrawer() => find.byType(PhoneTopBar).evaluate().isNotEmpty;
@@ -644,10 +752,13 @@ void main() {
     await _readAnEvent(tester);
     await _createAndDeleteAnEvent(tester);
     await _renameAnEvent(tester);
+    await _pickASuggestedTitle(tester);
     await _mixAColour(tester);
     await _addAReminder(tester);
     await _attachAFile(tester);
     await _repeatAnEvent(tester);
+    await _inviteSomeone(tester);
+    await _answerAnInvitation(tester);
     await _useTheTrash(tester);
     await _makeABirthday(tester);
     await _seeEveryView(tester);
@@ -667,6 +778,7 @@ void main() {
     await _importAndExport(tester);
     await _importFromGoogle(tester);
     await _sendDebugLogs(tester);
+    await _travel(tester);
     if (onAndroid) await _ringOnThePhone(tester);
     if (onAndroid) await _fillTheWidgets();
     _report(null);

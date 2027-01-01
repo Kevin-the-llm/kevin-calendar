@@ -25,6 +25,30 @@
     1440
   ],
   "details_hidden": false,
+  "guests": [
+    {
+      "address": "sam@example.com",
+      "name": "Sam",
+      "is_optional": false,
+      "answer": "accepted",
+      "note": "See you there"
+    },
+    {
+      "address": "robin@example.org",
+      "name": "",
+      "is_optional": true,
+      "answer": "needs_action",
+      "note": ""
+    }
+  ],
+  "organizer": {
+    "address": "alex@example.com",
+    "name": "Alex",
+    "is_me": true
+  },
+  "my_answer": null,
+  "is_reply_due": false,
+  "guests_to_tell": 1,
   "kind": "event",
   "birth_year": null
 }

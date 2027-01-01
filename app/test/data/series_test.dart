@@ -105,6 +105,25 @@ void main() {
     expect(scopes, [RepeatScope.one]);
   });
 
+  test('guests hear of a deleted day under the series, and it is not called off', () async {
+    final guests = [
+      {'address': 'sam@example.com'},
+    ];
+    await change(0, {'guests': guests}, RepeatScope.all);
+    await change(1, {'title': 'A'}, RepeatScope.one);
+    data.takeUntold();
+    final changed = (await listInstances())[1];
+
+    await data.deleteEvent(changed);
+
+    final untold = data.takeUntold().single;
+    expect(untold.eventId, changed.seriesId);
+    expect(untold.isCancelled, isFalse);
+
+    await data.deleteEvent((await listInstances()).first, covers: RepeatScope.all);
+    expect(data.takeUntold().single.isCancelled, isTrue);
+  });
+
   for (final (covers, daysLeft) in [
     (RepeatScope.one, '25 26 28 29'),
     (RepeatScope.following, '25 26'),
