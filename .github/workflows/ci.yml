@@ -83,22 +83,6 @@ jobs:
       - name: Build the debug APK
         run: scripts/build-debug-apk.sh
 
-  # Only a Mac can build it. No release has it yet.
-  iphone:
-    if: ${{ github.event.pull_request.user.login != 'kevin-llm-release-bot[bot]' }}
-    runs-on: macos-26
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Install Flutter 3.50
-        run: scripts/install-flutter.sh "$HOME/flutter" >> "$GITHUB_PATH"
-
-      - name: Build the iPhone app
-        run: scripts/build-iphone-app.sh
-
   images:
     if: ${{ github.event.pull_request.user.login != 'kevin-llm-release-bot[bot]' }}
     runs-on: ubuntu-latest

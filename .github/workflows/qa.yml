@@ -41,6 +41,8 @@ jobs:
       - name: Use the app on a test phone
         run: scripts/qa-phone.sh
 
+  # GitHub has few Macs, and a job can wait long for one. So it is one job, and
+  # the rulesets don't require it.
   qa-iphone:
     if: ${{ github.event.pull_request.user.login != 'kevin-llm-release-bot[bot]' }}
     runs-on: macos-26
@@ -55,6 +57,10 @@ jobs:
 
       - name: Use the app on a test iPhone
         run: scripts/qa-iphone.sh
+
+      # The test iPhone runs a debug build for the Mac's own chip.
+      - name: Build the app for a real iPhone
+        run: scripts/build-iphone-app.sh
 
   qa-website:
     if: ${{ github.event.pull_request.user.login != 'kevin-llm-release-bot[bot]' }}
