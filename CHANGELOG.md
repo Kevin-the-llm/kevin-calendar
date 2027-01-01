@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.31.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.30.0...v0.31.0) (2027-01-01)
+
+
+### Features
+
+* invite guests, answer invitations and find a time for everyone ([#92](https://github.com/Kevin-the-llm/kevin-calendar/issues/92)) ([083539e](https://github.com/Kevin-the-llm/kevin-calendar/commit/083539eb1d39d33ab68c232e7784d806f16eee27))
+* let Kevin's chat find events by their words ([#103](https://github.com/Kevin-the-llm/kevin-calendar/issues/103)) ([09ef4bb](https://github.com/Kevin-the-llm/kevin-calendar/commit/09ef4bb23f1821f0e74cbbe7573a19219f7b9b03))
+
 ## [0.30.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.29.0...v0.30.0) (2027-01-01)
 
 
