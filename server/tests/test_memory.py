@@ -5,6 +5,7 @@ import io
 import json
 import unittest
 import urllib.error
+import urllib.parse
 
 from service_for_tests import SAM
 from test_calendar_api import LUNCH_ID, TRIP_ID, CalendarApiTestCase
@@ -205,6 +206,9 @@ class ReportTest(MemoryTestCase):
 
 
 
+MEMORY_IS_OFF = {"access": "off", "plans": []}
+
+
 class ServicePlansTest(MemoryTestCase):
     PATH = "/v1/service/plans?day=2026-12-26"
 
@@ -219,7 +223,7 @@ class ServicePlansTest(MemoryTestCase):
                         end="2026-12-27", time_zone=None)
         status, answer = self.ask()
         self.assertEqual(status, 200)
-        self.assert_matches_schema(answer, "DayPlans")
+        self.assert_matches_schema(answer, "ServicePlans")
         self.assertCountEqual(answer["plans"], [
             {"title": "Lunch", "start": "2026-12-26T11:30:00Z"},
             {"title": "Fair", "start": "2026-12-26"}])
@@ -227,11 +231,12 @@ class ServicePlansTest(MemoryTestCase):
     def test_gives_nothing_while_the_memory_is_off(self):
         self.make_event()
         self.fake_inbox.people_with_memory = set()
-        self.assertEqual(self.ask(), (200, {"plans": []}))
+        self.assertEqual(self.ask(), (200, MEMORY_IS_OFF))
 
     def test_gives_nothing_of_a_stranger(self):
         self.fake_inbox.people_with_memory = {"stranger@example.com"}
-        self.assertEqual(self.ask(address="stranger@example.com"), (200, {"plans": []}))
+        self.assertEqual(self.ask(address="stranger@example.com"),
+                         (200, {"access": "no_calendar", "plans": []}))
 
     def test_a_calendar_that_someone_only_shows_stays_out(self):
         self.make_event()
@@ -240,7 +245,7 @@ class ServicePlansTest(MemoryTestCase):
                      {"user_id": SAM.id, "role": "read"})
         address = SAM.id.removeprefix("u_")
         self.fake_inbox.people_with_memory = {address}
-        self.assertEqual(self.ask(address=address), (200, {"plans": []}))
+        self.assertEqual(self.ask(address=address), (200, {"access": "on", "plans": []}))
 
     def test_leaves_out_private_events_of_others(self):
         self.list_calendars(token="sam")
@@ -260,6 +265,67 @@ class ServicePlansTest(MemoryTestCase):
         self.assertEqual(self.ask(path="/v1/service/plans")[0], 400)
         self.reporter.inbox = None
         self.assertEqual(self.ask()[0], 404)
+
+
+class ServiceSearchTest(MemoryTestCase):
+    def search(self, words, address=ALEX_ADDRESS, secret="s3cret"):
+        """Asks like Kevin's chat does."""
+        headers = {"X-MCP-Secret": secret, "X-User-Email": address}
+        path = "/v1/service/search?" + urllib.parse.urlencode({"q": words})
+        return self.service.call("GET", path, token=None, headers=headers)
+
+    def find_titles(self, words, address=ALEX_ADDRESS):
+        status, answer = self.search(words, address)
+        self.assertEqual(status, 200)
+        self.assert_matches_schema(answer, "ServicePlans")
+        return [plan["title"] for plan in answer["plans"]]
+
+    def test_finds_the_next_time_and_the_last_time(self):
+        self.make_event(rrule="FREQ=YEARLY")
+        self.now = NOW + datetime.timedelta(days=100)
+        starts = [plan["start"][:4] for plan in self.search("lunch")[1]["plans"]]
+        self.assertEqual(starts, ["2027", "2026"])
+
+    def test_finds_any_of_the_words_when_no_event_has_all(self):
+        self.make_event(title="Dentist")
+        self.make_event(TRIP_ID, title="Fair")
+        self.assertEqual(self.find_titles("my dentist appointment"), ["Dentist"])
+        self.assertEqual(self.find_titles("plumber"), [])
+
+    def test_says_when_the_memory_or_kevin_is_off(self):
+        self.make_event()
+        self.call_ok("PUT", "/v1/settings", {"kevin": False})
+        self.assertEqual(self.search("lunch"), (200, MEMORY_IS_OFF))
+        self.call_ok("PUT", "/v1/settings", {"kevin": True})
+        self.assertEqual(self.find_titles("lunch"), ["Lunch"])
+        self.fake_inbox.people_with_memory = set()
+        self.assertEqual(self.search("lunch"), (200, MEMORY_IS_OFF))
+
+    def test_finds_only_what_the_person_may_tell_kevin(self):
+        self.make_event()
+        self.list_calendars(token="sam")
+        address = SAM.id.removeprefix("u_")
+        self.fake_inbox.people_with_memory.add(address)
+        self.assertEqual(self.find_titles("lunch", address), [])
+        self.call_ok("PUT", f"/v1/calendars/{self.calendar_id}/shares",
+                     {"user_id": SAM.id, "role": "read"})
+        self.assertEqual(self.find_titles("lunch", address), [])
+        self.call_ok("PUT", f"/v1/calendars/{self.calendar_id}/shares",
+                     {"user_id": SAM.id, "role": "write"})
+        self.assertEqual(self.find_titles("lunch", address), ["Lunch"])
+        self.make_event(TRIP_ID, title="Surprise", visibility="private")
+        self.assertEqual(self.find_titles("surprise", address), [])
+
+    def test_needs_the_secret_an_inbox_and_words(self):
+        self.assertEqual(self.search("lunch", secret="wrong")[0], 401)
+        self.assertEqual(self.service.call("GET", "/v1/service/search?q=lunch")[0], 401)
+        headers = {"X-MCP-Secret": "s3cret", "X-User-Email": ALEX_ADDRESS}
+        status = self.service.call("GET", "/v1/service/search", token=None, headers=headers)[0]
+        self.assertEqual(status, 400)
+        self.fake_inbox.failing_status = 500
+        self.assertEqual(self.search("lunch")[0], 503)
+        self.reporter.inbox = None
+        self.assertEqual(self.search("lunch")[0], 404)
 
 
 class SwitchTest(MemoryTestCase):

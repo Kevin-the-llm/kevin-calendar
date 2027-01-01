@@ -79,7 +79,8 @@ def put_settings(request):
 
 HEALTH_PATH = "/v1/health"
 # service_calls.py looks at a secret instead.
-PATHS_WITHOUT_LOGIN = (HEALTH_PATH, feed_calls.FEED_PATH, service_calls.PLANS_PATH)
+PATHS_WITHOUT_LOGIN = (
+    HEALTH_PATH, feed_calls.FEED_PATH, service_calls.PLANS_PATH, service_calls.SEARCH_PATH)
 
 # (method, path template, call function)
 ROUTES = [
