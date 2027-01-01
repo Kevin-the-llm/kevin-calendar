@@ -9,7 +9,7 @@ from ..models import Event
 from ..repeats import MOST_WITHIN_DAYS, is_cut_off, read_time, write_time
 from ..times import ONE_DAY, utc_to_clock
 from .alarms import read_duration, read_reminders
-from .colours import read_colour
+from .colours import OWN_COLOUR_PROPERTY, read_colour, read_own_colour
 from .parts import first_by_name, read_lines, split_alarms
 from .rules import UnusualRule, read_file_rule, require_quick
 from .texts import read_text, to_marked_text
@@ -34,7 +34,7 @@ RULE_FOR_ONCE = "FREQ=DAILY;COUNT=1"
 KNOWN_PROPERTIES = {
     "UID", "DTSTAMP", "LAST-MODIFIED", "SEQUENCE", "DTSTART", "DTEND", "DURATION", "RECURRENCE-ID",
     "RRULE", "RDATE", "EXDATE", "SUMMARY", "DESCRIPTION", "LOCATION", "STATUS", "CLASS", "TRANSP",
-    "COLOR", "X-KEVIN-REMINDERS",
+    "COLOR", OWN_COLOUR_PROPERTY, "X-KEVIN-REMINDERS",
 }
 
 STATUSES = {"TENTATIVE": "tentative", "CANCELLED": "cancelled"}
@@ -287,7 +287,9 @@ def _shorten(text, longest, what, notes):
 
 def _read_choices(found):
     """Returns the fields that a person picks from a list."""
-    colour = read_colour(found["COLOR"].value) if "COLOR" in found else None
+    colour = read_own_colour(found)
+    if colour is None and "COLOR" in found:
+        colour = read_colour(found["COLOR"].value)
     return {
         "colour": colour,
         "busy": _word_of(found, "TRANSP") != "TRANSPARENT",

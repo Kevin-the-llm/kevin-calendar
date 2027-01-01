@@ -128,6 +128,40 @@ void main() {
     expect(find.text('4 pm'), findsNWidgets(2));
   });
 
+  testWidgets('the week can have the hours of three zones', (tester) async {
+    await openDemo(tester, computerSize);
+    await tapOn(tester, find.byTooltip('Settings'));
+    expect(find.text('Third time zone'), findsNothing);
+    await tapOn(tester, find.text('Second time zone'));
+    await tapOn(tester, find.text('Tokyo'));
+    await tapOn(tester, find.text('Third time zone'));
+    await tapOn(tester, find.text('New York'));
+    await tapOn(tester, find.byTooltip('Back'));
+
+    expect(find.text('4 pm'), findsNWidgets(3));
+    final heads = [
+      for (final zone in ['New York', 'Tokyo', 'Paris']) tester.getCenter(find.text(zone)).dx,
+    ];
+    expect(heads, [...heads]..sort());
+  });
+
+  testWidgets('the world clock says what time it is in other cities', (tester) async {
+    await openDemo(tester, computerSize);
+    await tapOn(tester, find.byTooltip('Settings'));
+    await tapOn(tester, find.text('Add a city'));
+    await tapOn(tester, find.text('Tokyo'));
+    await tapOn(tester, find.text('Add a city'));
+    await tapOn(tester, find.text('London'));
+    await tapOn(tester, find.byTooltip('Remove London'));
+    await tapOn(tester, find.byTooltip('Back'));
+
+    final inTokyo = testNow().toUtc().add(const Duration(hours: 9));
+    final time = const TimeWords(uses24Hours: false).time(inTokyo);
+    expect(find.text('World clock'), findsOneWidget);
+    expect(find.textContaining(time), findsOneWidget);
+    expect(find.text('London'), findsNothing);
+  });
+
   testWidgets('a day late in the week has the number of its week', (tester) async {
     await openDemo(tester, computerSize);
     await tapOn(tester, find.byTooltip('Settings'));

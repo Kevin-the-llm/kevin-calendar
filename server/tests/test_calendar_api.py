@@ -79,7 +79,8 @@ class CalendarsTest(CalendarApiTestCase):
         self.assert_refused(400, "DELETE", f"/v1/calendars/{self.calendar_id}")
 
     def test_wrong_calendars_are_refused(self):
-        for body in ({"name": " ", "colour": "teal"}, {"name": "Work"}, {"name": "Work", "colour": "pink"}):
+        for body in ({"name": " ", "colour": "teal"}, {"name": "Work"}, {"name": "Work", "colour": "pink"},
+                     {"name": "Work", "colour": "#c2185b"}, {"name": "Work", "colour": ["teal"]}):
             with self.subTest(body=body):
                 self.assert_refused(400, "POST", "/v1/calendars", body)
 

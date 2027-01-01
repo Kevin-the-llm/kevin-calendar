@@ -96,8 +96,8 @@ class CalendarData extends ChangeNotifier {
   ZoneClock? _zoneClock;
   String? _timeZone;
 
-  /// For the second row of hours, when the settings ask for one.
-  ZoneClock? _secondaryZoneClock;
+  /// The clocks of the other zones in the settings, by their names.
+  final _otherZoneClocks = <String, ZoneClock>{};
 
   final _kept = KeptMonths();
   late final _tasks = KeptTasks(api);
@@ -279,7 +279,7 @@ class CalendarData extends ChangeNotifier {
     calendars = state.calendars;
     _timeZone = settings.timeZone;
     _zoneClock = ZoneClock(state.offsets);
-    if (state.secondaryOffsets.isNotEmpty) _secondaryZoneClock = ZoneClock(state.secondaryOffsets);
+    state.otherOffsets.forEach((zone, offsets) => _otherZoneClocks[zone] = ZoneClock(offsets));
     _cursor = state.cursor;
     final months = state.months.where(_isAroundToday).toList();
     final thisMonth = monthOf(today);
@@ -309,7 +309,7 @@ class CalendarData extends ChangeNotifier {
         settings: settings,
         calendars: calendars,
         offsets: zoneClock.offsets,
-        secondaryOffsets: _secondaryZoneClock?.offsets ?? const [],
+        otherOffsets: _otherZoneClocks.map((zone, clock) => MapEntry(zone, clock.offsets)),
         months: _kept.months.where(_isAroundToday).toList(),
       ),
     );
@@ -328,34 +328,44 @@ class CalendarData extends ChangeNotifier {
   Future<void> _useSettings(Settings newSettings) async {
     if (newSettings.timeZone != _timeZone) {
       final timeZone = newSettings.timeZone;
-      final offsets = await api.zoneOffsets(timeZone, _yearsFromNow(-5), _yearsFromNow(14));
-      _zoneClock = ZoneClock(offsets);
+      _zoneClock = await _loadZoneClock(timeZone);
       _timeZone = timeZone;
       // The service lists days in the person's zone, so they moved.
       _kept.removeWhere((_) => true);
     }
-    final secondaryTimeZone = newSettings.secondaryTimeZone;
-    if (secondaryTimeZone == null) {
-      _secondaryZoneClock = null;
-    } else if (secondaryTimeZone != settings.secondaryTimeZone || _secondaryZoneClock == null) {
-      final offsets = await api.zoneOffsets(
-        secondaryTimeZone,
-        _yearsFromNow(-5),
-        _yearsFromNow(14),
-      );
-      _secondaryZoneClock = ZoneClock(offsets);
+    final otherZones = {
+      ?newSettings.secondaryTimeZone,
+      ?newSettings.thirdTimeZone,
+      ...newSettings.worldClock,
+    };
+    for (final zone in otherZones) {
+      _otherZoneClocks[zone] ??= await _loadZoneClock(zone);
     }
+    _otherZoneClocks.removeWhere((zone, _) => !otherZones.contains(zone));
     settings = newSettings;
   }
 
-  /// How far the clocks of the second zone are ahead on [day]. Null when the
-  /// person has no second zone.
-  Duration? secondaryZoneIsAheadBy(DateTime day) {
-    final zoneClock = _zoneClock, secondaryZoneClock = _secondaryZoneClock;
-    if (zoneClock == null || secondaryZoneClock == null) return null;
+  Future<ZoneClock> _loadZoneClock(String zone) async =>
+      ZoneClock(await api.zoneOffsets(zone, _yearsFromNow(-5), _yearsFromNow(14)));
+
+  /// The second and third zone, each with how far its clocks are ahead on [day].
+  /// Without the ones that the person didn't pick or that are not loaded yet.
+  List<(String, Duration)> otherHoursOn(DateTime day) {
+    final zoneClock = _zoneClock;
     final noon = day.add(const Duration(hours: 12));
-    return secondaryZoneClock.clockTimeAt(noon).difference(zoneClock.clockTimeAt(noon));
+    final otherHours = <(String, Duration)>[];
+    for (final zone in [?settings.secondaryTimeZone, ?settings.thirdTimeZone]) {
+      final otherZoneClock = _otherZoneClocks[zone];
+      if (zoneClock == null || otherZoneClock == null) continue;
+      final isAheadBy = otherZoneClock.clockTimeAt(noon).difference(zoneClock.clockTimeAt(noon));
+      otherHours.add((zone, isAheadBy));
+    }
+    return otherHours;
   }
+
+  /// What the clocks show now in [zone], which is one of the zones in the settings.
+  /// Null until its offsets are loaded.
+  DateTime? clockNowIn(String zone) => _otherZoneClocks[zone]?.clockTimeAt(_now());
 
   DateTime _yearsFromNow(int years) => DateTime.utc(_now().year + years);
 
@@ -747,10 +757,8 @@ class CalendarData extends ChangeNotifier {
     final ownClock = _zoneClock;
     if (ownClock == null) return clockTime;
     if (timeZone == settings.timeZone) return ownClock.momentAt(clockTime);
-    final secondaryClock = _secondaryZoneClock;
-    if (secondaryClock != null && timeZone == settings.secondaryTimeZone) {
-      return secondaryClock.momentAt(clockTime);
-    }
+    final otherClock = _otherZoneClocks[timeZone];
+    if (otherClock != null) return otherClock.momentAt(clockTime);
     if (oldTime == null || oldMoment == null) return ownClock.momentAt(clockTime);
     return oldMoment.add(clockTime.difference(readDayOrClockTime(oldTime)));
   }

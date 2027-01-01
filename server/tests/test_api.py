@@ -101,8 +101,17 @@ class SettingsTest(ApiTestCase):
         _status, body = self.service.call("PUT", "/v1/settings", {"secondary_time_zone": None})
         self.assertIsNone(body["secondary_time_zone"])
 
+    def test_the_world_clock_keeps_its_order(self):
+        zones = ["Asia/Tokyo", "America/New_York"]
+        _status, body = self.service.call("PUT", "/v1/settings", {"world_clock": zones})
+        self.assertEqual((body["world_clock"], body["third_time_zone"]), (zones, None))
+
     def test_wrong_values_are_refused(self):
         wrong_changes = [
+            {"world_clock": "Asia/Tokyo"},
+            {"world_clock": ["Mars/Olympus"]},
+            {"world_clock": ["Asia/Tokyo", "Asia/Tokyo"]},
+            {"world_clock": ["Asia/Tokyo"] * 11},
             {"time_zone": "Mars/Olympus"},
             {"time_zone": None},
             {"week_start": "friday"},
