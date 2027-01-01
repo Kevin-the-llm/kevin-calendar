@@ -36,6 +36,9 @@ const _monthsAhead = 24;
 /// The space that a task with a time gets between the hours.
 const _taskLength = Duration(minutes: 30);
 
+/// How far ahead a phone loads the tasks for its home screen.
+const _taskDaysAhead = 31;
+
 /// Tasks are drawn like the events of this calendar, which nobody can change.
 const _tasksCalendar = Calendar(id: 'tasks', name: 'Tasks', colour: 'green', role: Role.read);
 
@@ -166,7 +169,7 @@ class CalendarData extends ChangeNotifier {
       await _sendWaiting();
       await _loadChanges();
     });
-    unawaited(_loadTasks());
+    unawaited(loadTasks());
     unawaited(_loadMonthsAroundToday());
   }
 
@@ -362,18 +365,28 @@ class CalendarData extends ChangeNotifier {
     _dayAfter = dayAfter;
     // The first try failed, so the settings and calendars are missing too.
     if (cantReachHome && _cursor == null) return start(listens: _isListening);
-    unawaited(_loadTasks());
+    unawaited(loadTasks());
     if (_listMissing(firstDay, dayAfter).isEmpty) return;
     return _callHome(_loadShownDays);
   }
 
-  /// Not one of the calls in [_callHome], because the events never wait for the
-  /// tasks.
-  Future<void> _loadTasks() async {
-    final firstDay = _firstDay, dayAfter = _dayAfter;
-    if (firstDay == null || dayAfter == null || _isClosed) return;
-    await _tasks.load(firstDay, dayAfter);
+  /// Loads the tasks that are missing. Not one of the calls in [_callHome],
+  /// because the events never wait for the tasks.
+  Future<void> loadTasks() async {
+    if (_isClosed) return;
+    await _tasks.load(_listTaskMonths());
     _notify();
+  }
+
+  /// The months whose tasks someone can see.
+  Set<DateTime> _listTaskMonths() {
+    final months = <DateTime>{};
+    final firstDay = _firstDay, dayAfter = _dayAfter;
+    if (firstDay != null && dayAfter != null) months.addAll(listMonths(firstDay, dayAfter));
+    // A phone's home screen has the coming days, also while the app is closed.
+    final isOnPhone = cache != null;
+    if (isOnPhone) months.addAll(listMonths(today, addDays(today, _taskDaysAhead)));
+    return months;
   }
 
   /// Whether this home has Kevin Tasks.

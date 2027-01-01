@@ -95,6 +95,13 @@ class TimeWords {
     return range(entry.start, entry.end);
   }
 
+  /// The time with the place, or with the calendar for a whole day.
+  String entryTimeAndPlace(CalendarEntry entry) {
+    final time = entryTime(entry);
+    if (entry.instance.location.isNotEmpty) return '$time, ${entry.instance.location}';
+    return entry.instance.allDay ? '$time, ${entry.calendar.name}' : time;
+  }
+
   /// When an entry happens, with its day.
   String entryDayAndTime(CalendarEntry entry) {
     final isAllDay = entry.instance.allDay;

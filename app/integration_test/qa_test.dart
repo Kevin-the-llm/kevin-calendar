@@ -8,10 +8,14 @@ import 'dart:convert';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:kevincalendar/data/calendar_data.dart';
 import 'package:kevincalendar/data/calendar_file.dart';
+import 'package:kevincalendar/data/days.dart';
+import 'package:kevincalendar/data/fake_calendar_api.dart';
 import 'package:kevincalendar/main.dart' as app;
 import 'package:kevincalendar/platform/channel.dart';
 import 'package:kevincalendar/platform/file_picker.dart';
+import 'package:kevincalendar/platform/home_widgets.dart';
 import 'package:kevincalendar/platform/reminder_watch.dart';
 import 'package:kevincalendar/ui/app.dart';
 import 'package:kevincalendar/ui/ask_kevin.dart';
@@ -250,6 +254,18 @@ Future<void> _ringOnThePhone(WidgetTester tester) async {
     unawaited(count());
     return shownCount == 1;
   }, 'The phone did not ring');
+}
+
+/// Gives the widgets the demo's calendar. scripts/qa-phone.sh then looks at them,
+/// because a test can't see the home screen.
+Future<void> _fillTheWidgets() async {
+  final data = CalendarData(FakeCalendarApi(), onSignInNeeded: () {});
+  await data.show(data.today, addDays(data.today, 7));
+  await data.start(listens: false);
+  final homeWidgets = HomeWidgets(data);
+  await homeWidgets.show();
+  homeWidgets.stop();
+  data.dispose();
 }
 
 /// Drags an event an hour down, with a finger on the phone and else a mouse.
@@ -543,6 +559,7 @@ void main() {
     await _importFromGoogle(tester);
     await _sendDebugLogs(tester);
     if (onAndroid) await _ringOnThePhone(tester);
+    if (onAndroid) await _fillTheWidgets();
     _report(null);
     // The test fails if the page still holds this at the end.
     app.webSemantics?.dispose();

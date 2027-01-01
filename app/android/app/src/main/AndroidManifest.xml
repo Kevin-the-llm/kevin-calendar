@@ -68,6 +68,41 @@
                 <action android:name="android.intent.action.TIME_SET"/>
             </intent-filter>
         </receiver>
+        <!-- The widgets for the home screen (HomeWidgets.kt). -->
+        <receiver
+            android:name=".ScheduleWidget"
+            android:exported="false"
+            android:label="Schedule">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/schedule_widget"/>
+        </receiver>
+        <receiver
+            android:name=".MonthWidget"
+            android:exported="false"
+            android:label="Month">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/month_widget"/>
+        </receiver>
+        <service
+            android:name=".ScheduleRowsService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS"/>
+        <!-- Draws them again at midnight, and after a change of the clock. -->
+        <receiver
+            android:name=".WidgetReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET"/>
+            </intent-filter>
+        </receiver>
         <!-- Asks home for news about once an hour. -->
         <service
             android:name=".SyncJob"

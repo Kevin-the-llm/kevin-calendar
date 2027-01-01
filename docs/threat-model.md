@@ -22,7 +22,7 @@ What Kevin Calendar protects, from whom, and what it can't protect.
 | Hostile words in an event | Run code, load something from the internet, or make Kevin do something | Flutter draws them as plain text: no web view, no remote pictures. For Kevin they are fenced data, his entry has no tools, code checks each date he gives, and a person saves |
 | Someone who gets hold of the Google access token | Read the person's Google calendars | It can only read calendars and ends after about an hour. The server gets it from Google and lends it to the person's phone, which sends it back with each call of the import. It is in no file, store or log |
 | A stranger with the public app and their own server | Import with this household's project at Google | The phone only gets a one-time code, and Google swaps it only together with the secret of this server's own client. A server that shows the app this client's ID without the secret gets nothing, though Google may still ask the person first and count them. Apps from before this rule still take a token without it |
-| A stolen phone | Read the kept events, or reminders on the lock screen | The copy and the list of alarms are sealed with a key in the Android Keystore. A locked phone shows that there is a reminder and not its title, unless Android's settings allow it. The Kevin login can be revoked in LibreChat |
+| A stolen phone | Read the kept events, or reminders on the lock screen | The copy, the list of alarms and what the widgets show are sealed with a key in the Android Keystore. The widgets are not offered for the lock screen. A locked phone shows that there is a reminder and not its title, unless Android's settings allow it. The Kevin login can be revoked in LibreChat |
 | Another app on the phone | Ask for the login, or pose as a Kevin app and lend a false one | Both sides check that the other is a known Kevin app signed with the same key. What is lent is a token that lasts 15 minutes by default; only the Kevin app gets the renewal key too, for its pictures |
 | A stolen backup disk | Read the store | The words of events and calendars, and the addresses of subscriptions, are sealed with AES-256-GCM. The key is in a Kubernetes Secret, not in the backup |
 | Someone with the server's logs | Learn what people do | Logs and metrics hold the kind of call and hashed ids. Never titles, places or addresses |
@@ -67,5 +67,7 @@ keeps the 50 newest reports.
 - Another program that reads a secret address keeps its own copy. A new address does
   not take that away.
 - Google learns that you import your calendars, when, and your home's address.
+- Anyone who sees your unlocked phone can read the widgets on its home screen. The app
+  that draws the home screen can read them too.
 - People you share a calendar with can copy what they see.
 - Anyone who can read the cluster's Secrets can read the store's key.

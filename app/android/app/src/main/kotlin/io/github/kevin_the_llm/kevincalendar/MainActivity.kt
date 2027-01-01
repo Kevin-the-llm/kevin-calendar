@@ -40,6 +40,8 @@ class MainActivity : FlutterActivity() {
 
     private fun openWhatIsIn(intent: Intent) {
         openEventOf(intent)
+        intent.getStringExtra(EXTRA_DAY)?.let { CalendarEngine.bridge.openDay(it) }
+        if (intent.action == CREATE_EVENT) CalendarEngine.bridge.createEvent()
         val file = when (intent.action) {
             Intent.ACTION_SEND -> sharedFileOf(intent)
             Intent.ACTION_VIEW -> intent.data
@@ -52,7 +54,7 @@ class MainActivity : FlutterActivity() {
     @Suppress("DEPRECATION")
     private fun sharedFileOf(intent: Intent): Uri? = intent.getParcelableExtra(Intent.EXTRA_STREAM)
 
-    /** Opens the event of a reminder that was tapped. Dart ignores unknown ones. */
+    /** Opens the event of a reminder or a widget that was tapped. Dart ignores unknown ones. */
     private fun openEventOf(intent: Intent) {
         val eventId = intent.getStringExtra(EXTRA_EVENT_ID) ?: return
         CalendarEngine.bridge.openEvent(eventId, intent.getLongExtra(EXTRA_START, 0))
@@ -61,5 +63,9 @@ class MainActivity : FlutterActivity() {
     companion object {
         const val EXTRA_EVENT_ID = "event_id"
         const val EXTRA_START = "start"
+
+        /** A day that was tapped in a widget, like 2026-12-25. */
+        const val EXTRA_DAY = "day"
+        const val CREATE_EVENT = "create event"
     }
 }
