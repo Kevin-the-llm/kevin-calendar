@@ -1785,6 +1785,10 @@ components:
             the month, where -1 is the last. UNTIL is a day like 20270131 and
             counts itself. An imported event can have any other rule.
           example: FREQ=WEEKLY;BYDAY=MO,WE;UNTIL=20270131
+        birth_year:
+          type: integer
+          nullable: true
+          description: Only for a birthday. Null when the year is not known.
         reminders: {$ref: "#/components/schemas/OwnReminders"}
 
     Attachment:
@@ -1818,6 +1822,16 @@ components:
           required: [id, calendar_id, start, end, all_day]
           properties:
             id: {type: string, format: uuid}
+            kind: {$ref: "#/components/schemas/EventKind"}
+
+    EventKind:
+      type: string
+      enum: [event, birthday]
+      description: >
+        A birthday is one whole day that comes back every year. It starts on the
+        day of birth when birth_year is known, and never before that year. For 29
+        February the rule is FREQ=MONTHLY;INTERVAL=12;BYMONTHDAY=-1. The kind never
+        changes, and a change to a birthday always covers all of it.
 
     Event:
       allOf:
@@ -1825,9 +1839,10 @@ components:
         - type: object
           required: [id, revision, status, calendar_id, title, description, location, all_day,
                      start, end, time_zone, end_time_zone, colour, busy, visibility,
-                     rrule, series_id, recurrence_id, reminders]
+                     rrule, series_id, recurrence_id, reminders, kind, birth_year]
           properties:
             id: {type: string}
+            kind: {$ref: "#/components/schemas/EventKind"}
             revision: {type: integer, description: Goes up with every change.}
             status: {type: string, enum: [confirmed, tentative, cancelled]}
             details_hidden: {$ref: "#/components/schemas/DetailsHidden"}
@@ -2269,9 +2284,10 @@ components:
       description: One time that an event happens.
       type: object
       required: [event_id, calendar_id, title, location, colour, all_day, start, end, status, busy,
-                 series_id, recurrence_id, reminders]
+                 series_id, recurrence_id, reminders, kind]
       properties:
         event_id: {type: string}
+        kind: {$ref: "#/components/schemas/EventKind"}
         calendar_id: {type: string}
         title: {type: string}
         location: {type: string}

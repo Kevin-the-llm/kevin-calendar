@@ -15,7 +15,8 @@ from .reminders import ReminderStore
 from .search import SearchIndex, is_match
 from .trash import DeletedOccurrenceStore
 
-SEALED_FIELDS = ("title", "description", "location", "colour", "attachments")
+# An event from before a field was there gets its default from Event.
+SEALED_FIELDS = ("title", "description", "location", "colour", "kind", "birth_year", "attachments")
 
 # Merging these one by one could make an event that ends before it starts.
 TIME_FIELDS = {"all_day", "start", "end", "time_zone", "end_time_zone", "rrule", "exdates", "rdates"}
@@ -34,7 +35,8 @@ class DeletedElsewhere(ChangedElsewhere):
 
 
 class WholeSeriesOnly(Exception):
-    """One occurrence can't repeat by itself, or be in another calendar."""
+    """One occurrence can't repeat by itself, or be in another calendar. And a
+    birthday has no occurrence that is different from the others."""
 
 
 class EventStore:

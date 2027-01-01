@@ -2,6 +2,8 @@
 
 import dataclasses
 
+from .birthdays import EVENT
+
 # Who may share a calendar, change it, and see the private events in it.
 ROLES_THAT_MANAGE = ("owner", "manage")
 
@@ -30,4 +32,6 @@ def hide_details(role, event):
         location="",
         colour=None,
         attachments=(),
-        visibility="private")
+        visibility="private",
+        kind=EVENT,
+        birth_year=None)

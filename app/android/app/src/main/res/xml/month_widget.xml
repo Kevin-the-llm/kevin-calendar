@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Not on the lock screen, where anyone could read the titles. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/month_widget_about"
+    android:initialLayout="@layout/widget_signed_out"
+    android:minWidth="250dp"
+    android:minHeight="300dp"
+    android:minResizeWidth="220dp"
+    android:minResizeHeight="220dp"
+    android:previewImage="@drawable/month_widget_preview"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="5"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen|not_keyguard" />

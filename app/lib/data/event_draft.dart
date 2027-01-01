@@ -24,6 +24,8 @@ class EventDraft {
     this.visibility = 'default',
     String? rrule,
     this.reminders,
+    this.kind = eventKind,
+    this.birthYear,
   }) : _pickedRule = rrule,
        _pickedRuleOn = start;
 
@@ -46,6 +48,8 @@ class EventDraft {
       visibility: event.visibility,
       rrule: event.rrule,
       reminders: event.reminders,
+      kind: event.kind,
+      birthYear: event.birthYear,
     );
   }
 
@@ -75,6 +79,10 @@ class EventDraft {
 
   /// The person's own reminders, or null for those of the calendar.
   List<int>? reminders;
+
+  /// [eventKind] or [birthdayKind]. birthdays.dart fills in a birthday.
+  final String kind;
+  int? birthYear;
 
   /// How it repeats, as the API writes it, or null. "Every Monday" becomes
   /// "every Tuesday" when the start moves to a Tuesday.
@@ -214,6 +222,8 @@ class EventDraft {
     visibility: visibility,
     rrule: rrule,
     reminders: reminders,
+    kind: kind,
+    birthYear: birthYear,
   );
 
   /// The fields that differ from [event], by their API names.

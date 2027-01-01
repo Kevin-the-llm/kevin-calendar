@@ -288,6 +288,10 @@ class Attachment {
   Map<String, Object?> toJson() => {'id': id, 'name': name, 'size': size};
 }
 
+/// What the API calls the kind of an event that is a birthday, and of any other.
+const birthdayKind = 'birthday';
+const eventKind = 'event';
+
 /// An event in full, with its times as the person typed them.
 class Event {
   const Event({
@@ -312,6 +316,8 @@ class Event {
     this.recurrenceId,
     this.reminders,
     this.detailsHidden = false,
+    this.kind = eventKind,
+    this.birthYear,
   });
 
   factory Event.fromJson(Map<String, Object?> json) => Event(
@@ -337,6 +343,9 @@ class Event {
     recurrenceId: json['recurrence_id'] as String?,
     reminders: _readMinutes(json['reminders']),
     detailsHidden: json['details_hidden'] as bool? ?? false,
+    // A copy on the phone can be from before there were birthdays.
+    kind: json['kind'] as String? ?? eventKind,
+    birthYear: json['birth_year'] as int?,
   );
 
   final String id;
@@ -378,6 +387,14 @@ class Event {
   /// True when the person may only see when it is.
   final bool detailsHidden;
 
+  /// [eventKind] or [birthdayKind].
+  final String kind;
+
+  /// Only for a birthday. Null when nobody knows it.
+  final int? birthYear;
+
+  bool get isBirthday => kind == birthdayKind;
+
   /// A repeating event with the start and end of one of its times.
   Event occurrence(String recurrenceId) {
     final length = readDayOrClockTime(end).difference(readDayOrClockTime(start));
@@ -411,6 +428,8 @@ class Event {
     'recurrence_id': recurrenceId,
     'reminders': reminders,
     'details_hidden': detailsHidden,
+    'kind': kind,
+    'birth_year': birthYear,
   };
 }
 
@@ -431,6 +450,7 @@ class Instance {
     this.recurrenceId,
     this.reminders,
     this.detailsHidden = false,
+    this.kind = eventKind,
     this.isWaiting = false,
   });
 
@@ -449,6 +469,7 @@ class Instance {
     recurrenceId: json['recurrence_id'] as String?,
     reminders: _readMinutes(json['reminders']),
     detailsHidden: json['details_hidden'] as bool? ?? false,
+    kind: json['kind'] as String? ?? eventKind,
   );
 
   final String eventId;
@@ -476,6 +497,11 @@ class Instance {
   /// True when the person may only see when it is.
   final bool detailsHidden;
 
+  /// [eventKind] or [birthdayKind].
+  final String kind;
+
+  bool get isBirthday => kind == birthdayKind;
+
   /// True while home doesn't have it like this yet.
   final bool isWaiting;
 
@@ -495,6 +521,7 @@ class Instance {
     recurrenceId: recurrenceId,
     reminders: reminders,
     detailsHidden: detailsHidden,
+    kind: kind,
     isWaiting: true,
   );
 
@@ -513,6 +540,7 @@ class Instance {
     'recurrence_id': recurrenceId,
     'reminders': reminders,
     'details_hidden': detailsHidden,
+    'kind': kind,
   };
 }
 

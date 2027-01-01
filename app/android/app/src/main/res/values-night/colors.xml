@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The widgets, with the colours of lib/ui/look.dart. -->
+    <color name="widget_bg">#1D1613</color>
+    <color name="widget_card">#2A211C</color>
+    <color name="widget_ink">#F6E9DC</color>
+    <color name="widget_soft">#CDB5A6</color>
+    <color name="widget_edge">#433329</color>
+    <color name="widget_other_month">#231B17</color>
+    <color name="widget_accent">#AAB4F0</color>
+    <color name="widget_on_accent">#1A2147</color>
+    <!-- The events in them, with the colours of lib/ui/event_colours.dart. -->
+    <color name="event_text">#1D1613</color>
+    <color name="event_indigo">#AAB4F0</color>
+    <color name="event_teal">#7CC4CE</color>
+    <color name="event_plum">#DDA3D1</color>
+    <color name="event_olive">#BCCB78</color>
+    <color name="event_brown">#E0B25C</color>
+    <color name="event_red">#FF9C93</color>
+    <color name="event_rust">#F0A17F</color>
+    <color name="event_green">#8CCB9F</color>
+    <color name="event_blue">#8DBFEE</color>
+    <color name="event_violet">#C6ABEE</color>
+    <color name="event_rose">#F2A0BB</color>
+    <color name="event_grey">#C4BDB8</color>
+</resources>

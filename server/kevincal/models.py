@@ -79,6 +79,10 @@ class Event:
     status: str = "confirmed"
     revision: int = 1
 
+    # "event" or "birthday", see birthdays.py. birth_year is None when nobody knows it.
+    kind: str = "event"
+    birth_year: int | None = None
+
     # A series has a rule. exdates holds its deleted occurrences and rdates those
     # that an imported one has beside the rule. The API has neither.
     rrule: str | None = None

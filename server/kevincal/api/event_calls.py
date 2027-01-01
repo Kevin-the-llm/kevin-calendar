@@ -70,7 +70,7 @@ def patch_event(request):
             request.person.id, request.path_values["id"], base_revision, make_changed,
             scope, recurrence_id, validate.my_event_change(body))
     except WholeSeriesOnly:
-        message = "One occurrence can't repeat by itself or move to another calendar."
+        message = "One occurrence can't change like that. Change all of them."
         raise ApiError(400, message) from None
     except DeletedElsewhere as conflict:
         raise _conflict(request, "This event was deleted elsewhere.", "deleted_elsewhere", conflict) from None
