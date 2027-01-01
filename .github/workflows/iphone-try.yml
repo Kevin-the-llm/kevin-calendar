@@ -5,33 +5,24 @@ on:
 permissions:
   contents: read
 jobs:
-  qa:
+  tries:
     runs-on: macos-26
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: scripts/install-flutter.sh "$HOME/flutter" >> "$GITHUB_PATH"
-      - run: |
+      - timeout-minutes: 25
+        run: |
           mkdir shots
-          (while true; do sleep 8; xcrun simctl io qa-iphone screenshot "shots/$(date +%H%M%S).png" >/dev/null 2>&1 || true; done) &
-          scripts/qa-iphone.sh
+          (while true; do sleep 8; xcrun simctl io qa-iphone screenshot "shots/$(date +%H%M%S).png"; done) > /dev/null 2>&1 &
+          loop=$!
+          result=0
+          scripts/qa-iphone.sh || result=$?
+          kill $loop
+          exit $result
+      - if: always()
+        timeout-minutes: 15
+        run: scripts/try-iphone.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: {name: shots, path: shots}
-  device:
-    runs-on: macos-26
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: scripts/install-flutter.sh "$HOME/flutter" >> "$GITHUB_PATH"
-      - run: scripts/build-iphone-app.sh
-  tries:
-    runs-on: macos-26
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: scripts/install-flutter.sh "$HOME/flutter" >> "$GITHUB_PATH"
-      - run: scripts/try-iphone.sh
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with: {name: tries, path: shots}

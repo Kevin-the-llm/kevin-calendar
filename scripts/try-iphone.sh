@@ -16,7 +16,8 @@ context.load_cert_chain("s.pem", "s.key")
 server.socket = context.wrap_socket(server.socket, server_side=True)
 server.serve_forever()
 P
-python3 serve.py & 
+python3 serve.py > /dev/null 2>&1 &
+server_pid=$!
 cd ../app
 id=$(xcrun simctl create try "iPhone 17"); xcrun simctl boot "$id"
 flutter pub get --enforce-lockfile
@@ -29,3 +30,4 @@ printf 'BEGIN:VCALENDAR\r\nX-WR-CALNAME:Choir\r\nBEGIN:VEVENT\r\nSUMMARY:Practic
  sleep 3; xcrun simctl openurl "$id" file:///tmp/choir.ics; echo "openurl $?"; sleep 6; xcrun simctl io "$id" screenshot ../shots/open.png) &
 flutter test integration_test/try_open_test.dart -d "$id" 2>&1 | tee /tmp/open.log; echo "RESULT open ${PIPESTATUS[0]}"
 xcrun simctl spawn "$id" log show --last 2m --style compact --predicate 'process == "Runner"' | tail -50
+kill $server_pid
