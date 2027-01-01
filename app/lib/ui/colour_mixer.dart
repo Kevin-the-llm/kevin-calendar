@@ -78,7 +78,7 @@ class _ColourMixerState extends State<_ColourMixer> {
             children: [
               _Example(colour: colour ?? 'grey'),
               const SizedBox(height: 16),
-              _LabeledSlider(label: 'Colour', value: _mixed.hue, largest: 359, onChanged: _pickHue),
+              _LabeledSlider(label: 'Colour', value: _mixed.hue, largest: 360, onChanged: _pickHue),
               _LabeledSlider(
                 label: 'Lightness',
                 value: _mixed.lightness.clamp(_darkest, _palest),

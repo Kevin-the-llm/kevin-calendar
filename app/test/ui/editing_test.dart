@@ -161,6 +161,9 @@ void main() {
     await tester.enterText(_field('Code'), 'c218');
     await tester.pump();
     expect(find.text('A code looks like #C2185B'), findsOneWidget);
+    // A red at the very end of the slider of colours.
+    await tester.enterText(_field('Code'), 'ff0001');
+    await tester.pump();
     await tester.enterText(_field('Code'), 'c2185b');
     await tester.pump();
     await tapOn(tester, find.text('Use this colour'));
