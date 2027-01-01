@@ -10,14 +10,19 @@ import '../data/kevin.dart';
 import '../data/models.dart';
 import '../data/repeat_rule.dart';
 import '../data/video_calls.dart';
+import 'attachments.dart';
 import 'dates.dart';
 import 'description_field.dart';
 import 'editor_rows.dart';
+import 'birthday_editor.dart';
 import 'calendar_screen.dart';
 import 'event_colours.dart';
-import 'event_or_task.dart';
+import 'find_time.dart';
+import 'guest_rows.dart';
+import 'invitations.dart';
 import 'kevin_help.dart';
 import 'look.dart';
+import 'new_kind.dart';
 import 'pickers.dart';
 import 'quick_create.dart';
 import 'reminder_rows.dart';
@@ -94,6 +99,9 @@ class _EventEditorState extends State<EventEditor> {
   late final _videoLink = TextEditingController(text: _draft.videoLink);
   late final _description = DescriptionController(text: _draft.description);
 
+  /// A guest that the person is typing.
+  final _nextGuest = TextEditingController();
+
   /// What would be saved if the person changed nothing.
   late final Event _untouched;
 
@@ -122,6 +130,7 @@ class _EventEditorState extends State<EventEditor> {
     _location.dispose();
     _videoLink.dispose();
     _description.dispose();
+    _nextGuest.dispose();
     super.dispose();
   }
 
@@ -129,6 +138,20 @@ class _EventEditorState extends State<EventEditor> {
     _draft.title = _title.text;
     _draft.location = _location.text;
     _draft.description = _description.text;
+  }
+
+  /// Takes a guest who was typed but not added yet. Returns false when the words
+  /// are not a whole address.
+  bool _takeNextGuest() {
+    if (_nextGuest.text.trim().isEmpty) return true;
+    final guest = readGuest(_nextGuest.text);
+    if (guest == null) {
+      showMessage(context, 'Type the whole email address of the guest, or clear it.');
+      return false;
+    }
+    _nextGuest.clear();
+    setState(() => _draft.guests = addGuest(_draft.guests, guest));
+    return true;
   }
 
   /// Lets Kevin read the title, and fills in what he read.
@@ -163,6 +186,7 @@ class _EventEditorState extends State<EventEditor> {
       showMessage(context, problem);
       return;
     }
+    if (!_takeNextGuest()) return;
     final covers = await _askScope();
     if (covers == null || !mounted) return;
     setState(() => _isSaving = true);
@@ -173,7 +197,10 @@ class _EventEditorState extends State<EventEditor> {
       return;
     }
     showSaved(context, saved);
-    Navigator.of(context).pop();
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    // The navigator's context stays when this page closes.
+    if (navigator.mounted) await offerToTellGuests(navigator.context, widget.data);
   }
 
   /// Puts the typed link of the video call in the draft. Returns what is wrong
@@ -186,8 +213,20 @@ class _EventEditorState extends State<EventEditor> {
     return null;
   }
 
-  /// Goes on with a task in place of an event. The draft goes along, so that nothing is
-  /// lost on the way back.
+  /// Goes on with another kind in place of an event.
+  void _makeOther(NewKind kind) {
+    if (kind == NewKind.task) _makeTask();
+    if (kind == NewKind.birthday) _makeBirthday();
+  }
+
+  void _makeBirthday() {
+    _readTextFields();
+    final navigator = Navigator.of(context);
+    navigator.pop();
+    openNewBirthday(navigator.context, widget.data, _draft);
+  }
+
+  /// The draft goes along, so that nothing is lost on the way back.
   void _makeTask() {
     _readTextFields();
     final navigator = Navigator.of(context);
@@ -220,6 +259,8 @@ class _EventEditorState extends State<EventEditor> {
     if (event == null || widget.instance?.seriesId == null) return RepeatScope.one;
     final changes = _draft.changesFrom(event).keys.toSet();
     if (changes.isEmpty) return RepeatScope.one;
+    // Guests are always invited to all of it.
+    if (changes.length == 1 && changes.contains('guests')) return RepeatScope.all;
     // One event can't repeat by itself, or leave the calendar of its series.
     final isForSeries = _draft.picksOtherRuleThan(event) || changes.contains('calendar_id');
     final isOnlyColour = changes.length == 1 && changes.contains('colour');
@@ -363,15 +404,19 @@ class _EventEditorState extends State<EventEditor> {
 
   bool get _offersKevin => widget.event == null && _help == null && widget.data.settings.kevin;
 
-  /// A task keeps nothing of what Kevin read but the title and the start.
-  bool get _offersTask => widget.event == null && _help == null && widget.data.canAddTasks;
+  /// The others keep nothing of what Kevin read but the title and the start.
+  bool get _offersOtherKinds => widget.event == null && _help == null;
 
   Widget _buildFields() => EditorCard(
     rows: [
-      if (_offersTask)
+      if (_offersOtherKinds)
         Padding(
           padding: const EdgeInsets.only(bottom: 12),
-          child: EventOrTask(isTask: false, onChanged: (_) => _makeTask()),
+          child: NewKindPicker(
+            picked: NewKind.event,
+            offersTask: widget.data.canAddTasks,
+            onChanged: _makeOther,
+          ),
         ),
       TitleSuggestions(
         data: widget.data,
@@ -399,15 +444,59 @@ class _EventEditorState extends State<EventEditor> {
         below: _isGuess(DraftPart.location) ? const GuessWords(DraftPart.location) : null,
         onChanged: () => _change(DraftPart.location, () {}),
       ),
+      if (_canInvite)
+        GuestRows(
+          data: widget.data,
+          guests: _draft.guests,
+          controller: _nextGuest,
+          onChanged: (guests) => setState(() => _draft.guests = guests),
+          onFindTime: _draft.allDay || _draft.guests.isEmpty ? null : _findTime,
+        ),
       _buildCalendar(),
       _buildReminders(),
       _buildVideoCall(),
       DescriptionField(controller: _description),
+      AttachmentRows(
+        api: widget.data.api,
+        attachments: _draft.attachments,
+        onChanged: (attachments) => setState(() => _draft.attachments = attachments),
+      ),
       _buildColour(),
       _buildBusy(),
       _buildVisibility(),
     ],
   );
+
+  /// Only the organizer says who is invited.
+  bool get _canInvite => widget.event?.canInvite ?? true;
+
+  /// Lets the person pick a time that suits the guests. It is in their own zone.
+  Future<void> _findTime() async {
+    final ownTimes = await callHome(context, () async {
+      final start = await widget.data.toOwnClock(_draft.start, _draft.timeZone);
+      final endTimeZone = _draft.endTimeZone ?? _draft.timeZone;
+      return (start: start, end: await widget.data.toOwnClock(_draft.end, endTimeZone));
+    });
+    if (ownTimes == null || !mounted) return;
+    final length = ownTimes.end.difference(ownTimes.start);
+    final start = await findTime(
+      context,
+      widget.data,
+      guests: _draft.guests,
+      start: ownTimes.start,
+      length: length,
+      withoutEventId: widget.event?.invitationId,
+    );
+    if (start == null) return;
+    setState(() {
+      _draft
+        ..timeZone = widget.data.settings.timeZone
+        ..endTimeZone = null
+        ..start = start
+        ..end = start.add(length);
+      _help?.unsure.removeAll([DraftPart.day, DraftPart.start, DraftPart.end]);
+    });
+  }
 
   Widget _buildStartDay() => EditorRow(
     icon: Icons.schedule,

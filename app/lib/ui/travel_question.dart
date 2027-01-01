@@ -64,8 +64,9 @@ class _TravelQuestionState extends State<TravelQuestion> {
   String? get _newZone {
     final deviceZone = _deviceZone, calendarOffset = widget.data.zoneOffsetNow;
     if (deviceZone == null || calendarOffset == null) return null;
-    // Without a city it is a browser that hides where it is.
-    if (!deviceZone.name.contains('/')) return null;
+    // Without a city, like "UTC" or "Etc/UTC", the device doesn't know where it is.
+    final hasCity = deviceZone.name.contains('/') && !deviceZone.name.startsWith('Etc/');
+    if (!hasCity) return null;
     // Two zones with the same time look the same in the calendar.
     if (deviceZone.offset == calendarOffset) return null;
     return deviceZone.name == _declinedZone ? null : deviceZone.name;

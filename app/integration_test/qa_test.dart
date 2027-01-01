@@ -9,11 +9,15 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:kevincalendar/data/calendar_data.dart';
 import 'package:kevincalendar/data/calendar_file.dart';
+import 'package:kevincalendar/data/days.dart';
+import 'package:kevincalendar/data/fake_calendar_api.dart';
 import 'package:kevincalendar/main.dart' as app;
 import 'package:kevincalendar/platform/channel.dart';
 import 'package:kevincalendar/platform/device_zone.dart';
 import 'package:kevincalendar/platform/file_picker.dart';
+import 'package:kevincalendar/platform/home_widgets.dart';
 import 'package:kevincalendar/platform/link_opener.dart';
 import 'package:kevincalendar/platform/reminder_watch.dart';
 import 'package:kevincalendar/ui/app.dart';
@@ -225,12 +229,54 @@ Future<void> _repeatAnEvent(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text("Doesn't repeat"));
   await _tapWhenShown(tester, find.widgetWithText(MenuItemButton, 'Every day'));
   await _save(tester);
+  await _deleteWaterPlants(tester);
+}
+
+/// Deletes the event that happens every day, all of it.
+Future<void> _deleteWaterPlants(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('Water plants').first);
   await _waitFor(tester, find.text('Every day'));
   await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.delete_outline));
   await _tapWhenShown(tester, find.text('All events'));
   await _tapWhenShown(tester, find.text('Delete'));
   await _waitUntilGone(tester, find.text('Water plants'));
+}
+
+/// Makes a birthday with a year, reads the age, and deletes it.
+Future<void> _makeABirthday(WidgetTester tester) async {
+  await _tapWhenShown(tester, _createButton());
+  await _type(tester, find.widgetWithText(TextField, 'Title'), "Mia's birthday");
+  await _tapWhenShown(tester, find.text('Birthday'));
+  await _tapWhenShown(tester, find.text('Add the year of birth'));
+  final question = find.byType(AlertDialog);
+  final year = find.descendant(of: question, matching: find.byType(TextField));
+  await _type(tester, year, '1990');
+  await _tapWhenShown(tester, find.text('Set'));
+  await _waitFor(tester, find.text('Born in 1990'));
+  await _save(tester);
+  await _tapWhenShown(tester, find.text("Mia's birthday"));
+  await _waitFor(tester, find.textContaining('Born in 1990, turns'));
+  await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.delete_outline));
+  await _waitUntilGone(tester, find.text("Mia's birthday"));
+}
+
+/// Brings a deleted event back from the trash, and empties the trash.
+Future<void> _useTheTrash(WidgetTester tester) async {
+  await _openSettings(tester);
+  await _tapWhenShown(tester, find.text('Trash'));
+  await _tapWhenShown(tester, find.byTooltip('Restore Water plants'));
+  await _waitFor(tester, find.textContaining('Nothing here'));
+  await _tapWhenShown(tester, find.byTooltip('Back').last);
+  await _leaveSettings(tester);
+  await _deleteWaterPlants(tester);
+  await _openSettings(tester);
+  await _tapWhenShown(tester, find.text('Trash'));
+  await _tapWhenShown(tester, find.text('Empty trash'));
+  final question = find.byType(AlertDialog);
+  await _tapWhenShown(tester, find.descendant(of: question, matching: find.text('Empty trash')));
+  await _waitFor(tester, find.textContaining('Nothing here'));
+  await _tapWhenShown(tester, find.byTooltip('Back').last);
+  await _leaveSettings(tester);
 }
 
 /// Looks at each view, and goes back to the one that the app starts with.
@@ -315,6 +361,35 @@ Future<void> _addAVideoCall(WidgetTester tester) async {
   await _waitUntilGone(tester, find.byTooltip('Close'));
 }
 
+/// Invites someone at home, looks for a time that suits them, and tells them.
+Future<void> _inviteSomeone(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.text('Call Grandma'));
+  await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.edit_outlined));
+  await _type(tester, find.widgetWithText(TextField, 'Add guests'), 'sam');
+  await _tapWhenShown(tester, find.widgetWithText(ListTile, 'Sam'));
+  await _tapWhenShown(tester, find.text('Find a time'));
+  await _waitFor(tester, find.byType(ChoiceChip));
+  await _tapWhenShown(tester, find.byTooltip('Close'));
+  await _waitUntilGone(tester, find.text('Use this time'));
+  await _save(tester);
+  await _tapWhenShown(tester, find.text('Send'));
+  await _waitFor(tester, find.text('Sent'));
+  await _tapWhenShown(tester, find.text('Call Grandma'));
+  await _waitFor(tester, find.text('1 guest: 1 no answer yet'));
+  await _tapWhenShown(tester, find.byTooltip('Close'));
+  await _waitUntilGone(tester, find.byTooltip('Close'));
+}
+
+/// Answers the invitation that waits in the demo.
+Future<void> _answerAnInvitation(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.byTooltip('1 invitation'));
+  await _tapWhenShown(tester, find.text('Yes'));
+  await _waitFor(tester, find.text('You answered them all.'));
+  await _tapWhenShown(tester, find.byTooltip('Close'));
+  await _waitUntilGone(tester, find.byTooltip('1 invitation'));
+  await _waitUntilGone(tester, find.byTooltip('Close'));
+}
+
 /// Lets the phone itself ring. The demo only reminds in its own page.
 Future<void> _ringOnThePhone(WidgetTester tester) async {
   final soon = DateTime.now().add(const Duration(seconds: 3));
@@ -336,6 +411,18 @@ Future<void> _ringOnThePhone(WidgetTester tester) async {
     unawaited(count());
     return shownCount == 1;
   }, 'The phone did not ring');
+}
+
+/// Gives the widgets the demo's calendar. scripts/qa-phone.sh then looks at them,
+/// because a test can't see the home screen.
+Future<void> _fillTheWidgets() async {
+  final data = CalendarData(FakeCalendarApi(), onSignInNeeded: () {});
+  await data.show(data.today, addDays(data.today, 7));
+  await data.start(listens: false);
+  final homeWidgets = HomeWidgets(data);
+  await homeWidgets.show();
+  homeWidgets.stop();
+  data.dispose();
 }
 
 /// Drags an event an hour down, with a finger on the phone and else a mouse.
@@ -520,10 +607,30 @@ class _FilesForQa implements FilePicker {
   }
 
   @override
+  Future<CalendarFile?> chooseAny() async => CalendarFile('Tickets.pdf', utf8.encode('Row 4'));
+
+  @override
   Future<SaveOutcome> save(CalendarFile file) async {
     saved = file;
     return SaveOutcome.saved;
   }
+}
+
+/// Attaches a file to an event, and saves it from there.
+Future<void> _attachAFile(WidgetTester tester) async {
+  final files = _FilesForQa();
+  filePicker = files;
+  await _tapWhenShown(tester, find.text('Post cards'));
+  await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.edit_outlined));
+  await _waitFor(tester, find.text('Add a file'));
+  await _tapWhenShown(tester, find.text('Add a file'));
+  await _waitFor(tester, find.text('Tickets.pdf'));
+  await _save(tester);
+  await _tapWhenShown(tester, find.text('Post cards'));
+  await _tapWhenShown(tester, find.textContaining('Tickets.pdf'));
+  await _waitUntil(tester, () => files.saved != null, 'No file was saved');
+  await _tapWhenShown(tester, find.byTooltip('Close'));
+  await _waitUntilGone(tester, find.byTooltip('Close'));
 }
 
 /// Brings a calendar in from a file, and takes it out again.
@@ -680,7 +787,12 @@ void main() {
     await _addAReminder(tester);
     await _formatADescription(tester);
     await _addAVideoCall(tester);
+    await _attachAFile(tester);
     await _repeatAnEvent(tester);
+    await _inviteSomeone(tester);
+    await _answerAnInvitation(tester);
+    await _useTheTrash(tester);
+    await _makeABirthday(tester);
     await _seeEveryView(tester);
     await _dragAnEvent(tester);
     await _searchForAnEvent(tester);
@@ -700,6 +812,7 @@ void main() {
     await _sendDebugLogs(tester);
     await _travel(tester);
     if (onAndroid) await _ringOnThePhone(tester);
+    if (onAndroid) await _fillTheWidgets();
     _report(null);
     // The test fails if the page still holds this at the end.
     app.webSemantics?.dispose();

@@ -17,6 +17,7 @@ import 'import_screen.dart';
 import 'memory_switch.dart';
 import 'setting_rows.dart';
 import 'side_panel.dart';
+import 'trash_screen.dart';
 import 'widgets.dart';
 import 'zone_picker.dart';
 
@@ -127,6 +128,12 @@ class SettingsScreen extends StatelessWidget {
       onTap: () => addCalendar(context, data),
       child: const Text('Add calendar'),
     ),
+    EditorRow(
+      icon: Icons.delete_outline,
+      onTap: () => openTrash(context, data),
+      trailing: const EditorIcon(Icons.chevron_right),
+      child: const Text('Trash'),
+    ),
   ];
 
   List<Widget> _buildFileRows(BuildContext context) => [
@@ -228,6 +235,12 @@ class SettingsScreen extends StatelessWidget {
       ),
       _buildSwitch(context, 'Show weekends', 'show_weekends', settings.showWeekends),
       _buildSwitch(context, 'Show week numbers', 'show_week_numbers', settings.showWeekNumbers),
+      _buildSwitch(
+        context,
+        'Show declined events',
+        'show_declined_events',
+        settings.showDeclinedEvents,
+      ),
       _buildSwitch(context, 'Dim past events', 'dim_past_events', settings.dimPastEvents),
       _buildSwitch(context, 'Kevin', 'kevin', settings.kevin),
     ];

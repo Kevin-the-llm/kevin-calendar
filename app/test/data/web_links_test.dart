@@ -14,6 +14,7 @@ void main() {
   test('an address keeps its own brackets', () {
     const address = 'https://en.wikipedia.org/wiki/Mercury_(planet)';
     expect(_addressesIn('$address.'), [address]);
+    expect(_addressesIn('(see $address)'), [address]);
   });
 
   test('a link of an import is in brackets after its words', () {

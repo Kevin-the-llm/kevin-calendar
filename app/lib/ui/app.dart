@@ -9,16 +9,19 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_data.dart';
 import '../data/calendar_file.dart';
+import '../data/days.dart';
 import '../data/event_link.dart';
 import '../data/fake_calendar_api.dart';
 import '../platform/channel.dart';
 import '../platform/file_picker_android.dart';
 import '../platform/home.dart';
+import '../platform/home_widgets.dart';
 import '../platform/notices.dart';
 import '../platform/reminder_watch.dart';
 import 'calendar_screen.dart';
 import 'debug_log.dart';
 import 'event_details.dart';
+import 'event_editor.dart';
 import 'event_from_link.dart';
 import 'import_screen.dart';
 import 'look.dart';
@@ -61,6 +64,12 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
   /// Done once [_data] has loaded, or could not.
   Future<void> _starting = Future.value();
   ReminderWatch? _reminderWatch;
+
+  /// Null where there is no home screen, and in the demo.
+  HomeWidgets? _homeWidgets;
+
+  /// The day that was tapped on the home screen, until the calendar shows it.
+  final _dayToShow = ValueNotifier<DateTime?>(null);
 
   /// A calendar file that another app shared before the person signed in.
   CalendarFile? _waitingFile;
@@ -109,6 +118,8 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
     _lifecycle.dispose();
     final ringer = _reminderWatch?.ringer;
     _reminderWatch?.stop();
+    _homeWidgets?.stop();
+    _dayToShow.dispose();
     if (ringer is PageRinger) ringer.dispose();
     _data?.dispose();
     super.dispose();
@@ -136,10 +147,17 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
       case 'sync':
         await _data?.refresh();
         await _reminderWatch?.plan();
+        // Android may stop the app as soon as this is done.
+        await _data?.loadTasks();
+        await _homeWidgets?.show();
       case 'openEvent':
         final arguments = call.arguments as Map;
         final start = DateTime.fromMillisecondsSinceEpoch(arguments['start'] as int, isUtc: true);
         await _openEvent(arguments['event_id'] as String, start);
+      case 'openDay':
+        _openDay(readDayOrClockTime(call.arguments as String));
+      case 'createEvent':
+        await _createEvent();
       case 'openFile':
         final file = call.arguments as Map?;
         if (file == null) {
@@ -164,6 +182,40 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
     final navigator = _navigatorKey.currentState;
     if (entry == null || navigator == null || !navigator.mounted) return;
     await showEventDetails(navigator.context, data, entry, Rect.zero, isWide: false);
+  }
+
+  /// Shows a day that was tapped on the home screen.
+  void _openDay(DateTime day) {
+    // An open editor stays, because its event may not be saved.
+    _navigatorKey.currentState?.popUntil(
+      (route) => route.isFirst || route.popDisposition == RoutePopDisposition.doNotPop,
+    );
+    _dayToShow.value = day;
+  }
+
+  /// Opens the editor for a new event, from the home screen.
+  Future<void> _createEvent() async {
+    final data = _data;
+    if (data == null) return;
+    await _waitForCalendars(data);
+    final navigator = _navigatorKey.currentState;
+    // The person can have signed out meanwhile.
+    if (data != _data || navigator == null || !navigator.mounted) return;
+    await openEditor(navigator.context, data, newDraft(data, nextHalfHour(data, data.today)));
+  }
+
+  /// Waits until there is a calendar for a new event. The app may only just have
+  /// started.
+  Future<void> _waitForCalendars(CalendarData data) async {
+    final isThere = Completer<void>();
+    void check() {
+      if (data.calendars.isNotEmpty && !isThere.isCompleted) isThere.complete();
+    }
+
+    data.addListener(check);
+    check();
+    await isThere.future;
+    data.removeListener(check);
   }
 
   /// Opens the import for a file that another app shared.
@@ -217,6 +269,7 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
     // The demo must not ring once it is closed.
     final ringer = onAndroid && !_isDemo ? const AndroidRinger() : PageRinger(now: widget.now);
     _reminderWatch = ReminderWatch(data, ringer);
+    if (onAndroid && !_isDemo) _homeWidgets = HomeWidgets(data);
     unawaited(_askForNoticesOnce());
     _importWaitingFile();
     _openWaitingLink();
@@ -304,8 +357,9 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
   }
 
   Future<void> _signOutHere() async {
-    // Before the phone forgets its reminders, so that none are planned again.
+    // Before the phone forgets its reminders and widgets, so that none come back.
     _reminderWatch?.stop();
+    _homeWidgets?.stop();
     await widget.home.signOut();
     _showSignIn();
   }
@@ -354,6 +408,9 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
     final oldRinger = _reminderWatch?.ringer;
     _reminderWatch?.stop();
     _reminderWatch = null;
+    _homeWidgets?.stop();
+    _homeWidgets = null;
+    _dayToShow.value = null;
     setState(() => _data = null);
     // The screens still listen until they are gone.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -403,6 +460,7 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
       key: ObjectKey(data),
       data: data,
       onSignOut: _signOut,
+      dayToShow: _dayToShow,
       pageRinger: ringer is PageRinger ? ringer : null,
     );
   }

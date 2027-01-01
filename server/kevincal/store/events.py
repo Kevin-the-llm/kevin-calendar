@@ -8,12 +8,17 @@ from ..access import sees_details
 from ..models import Event
 from .authors import AuthorStore
 from .calendars import NotAllowed, NotFound
+from .files import link_files
+from .guests import GuestStore
 from .instances import InstanceStore
 from .origins import OriginStore
 from .reminders import ReminderStore
 from .search import SearchIndex, is_match
+from .trash import DeletedOccurrenceStore
 
-SEALED_FIELDS = ("title", "description", "location", "video_link", "colour")
+# An event from before a field was there gets its default from Event.
+SEALED_FIELDS = ("title", "description", "location", "video_link", "colour", "kind",
+                 "birth_year", "attachments")
 
 # Merging these one by one could make an event that ends before it starts.
 TIME_FIELDS = {"all_day", "start", "end", "time_zone", "end_time_zone", "rrule", "exdates", "rdates"}
@@ -32,7 +37,8 @@ class DeletedElsewhere(ChangedElsewhere):
 
 
 class WholeSeriesOnly(Exception):
-    """One occurrence can't repeat by itself, or be in another calendar."""
+    """One occurrence can't repeat by itself, or be in another calendar. And a
+    birthday has no occurrence that is different from the others."""
 
 
 class EventStore:
@@ -47,7 +53,9 @@ class EventStore:
         self.reminders = ReminderStore(database, changes)
         self.words = SearchIndex(database)
         self.origins = OriginStore(database)
+        self.guests = GuestStore(database, changes, self.origins)
         self.authors = AuthorStore(database)
+        self.deleted_occurrences = DeletedOccurrenceStore(database)
         self.instances = InstanceStore(database, changes, self.read, self.reminders)
 
     def get(self, user_id, event_id):
@@ -237,10 +245,12 @@ class EventStore:
         elif author_id is not None:
             self.authors.start(event.id, author_id)
         self.words.write(event)
+        link_files(self.database, event)
 
     def read(self, row):
         """Turns a row of the events table into an Event."""
         words = self.database.open_json(row["data"], _data_place(row["id"]))
+        words["attachments"] = tuple(words.get("attachments", ()))
         return Event(
             id=row["id"],
             calendar_id=row["calendar_id"],

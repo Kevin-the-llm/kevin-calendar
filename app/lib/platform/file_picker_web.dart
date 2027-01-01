@@ -11,10 +11,16 @@ FilePicker createFilePicker() => WebFilePicker();
 
 class WebFilePicker implements FilePicker {
   @override
-  Future<CalendarFile?> choose() async {
+  Future<CalendarFile?> choose() => _choose('.ics,.zip,text/calendar,application/zip');
+
+  @override
+  Future<CalendarFile?> chooseAny() => _choose('');
+
+  /// [accepted] are the types to offer. Empty offers all.
+  Future<CalendarFile?> _choose(String accepted) async {
     final input = web.HTMLInputElement()
       ..type = 'file'
-      ..accept = '.ics,.zip,text/calendar,application/zip';
+      ..accept = accepted;
     final chosen = Completer<web.File?>();
     input.onchange = ((web.Event _) => chosen.complete(input.files?.item(0))).toJS;
     input.oncancel = ((web.Event _) => chosen.complete(null)).toJS;

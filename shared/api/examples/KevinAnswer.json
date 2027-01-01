@@ -18,7 +18,9 @@
         180,
         1440
       ],
-      "details_hidden": false
+      "details_hidden": false,
+      "my_answer": null,
+      "kind": "event"
     }
   ]
 }

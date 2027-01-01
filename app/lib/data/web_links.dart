@@ -35,8 +35,8 @@ String _withoutSentenceEnd(String words) {
   var end = words.length;
   while (end > 0) {
     final last = words[end - 1];
-    final closesOutside = last == ')' && !words.substring(0, end).contains('(');
-    if (!closesOutside && !_sentenceEnds.contains(last)) break;
+    final closesSentence = last == ')' && _closesMoreThanItOpens(words.substring(0, end));
+    if (!closesSentence && !_sentenceEnds.contains(last)) break;
     end--;
   }
   return words.substring(0, end);
@@ -51,4 +51,10 @@ Uri? readTypedWebAddress(String typed) {
   final links = findWebLinks(address);
   if (links.length != 1 || links.single.words != address) return null;
   return links.single.address;
+}
+
+bool _closesMoreThanItOpens(String words) {
+  final openingCount = '('.allMatches(words).length;
+  final closingCount = ')'.allMatches(words).length;
+  return closingCount > openingCount;
 }

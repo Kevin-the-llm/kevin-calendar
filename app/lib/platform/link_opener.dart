@@ -11,7 +11,7 @@ Future<bool> Function(String place) openOnMap = _openOnMap;
 
 Future<bool> _openInBrowser(Uri address) async {
   if (!onAndroid) return openNewTab(address.toString());
-  final isOpened = await platformChannel.invokeMethod<bool>('openLink', {
+  final isOpened = await platformChannel.invokeMethod<bool>('openWebsite', {
     'address': address.toString(),
   });
   return isOpened ?? false;

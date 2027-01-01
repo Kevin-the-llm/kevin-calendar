@@ -21,6 +21,7 @@ import 'event_changes.dart';
 import 'event_details.dart';
 import 'event_editor.dart';
 import 'household_banner.dart';
+import 'invitations_panel.dart';
 import 'keyboard_shortcuts.dart';
 import 'look.dart';
 import 'month_grid.dart';
@@ -50,12 +51,21 @@ typedef _DrawnView = ({CalendarView view, int customDays});
 
 /// The main screen: the top bar, the side panel or drawer, and a view.
 class CalendarScreen extends StatefulWidget {
-  const CalendarScreen({super.key, required this.data, required this.onSignOut, this.pageRinger});
+  const CalendarScreen({
+    super.key,
+    required this.data,
+    required this.onSignOut,
+    this.pageRinger,
+    this.dayToShow,
+  });
 
   final CalendarData data;
 
   /// Shows reminders in the page itself. Null where Android shows them.
   final PageRinger? pageRinger;
+
+  /// A day that was tapped outside of the app. The screen takes it and sets null.
+  final ValueNotifier<DateTime?>? dayToShow;
   final VoidCallback onSignOut;
 
   @override
@@ -102,6 +112,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     // Moves the line that shows the time, and goes to the new day at midnight.
     _everyMinute = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
     widget.data.addListener(_tellAboutChanges);
+    _takeTappedDay();
+    widget.dayToShow?.addListener(_showTappedDay);
   }
 
   @override
@@ -109,7 +121,22 @@ class _CalendarScreenState extends State<CalendarScreen> {
     _everyMinute.cancel();
     _daysFocus.dispose();
     widget.data.removeListener(_tellAboutChanges);
+    widget.dayToShow?.removeListener(_showTappedDay);
     super.dispose();
+  }
+
+  void _showTappedDay() => setState(_takeTappedDay);
+
+  /// Goes to the day that was tapped outside of the app, if there is one.
+  void _takeTappedDay() {
+    final day = widget.dayToShow?.value;
+    if (day == null) return;
+    widget.dayToShow!.value = null;
+    _pickedDay = day;
+    _pickedView = CalendarView.day;
+    _scrolledToDay = null;
+    _isMonthOpen = false;
+    _isSearching = false;
   }
 
   /// Tells the person what became of changes that were sent later.
@@ -332,6 +359,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             period: drawn.view.period(drawn.customDays),
             onStep: (steps) => _step(drawn, steps),
             onView: _pickView,
+            invitations: InvitationsButton(data: widget.data, isWide: true),
             onSearch: () => _openSearch(isWide: true),
             onKevin: _kevinAction(isWide: true),
             onSettings: _openSettings,
@@ -417,6 +445,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             isMonthOpen: _isMonthOpen,
             onTitle: () => setState(() => _isMonthOpen = !_isMonthOpen),
             onMenu: () => _scaffoldKey.currentState!.openDrawer(),
+            invitations: InvitationsButton(data: widget.data, isWide: false),
             onSearch: () => _openSearch(isWide: false),
             onKevin: _kevinAction(isWide: false),
             onToday: _goToday,

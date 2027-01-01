@@ -9,6 +9,7 @@ undoing the change to the series brings it back too.
 import dataclasses
 import uuid
 
+from ..birthdays import BIRTHDAY
 from ..repeats import (
     count_before,
     end_before,
@@ -70,6 +71,8 @@ class SeriesStore:
                 raise DeletedElsewhere(series)
             if series.rrule is None and recurrence_id is None:
                 return self.events.change(user_id, series_id, base_revision, make_changed)
+            if series.kind == BIRTHDAY and scope != "all":
+                raise WholeSeriesOnly()
             if recurrence_id is None:
                 recurrence_id = series.start
             _require_occurrence(series, recurrence_id)
@@ -138,6 +141,7 @@ class SeriesStore:
         self.events.write(new_series, field_revisions={}, author_id=author_id)
         self.events.reminders.copy(series.id, new_series.id)
         self.events.origins.copy_extra(series.id, new_series.id)
+        self.events.guests.copy(series.id, new_series.id)
         self._change_occurrences(user_id, series, new_series, shift, first=recurrence_id)
         return new_series
 
@@ -163,9 +167,13 @@ class SeriesStore:
 
     def _change_occurrences(self, user_id, old_series, new_series, shift, first=""):
         """Lets the occurrences that were changed by themselves follow a change to
-        their series, from the occurrence first on.
+        their series, from the occurrence first on. So do the deleted ones.
 
         A field that they had in common with the series still is in common."""
+        def rename(recurrence_id):
+            return write_time(read_time(recurrence_id) + shift, new_series.all_day)
+
+        self.events.deleted_occurrences.move(old_series.id, new_series.id, rename, first)
         rows = self.database.rows(
             "SELECT * FROM events WHERE series_id = ? AND recurrence_id >= ?", (old_series.id, first))
         for row in rows:
@@ -174,7 +182,7 @@ class SeriesStore:
                 # In a calendar of their own, a private one would lose its secret.
                 self.events.require_changeable(user_id, event)
             old_occurrence = occurrence_of(old_series, event.recurrence_id)
-            new_recurrence_id = write_time(read_time(event.recurrence_id) + shift, new_series.all_day)
+            new_recurrence_id = rename(event.recurrence_id)
             new_occurrence = occurrence_of(new_series, new_recurrence_id)
             own_fields = {}
             for field in list_changed_fields(old_occurrence, event):
@@ -204,6 +212,7 @@ class SeriesStore:
             elif recurrence_id not in series.exdates:
                 exdates = (*series.exdates, recurrence_id)
                 self.events.replace(user_id, row, dataclasses.replace(series, exdates=exdates))
+                self.events.deleted_occurrences.add(series_id, recurrence_id)
 
     def restore_occurrence(self, user_id, series_id, recurrence_id):
         """Brings back one deleted occurrence. Returns the series."""
@@ -212,7 +221,9 @@ class SeriesStore:
             series = self.events.read(row)
             _require_occurrence(series, recurrence_id)
             exdates = tuple(exdate for exdate in series.exdates if exdate != recurrence_id)
-            return self.events.replace(user_id, row, dataclasses.replace(series, exdates=exdates))
+            restored_series = self.events.replace(user_id, row, dataclasses.replace(series, exdates=exdates))
+            self.events.deleted_occurrences.remove(series_id, recurrence_id)
+            return restored_series
 
     def _find_author(self, user_id, series):
         """Returns the person if they wrote all of a series, else None: an event

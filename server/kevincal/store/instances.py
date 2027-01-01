@@ -23,6 +23,11 @@ IS_IN_RANGE = (
     " (NOT instances.all_day AND starts < :range_end "
     "  AND (ends > :range_start OR starts = :range_start)))")
 
+# The guests of a series count for its changed occurrences too.
+MY_ANSWER = (
+    "(SELECT my_answer FROM invitations "
+    "WHERE invitations.event_id = COALESCE(events.series_id, events.id)) AS my_answer")
+
 FIRST_DAY = "1900-01-01"
 
 # For a series that is written out to its end.
@@ -89,7 +94,7 @@ class InstanceStore:
             "range_end": day_start_in_utc(day_after, time_zone),
         }
         rows = self.database.rows(
-            "SELECT events.*, role, instances.starts, instances.ends, instances.occurrence FROM instances "
+            f"SELECT events.*, {MY_ANSWER}, role, instances.starts, instances.ends, instances.occurrence FROM instances "
             "JOIN events ON events.id = event_id "
             "JOIN calendar_users ON calendar_users.calendar_id = events.calendar_id "
             f"WHERE user_id = :user_id AND {IS_ASKED_FOR} AND {IS_IN_RANGE}", values)
@@ -97,7 +102,7 @@ class InstanceStore:
         for row in rows:
             event = self.read_event(row)
             instances.append(
-                _make_instance(event, row["role"], row["starts"], row["ends"], row["occurrence"]))
+                make_instance(event, row, row["starts"], row["ends"], row["occurrence"]))
         instances += self._list_unwritten(values)
         self._add_reminders(user_id, instances)
         instances.sort(key=operator.itemgetter("start", "event_id"))
@@ -132,7 +137,7 @@ class InstanceStore:
         """Returns one instance of each event. SQLite takes the other columns from
         the row that has the smallest or largest start."""
         rows = self.database.rows(
-            "SELECT events.*, role, nearest.* FROM ("
+            f"SELECT events.*, {MY_ANSWER}, role, nearest.* FROM ("
             f"  SELECT event_id, {which} AS starts, ends, occurrence FROM ("
             "    SELECT *, CASE WHEN all_day THEN ends <= :today ELSE ends <= :now END AS is_over "
             f"    FROM instances WHERE event_id IN (SELECT value FROM json_each(:event_ids)) AND {IS_IN_RANGE}) "
@@ -144,7 +149,7 @@ class InstanceStore:
         for row in rows:
             event = self.read_event(row)
             instances.append(
-                _make_instance(event, row["role"], row["starts"], row["ends"], row["occurrence"]))
+                make_instance(event, row, row["starts"], row["ends"], row["occurrence"]))
         return instances
 
     def _add_reminders(self, user_id, instances):
@@ -160,7 +165,7 @@ class InstanceStore:
         """Returns the instances in a range that is further ahead than a series
         is written out."""
         rows = self.database.rows(
-            "SELECT events.*, role FROM events "
+            f"SELECT events.*, {MY_ANSWER}, role FROM events "
             "JOIN calendar_users ON calendar_users.calendar_id = events.calendar_id "
             f"WHERE user_id = :user_id AND {IS_ASKED_FOR} AND rrule IS NOT NULL AND deleted_at IS NULL "
             "AND written_until < :day_after", values)
@@ -177,7 +182,7 @@ class InstanceStore:
                 starts, ends = when_it_happens(occurrence)
                 if _is_in_range(occurrence, starts, ends, values):
                     instances.append(
-                        _make_instance(occurrence, row["role"], starts, ends, recurrence_id))
+                        make_instance(occurrence, row, starts, ends, recurrence_id))
         return instances
 
     def _with_changes(self, series, occurrences):
@@ -212,9 +217,10 @@ def _is_in_range(event, starts, ends, values):
     return is_before_end and (ends > values["range_start"] or starts == values["range_start"])
 
 
-def _make_instance(event, role, starts, ends, recurrence_id):
-    """Returns an Instance of the API as a role sees it, still without the
-    reminders."""
+def make_instance(event, row, starts, ends, recurrence_id):
+    """Returns an Instance of the API as the role in row sees it, still without
+    the reminders."""
+    role = row["role"]
     details_hidden = not sees_details(role, event)
     event = hide_details(role, event)
     series_id = event.series_id
@@ -231,7 +237,9 @@ def _make_instance(event, role, starts, ends, recurrence_id):
         "end": ends,
         "status": event.status,
         "busy": event.busy,
+        "kind": event.kind,
         "details_hidden": details_hidden,
+        "my_answer": None if details_hidden else row["my_answer"],
         "series_id": series_id,
         "recurrence_id": recurrence_id,
     }
