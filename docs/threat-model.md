@@ -20,7 +20,7 @@ What Kevin Calendar protects, from whom, and what it can't protect.
 | A hostile calendar file or subscription | Fill the server, or keep it busy forever | 10 MB for a file, 60 MB unpacked, 20 seconds to fetch, one second for a repeat rule. Files are read without running anything in them |
 | A stranger who sends an invitation | Put events into a calendar, change or cancel one, or answer for somebody else | Kevin Email checks the mail for spam first. Only someone the person knows, with a proven address, gets an event in. An event changes only on a proven message from its organizer, and an answer counts only from that guest's address. It can never touch an event that the person made. Its words don't count as the person's own for Kevin |
 | A hostile subscription address | Use the server to reach the home network | Https and public addresses only, checked at every redirect and pinned for the connection. Hosts at home need `KEVINCAL_HOST_ALLOWLIST` |
-| Hostile words in an event | Run code, load something from the internet, or make Kevin do something | Flutter draws them as plain text: no web view, no remote pictures. For Kevin they are fenced data, his entry has no tools, code checks each date he gives, and a person saves |
+| Hostile words in an event | Run code, load something from the internet, or make Kevin do something | Flutter draws them as plain text: no web view, no remote pictures. Only web links can be tapped, and the app first shows the site that one goes to. For Kevin they are fenced data, his entry has no tools, code checks each date he gives, and a person saves |
 | Someone who gets hold of the Google access token | Read the person's Google calendars | It can only read calendars and ends after about an hour. The server gets it from Google and lends it to the person's phone, which sends it back with each call of the import. It is in no file, store or log |
 | A stranger with the public app and their own server | Import with this household's project at Google | The phone only gets a one-time code, and Google swaps it only together with the secret of this server's own client. A server that shows the app this client's ID without the secret gets nothing, though Google may still ask the person first and count them. Apps from before this rule still take a token without it |
 | A web page or another app that opens the calendar with an event | Put events on the calendar, or hide its own words behind Kevin's name | Such an address only fills in the editor, and a person saves. Each part is checked for its form and length. On a phone no web page can open it |
@@ -79,6 +79,8 @@ keeps the 50 newest reports.
   asks.
 - Another program that reads a secret address keeps its own copy. A new address does
   not take that away.
+- A place that you tap goes to your phone's maps app, and from the website to Google
+  Maps. Nothing is sent before you tap.
 - Google learns that you import your calendars, when, and your home's address.
 - Anyone who sees your unlocked phone can read the widgets on its home screen. The app
   that draws the home screen can read them too.

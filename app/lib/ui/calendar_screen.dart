@@ -35,6 +35,7 @@ import 'side_panel.dart';
 import 'task_changes.dart';
 import 'time_grid.dart';
 import 'top_bar.dart';
+import 'travel_question.dart';
 import 'widgets.dart';
 import 'year_grid.dart';
 
@@ -481,7 +482,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
       if (widget.data.cantReachHome)
         NotHomeBanner(waitingCount: widget.data.waitingCount, onRetry: widget.data.refresh)
       else
-        HouseholdBanner(data: widget.data),
+        TravelQuestion(
+          data: widget.data,
+          child: HouseholdBanner(data: widget.data),
+        ),
       Expanded(
         child: ArrowKeys(
           focusNode: _daysFocus,

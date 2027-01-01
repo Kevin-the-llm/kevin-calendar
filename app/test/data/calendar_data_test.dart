@@ -4,6 +4,8 @@ import 'package:kevincalendar/data/fake_calendar_api.dart';
 import 'package:kevincalendar/data/models.dart';
 import 'package:kevincalendar/data/zone_clock.dart';
 
+import 'recording_api.dart';
+
 /// A Friday at noon.
 DateTime _now() => DateTime(2026, 12, 25, 12);
 
@@ -102,5 +104,15 @@ void main() {
     // Skipped in spring, and there twice in autumn.
     expect(paris.momentAt(DateTime.utc(2026, 3, 29, 2, 30)), DateTime.utc(2026, 3, 29, 1, 30));
     expect(paris.momentAt(DateTime.utc(2026, 10, 25, 2, 30)), DateTime.utc(2026, 10, 25, 0, 30));
+  });
+
+  test('the offset of the clock is exact while the time goes on', () async {
+    var now = christmasNoon();
+    DateTime tick() => now = now.add(const Duration(microseconds: 1));
+    final data = CalendarData(RecordingApi(), onSignInNeeded: () {}, now: tick);
+    addTearDown(data.dispose);
+    await data.start();
+
+    expect(data.zoneOffsetNow, christmasNoon().timeZoneOffset);
   });
 }
