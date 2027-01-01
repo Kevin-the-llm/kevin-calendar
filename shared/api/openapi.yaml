@@ -1450,8 +1450,11 @@ components:
 
     Colour:
       type: string
-      description: The app picks the shades, so that text on them stays readable.
-      enum: [indigo, teal, plum, olive, brown, red, rust, green, blue, violet, rose, grey]
+      description: >
+        One of indigo, teal, plum, olive, brown, red, rust, green, blue, violet, rose
+        and grey, whose shades the app picks. Or a colour that the person mixed, like
+        #C2185B, with capitals. Draw one that you don't know as grey.
+      pattern: "^(#[0-9A-F]{6}|[a-z]+)$"
 
     CalendarList:
       type: object
@@ -1678,10 +1681,10 @@ components:
           nullable: true
           description: The zone of end, when it is not that of start, like for a flight.
         colour:
-          description: Null for the calendar's colour.
+          description: As in Colour. Null for the calendar's colour.
           nullable: true
           type: string
-          enum: [indigo, teal, plum, olive, brown, red, rust, green, blue, violet, rose, grey, null]
+          pattern: "^(#[0-9A-F]{6}|[a-z]+)$"
         busy: {type: boolean, description: False shows the person as free.}
         visibility:
           type: string
@@ -1799,8 +1802,10 @@ components:
               colour:
                 nullable: true
                 type: string
-                description: The nearest one that the app has. Null when the file has none.
-                enum: [indigo, teal, plum, olive, brown, red, rust, green, blue, violet, rose, grey, null]
+                description: >
+                  As in Colour: the nearest one that the app has, or the exact one from
+                  a file of our own. Null when the file has none.
+                pattern: "^(#[0-9A-F]{6}|[a-z]+)$"
               event_count: {type: integer, description: A series counts once.}
 
     ImportReport:
@@ -2149,10 +2154,10 @@ components:
         title: {type: string}
         location: {type: string}
         colour:
-          description: Null for the calendar's colour.
+          description: As in Colour. Null for the calendar's colour.
           nullable: true
           type: string
-          enum: [indigo, teal, plum, olive, brown, red, rust, green, blue, violet, rose, grey, null]
+          pattern: "^(#[0-9A-F]{6}|[a-z]+)$"
         all_day: {type: boolean}
         start:
           type: string
