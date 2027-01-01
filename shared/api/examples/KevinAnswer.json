@@ -19,7 +19,8 @@
         1440
       ],
       "details_hidden": false,
-      "my_answer": null
+      "my_answer": null,
+      "kind": "event"
     }
   ]
 }

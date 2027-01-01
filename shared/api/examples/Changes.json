@@ -101,7 +101,9 @@
       "organizer": null,
       "my_answer": null,
       "is_reply_due": false,
-      "guests_to_tell": 0
+      "guests_to_tell": 0,
+      "kind": "event",
+      "birth_year": null
     }
   ],
   "instances": [
@@ -123,7 +125,8 @@
         1440
       ],
       "details_hidden": false,
-      "my_answer": null
+      "my_answer": null,
+      "kind": "event"
     }
   ]
 }

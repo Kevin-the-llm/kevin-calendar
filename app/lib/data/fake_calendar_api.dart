@@ -408,6 +408,7 @@ class FakeCalendarApi implements CalendarApi {
     reminders: event.reminders,
     detailsHidden: event.detailsHidden,
     myAnswer: event.myAnswer,
+    kind: event.kind,
   );
 
   DateTime _toMoment(String clockTime, String? timeZone) {

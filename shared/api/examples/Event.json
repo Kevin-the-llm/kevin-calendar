@@ -45,5 +45,7 @@
   },
   "my_answer": null,
   "is_reply_due": false,
-  "guests_to_tell": 1
+  "guests_to_tell": 1,
+  "kind": "event",
+  "birth_year": null
 }

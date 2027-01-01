@@ -6,6 +6,7 @@ import datetime
 from icalendar import Timezone
 from icalendar.parser import Contentline
 
+from ..birthdays import BIRTHDAY
 from ..models import Calendar, Event
 from ..repeats import read_time
 from ..times import format_utc
@@ -126,6 +127,10 @@ def _write_event(file_event, now):
         lines.append(f"LOCATION:{write_text(event.location)}")
     if event.colour is not None:
         lines += write_colour(event.colour)
+    if event.kind == BIRTHDAY:
+        lines.append(f"X-KEVIN-KIND:{BIRTHDAY.upper()}")
+    if event.birth_year is not None:
+        lines.append(f"X-KEVIN-BIRTH-YEAR:{event.birth_year}")
     if event.visibility != "default":
         lines.append(f"CLASS:{event.visibility.upper()}")
     for text in file_event.extra:

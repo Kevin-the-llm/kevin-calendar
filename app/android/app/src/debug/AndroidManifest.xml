@@ -4,4 +4,11 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <application>
+        <!-- For scripts/qa-phone.sh. Only adb may start it. -->
+        <activity
+            android:name=".WidgetTestActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP"/>
+    </application>
 </manifest>

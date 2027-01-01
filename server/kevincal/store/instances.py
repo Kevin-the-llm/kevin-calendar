@@ -237,6 +237,7 @@ def make_instance(event, row, starts, ends, recurrence_id):
         "end": ends,
         "status": event.status,
         "busy": event.busy,
+        "kind": event.kind,
         "details_hidden": details_hidden,
         "my_answer": None if details_hidden else row["my_answer"],
         "series_id": series_id,

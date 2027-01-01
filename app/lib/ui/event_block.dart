@@ -92,9 +92,7 @@ class EventBlock extends StatelessWidget {
                     color: hasPageInk ? palette.ink : colours.text,
                     decoration: entry.instance.isOff ? TextDecoration.lineThrough : null,
                   ),
-                  child: entry.isTask
-                      ? _buildTask(isFilled && !isPale ? colours.text : colours.fill)
-                      : child,
+                  child: _buildMarked(isFilled && !isPale ? colours.text : colours.fill),
                 ),
               ),
             ),
@@ -104,13 +102,24 @@ class EventBlock extends StatelessWidget {
     );
   }
 
-  Widget _buildTask(Color markColour) => Row(
-    children: [
-      TaskMark(size: 10, colour: markColour),
-      const SizedBox(width: 5),
-      Expanded(child: child),
-    ],
-  );
+  /// The words, after a sign for a task or a birthday.
+  Widget _buildMarked(Color markColour) {
+    final Widget mark;
+    if (entry.isTask) {
+      mark = TaskMark(size: 10, colour: markColour);
+    } else if (entry.instance.isBirthday) {
+      mark = Icon(Icons.cake_outlined, size: 14, color: markColour);
+    } else {
+      return child;
+    }
+    return Row(
+      children: [
+        mark,
+        const SizedBox(width: 5),
+        Expanded(child: child),
+      ],
+    );
+  }
 
   String _spokenWords() {
     final when = timeWords.entryDayAndTime(entry);

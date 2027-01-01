@@ -15,7 +15,8 @@
       "recurrence_id": "2026-12-28T10:00",
       "reminders": null,
       "details_hidden": false,
-      "my_answer": null
+      "my_answer": null,
+      "kind": "event"
     }
   ],
   "earlier": [
@@ -34,7 +35,8 @@
       "recurrence_id": null,
       "reminders": null,
       "details_hidden": false,
-      "my_answer": null
+      "my_answer": null,
+      "kind": "event"
     }
   ]
 }

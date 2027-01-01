@@ -274,6 +274,10 @@ class Calendar {
   };
 }
 
+/// What the API calls the kind of an event that is a birthday, and of any other.
+const birthdayKind = 'birthday';
+const eventKind = 'event';
+
 /// An event in full, with its times as the person typed them.
 class Event {
   const Event({
@@ -302,6 +306,8 @@ class Event {
     this.myAnswer,
     this.isReplyDue = false,
     this.guestsToTell = 0,
+    this.kind = eventKind,
+    this.birthYear,
   });
 
   factory Event.fromJson(Map<String, Object?> json) => Event(
@@ -331,6 +337,9 @@ class Event {
     myAnswer: Answer.orNull(json['my_answer']),
     isReplyDue: json['is_reply_due'] as bool? ?? false,
     guestsToTell: json['guests_to_tell'] as int? ?? 0,
+    // A copy on the phone can be from before there were birthdays.
+    kind: json['kind'] as String? ?? eventKind,
+    birthYear: json['birth_year'] as int?,
   );
 
   final String id;
@@ -393,6 +402,14 @@ class Event {
   /// What its guests are kept under, also for one occurrence.
   String get invitationId => seriesId ?? id;
 
+  /// [eventKind] or [birthdayKind].
+  final String kind;
+
+  /// Only for a birthday. Null when nobody knows it.
+  final int? birthYear;
+
+  bool get isBirthday => kind == birthdayKind;
+
   /// A repeating event with the start and end of one of its times.
   Event occurrence(String recurrenceId) {
     final length = readDayOrClockTime(end).difference(readDayOrClockTime(start));
@@ -430,6 +447,8 @@ class Event {
     'my_answer': myAnswer?.apiName,
     'is_reply_due': isReplyDue,
     'guests_to_tell': guestsToTell,
+    'kind': kind,
+    'birth_year': birthYear,
   };
 }
 
@@ -451,6 +470,7 @@ class Instance {
     this.reminders,
     this.detailsHidden = false,
     this.myAnswer,
+    this.kind = eventKind,
     this.isWaiting = false,
   });
 
@@ -470,6 +490,7 @@ class Instance {
     reminders: _readMinutes(json['reminders']),
     detailsHidden: json['details_hidden'] as bool? ?? false,
     myAnswer: Answer.orNull(json['my_answer']),
+    kind: json['kind'] as String? ?? eventKind,
   );
 
   final String eventId;
@@ -508,6 +529,11 @@ class Instance {
   /// Whether it won't happen for the person.
   bool get isOff => myAnswer == Answer.declined || isCancelled;
 
+  /// [eventKind] or [birthdayKind].
+  final String kind;
+
+  bool get isBirthday => kind == birthdayKind;
+
   /// True while home doesn't have it like this yet.
   final bool isWaiting;
 
@@ -528,6 +554,7 @@ class Instance {
     reminders: reminders,
     detailsHidden: detailsHidden,
     myAnswer: myAnswer,
+    kind: kind,
     isWaiting: true,
   );
 
@@ -547,6 +574,7 @@ class Instance {
     'reminders': reminders,
     'details_hidden': detailsHidden,
     'my_answer': myAnswer?.apiName,
+    'kind': kind,
   };
 }
 

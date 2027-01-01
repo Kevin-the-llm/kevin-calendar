@@ -24,6 +24,8 @@ class EventDraft {
     String? rrule,
     this.reminders,
     this.guests = const [],
+    this.kind = eventKind,
+    this.birthYear,
   }) : _pickedRule = rrule,
        _pickedRuleOn = start;
 
@@ -46,6 +48,8 @@ class EventDraft {
       rrule: event.rrule,
       reminders: event.reminders,
       guests: event.guests,
+      kind: event.kind,
+      birthYear: event.birthYear,
     );
   }
 
@@ -77,6 +81,10 @@ class EventDraft {
 
   /// Everyone who is invited.
   List<Guest> guests;
+
+  /// [eventKind] or [birthdayKind]. birthdays.dart fills in a birthday.
+  final String kind;
+  int? birthYear;
 
   /// How it repeats, as the API writes it, or null. "Every Monday" becomes
   /// "every Tuesday" when the start moves to a Tuesday.
@@ -216,6 +224,8 @@ class EventDraft {
     rrule: rrule,
     reminders: reminders,
     guests: guests,
+    kind: kind,
+    birthYear: birthYear,
   );
 
   /// The fields that differ from [event], by their API names.

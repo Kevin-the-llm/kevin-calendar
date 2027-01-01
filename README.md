@@ -11,10 +11,14 @@ signing out signs out all of them
 
 - **Your days.** Schedule, day, 3 days, week, month and year. Events can repeat, be
   dragged, and be found by their words. Deleted ones stay in the trash for 30 days.
-  Every screen works with a keyboard and a screen reader.
+  Birthdays come back every year, with the age if you know the year. Every screen
+  works with a keyboard and a screen reader.
 - **Away from home.** The Android app shows its own sealed copy, takes changes, and
   sends them when it is back. It reminds you with the app closed, without any push
   service.
+- **On your home screen.** The Android app has two widgets: your coming days in a list,
+  and a whole month. They work with the app closed. Tap an event, a day or the plus to
+  open it in the app.
 - **Your calendars.** Bring them in from Google with one tap on Android, or from other
   apps as files, and take them out as files. Subscribe to a calendar from a link, or
   to a country's holidays.
@@ -153,7 +157,8 @@ them:
 
 Both QA checks run the steps in `app/integration_test/qa_test.dart`. A pull
 request that adds a screen adds a step for it there. They use the app's demo, so
-no server is started for them.
+no server is started for them. `qa-phone` then also shows the widgets, and looks for the
+demo's events in them.
 
 Keep the job ids as they are, or the check names stop matching the rulesets in
 `.github/rulesets/`.
