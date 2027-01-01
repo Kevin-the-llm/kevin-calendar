@@ -9,6 +9,7 @@ undoing the change to the series brings it back too.
 import dataclasses
 import uuid
 
+from ..birthdays import BIRTHDAY
 from ..repeats import (
     count_before,
     end_before,
@@ -70,6 +71,8 @@ class SeriesStore:
                 raise DeletedElsewhere(series)
             if series.rrule is None and recurrence_id is None:
                 return self.events.change(user_id, series_id, base_revision, make_changed)
+            if series.kind == BIRTHDAY and scope != "all":
+                raise WholeSeriesOnly()
             if recurrence_id is None:
                 recurrence_id = series.start
             _require_occurrence(series, recurrence_id)

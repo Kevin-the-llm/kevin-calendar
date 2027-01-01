@@ -231,6 +231,7 @@ def make_instance(event, role, starts, ends, recurrence_id):
         "end": ends,
         "status": event.status,
         "busy": event.busy,
+        "kind": event.kind,
         "details_hidden": details_hidden,
         "series_id": series_id,
         "recurrence_id": recurrence_id,

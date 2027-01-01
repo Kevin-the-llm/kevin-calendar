@@ -4,7 +4,7 @@ import 'home_http.dart';
 import 'kept_months.dart';
 import 'models.dart';
 
-/// The open tasks from Kevin Tasks, in the months that a screen showed. Only in
+/// The open tasks from Kevin Tasks, in the months that were asked for. Only in
 /// memory: Kevin Tasks has them, and the calendar can do without.
 class KeptTasks {
   KeptTasks(this._api);
@@ -36,11 +36,11 @@ class KeptTasks {
     if (!isOn) _isOn = null;
   }
 
-  /// Loads the months of these days that aren't fresh. Never throws: a calendar
-  /// without its tasks is still a calendar.
-  Future<void> load(DateTime firstDay, DateTime dayAfter) async {
+  /// Loads the [months] that aren't fresh. Never throws: a calendar without its
+  /// tasks is still a calendar.
+  Future<void> load(Iterable<DateTime> months) async {
     final loadNumber = ++_loadCount;
-    for (final month in listMonths(firstDay, dayAfter)) {
+    for (final month in months) {
       if (_isOn == false) return;
       if (_freshMonths.contains(month)) continue;
       final answer = await _ask(month);

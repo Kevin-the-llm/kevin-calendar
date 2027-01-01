@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'birthdays.dart';
 import 'calendar_api.dart';
 import 'calendar_cache.dart';
 import 'calendar_entry.dart';
@@ -35,6 +36,9 @@ const _monthsAhead = 24;
 
 /// The space that a task with a time gets between the hours.
 const _taskLength = Duration(minutes: 30);
+
+/// How far ahead a phone loads the tasks for its home screen.
+const _taskDaysAhead = 31;
 
 /// Tasks are drawn like the events of this calendar. They change by calls of their own.
 const _tasksCalendar = Calendar(id: 'tasks', name: 'Tasks', colour: 'green', role: Role.read);
@@ -177,7 +181,7 @@ class CalendarData extends ChangeNotifier {
       await _sendWaiting();
       await _loadChanges();
     });
-    unawaited(_loadTasks());
+    unawaited(loadTasks());
     unawaited(_loadMonthsAroundToday());
   }
 
@@ -383,7 +387,7 @@ class CalendarData extends ChangeNotifier {
     _dayAfter = dayAfter;
     // The first try failed, so the settings and calendars are missing too.
     if (cantReachHome && _cursor == null) return start(listens: _isListening);
-    unawaited(_loadTasks());
+    unawaited(loadTasks());
     if (_listMissing(firstDay, dayAfter).isEmpty) return;
     return _callHome(_loadShownDays);
   }
@@ -398,13 +402,23 @@ class CalendarData extends ChangeNotifier {
     );
   }
 
-  /// Not one of the calls in [_callHome], because the events never wait for the
-  /// tasks.
-  Future<void> _loadTasks() async {
-    final firstDay = _firstDay, dayAfter = _dayAfter;
-    if (firstDay == null || dayAfter == null || _isClosed) return;
-    await _tasks.load(firstDay, dayAfter);
+  /// Loads the tasks that are missing. Not one of the calls in [_callHome],
+  /// because the events never wait for the tasks.
+  Future<void> loadTasks() async {
+    if (_isClosed) return;
+    await _tasks.load(_listTaskMonths());
     _notify();
+  }
+
+  /// The months whose tasks someone can see.
+  Set<DateTime> _listTaskMonths() {
+    final months = <DateTime>{};
+    final firstDay = _firstDay, dayAfter = _dayAfter;
+    if (firstDay != null && dayAfter != null) months.addAll(listMonths(firstDay, dayAfter));
+    // A phone's home screen has the coming days, also while the app is closed.
+    final isOnPhone = cache != null;
+    if (isOnPhone) months.addAll(listMonths(today, addDays(today, _taskDaysAhead)));
+    return months;
   }
 
   /// Whether this home has Kevin Tasks.
@@ -452,7 +466,7 @@ class CalendarData extends ChangeNotifier {
     } finally {
       _notify();
       _tasks.expire();
-      unawaited(_loadTasks());
+      unawaited(loadTasks());
     }
   }
 
@@ -460,10 +474,11 @@ class CalendarData extends ChangeNotifier {
     await _useSettings(await api.changeSettings({'show_tasks': shows}));
   });
 
-  /// One event in full, as the person opened it from [instance].
-  Future<Event> event(Instance instance) async {
+  /// One event in full, as the person opened it from [instance]. All of a series when
+  /// [isWhole], with the start of its first time.
+  Future<Event> event(Instance instance, {bool isWhole = false}) async {
     final unsentEvent = _outbox.findUnsentNew(instance.eventId);
-    final recurrenceId = instance.recurrenceId;
+    final recurrenceId = isWhole ? null : instance.recurrenceId;
     var event = unsentEvent == null
         ? await _readEvent(instance.eventId)
         : Event.fromJson(unsentEvent.fields);
@@ -513,6 +528,24 @@ class CalendarData extends ChangeNotifier {
     RepeatScope covers = RepeatScope.one,
   }) async {
     return _save(await _makeChange(event, changes, instance, covers));
+  }
+
+  /// Changes all of a [birthday], which is its whole series. The person opened it from
+  /// [instance].
+  Future<Saved> changeBirthday(
+    Event birthday,
+    Map<String, Object?> changes, {
+    required Instance instance,
+  }) {
+    final recurrenceId = instance.recurrenceId;
+    // It doesn't repeat yet while it waits to be sent.
+    final occurrence = recurrenceId == null ? birthday : birthday.occurrence(recurrenceId);
+    return changeEvent(
+      occurrence,
+      changesForOccurrence(birthday, occurrence, changes),
+      instance: instance,
+      covers: RepeatScope.all,
+    );
   }
 
   Future<PendingChange> _makeChange(
@@ -764,6 +797,7 @@ class CalendarData extends ChangeNotifier {
       recurrenceId: instance?.recurrenceId,
       reminders: event.reminders,
       detailsHidden: event.detailsHidden,
+      kind: event.kind,
     );
   }
 
