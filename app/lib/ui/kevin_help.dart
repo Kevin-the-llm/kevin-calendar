@@ -13,9 +13,14 @@ const longestForKevin = 500;
 
 /// What Kevin filled in, and from which words.
 class KevinHelp {
-  KevinHelp(this.sentence, KevinDraft draft) : unsure = {...draft.unsure};
+  KevinHelp(this.source, {required Set<DraftPart> unsure}) : unsure = {...unsure};
 
-  final String sentence;
+  /// For what Kevin read in [sentence], which the person typed.
+  KevinHelp.typed(String sentence, KevinDraft draft)
+    : this('You typed: $sentence', unsure: draft.unsure);
+
+  /// Where the words came from, to show.
+  final String source;
 
   /// The parts to look at again. One goes away when the person changes it.
   final Set<DraftPart> unsure;
@@ -58,9 +63,10 @@ class FillInRow extends StatelessWidget {
 
 /// Says that Kevin filled in the event below.
 class KevinNote extends StatelessWidget {
-  const KevinNote({super.key, required this.sentence});
+  const KevinNote({super.key, required this.source});
 
-  final String sentence;
+  /// Where the words came from, like "You typed: Dinner with Sam".
+  final String source;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -82,7 +88,7 @@ class KevinNote extends StatelessWidget {
                   'Kevin filled this in. Check it before you save.',
                   style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
                 ),
-                Text('You typed: $sentence', style: const TextStyle(fontSize: 13)),
+                Text(source, style: const TextStyle(fontSize: 13)),
               ],
             ),
           ),

@@ -156,7 +156,7 @@ class _EventEditorState extends State<EventEditor> {
       _draft.takeFrom(read);
       _title.text = _draft.title;
       _location.text = _draft.location;
-      _help = KevinHelp(sentence, read);
+      _help = KevinHelp.typed(sentence, read);
     });
   }
 
@@ -333,7 +333,7 @@ class _EventEditorState extends State<EventEditor> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
       children: [
-        KevinNote(sentence: help.sentence),
+        KevinNote(source: help.source),
         _buildFields(),
         const SmallText('Nothing is on your calendar until you tap Save.'),
       ],
