@@ -70,6 +70,7 @@ class Event:
     title: str = ""
     description: str = ""
     location: str = ""
+    video_link: str = ""
     colour: str | None = None
     busy: bool = True
     visibility: str = "default"

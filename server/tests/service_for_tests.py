@@ -95,6 +95,7 @@ class ServiceForTests:
             subscriber=Subscriber(calendars, subscriptions, importer, fetcher=None, metrics=metrics),
             feed_tokens=FeedTokenStore(self.database, changes, calendars),
             google_access=None,
+            video_call_site=None,
             google=None,
             google_links=GoogleLinkStore(self.database, calendars),
             changes=changes,

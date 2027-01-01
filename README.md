@@ -14,6 +14,8 @@ signing out signs out all of them
   are suggested, and the app asks before it follows you to another time zone.
   Descriptions can have bold and italic words, lists and named links. Every screen works
   with a keyboard and a screen reader.
+- **Video calls.** An event can have the link of a call, with a button to join. With a
+  site like Jitsi Meet at home, the app makes the link.
 - **Away from home.** The Android app shows its own sealed copy, takes changes, and
   sends them when it is back. It reminds you with the app closed, without any push
   service.
@@ -69,6 +71,7 @@ Every setting is an environment variable.
 | `KEVINCAL_TASKS_URL`, `KEVINCAL_TASKS_SECRET` | Optional: Kevin Tasks' service, and the secret that Kevin's services share (`MCP_TRUSTED_SECRET`). Then each person sees their own open tasks between their events, and can change them. `https://`, or `http://` to a Service inside the cluster |
 | `KEVINCAL_TASKS_WEBSITE` | Optional: the `https://` address of Kevin Tasks' web app, for "Open in Kevin Tasks" in a browser |
 | `KEVINCAL_GOOGLE_CLIENT_ID`, `KEVINCAL_GOOGLE_CLIENT_SECRET` | Optional: this server's web client at Google, for "Import from Google" (see below). Without both, the app has no such import |
+| `KEVINCAL_VIDEO_CALL_SITE` | Optional: an `https://` site where any name is a new video call, such as a Jitsi Meet. Then the app can make a link for a call. Without it a person pastes one |
 | `KEVINCAL_DEBUG_DIR` | Where the app's debug reports are kept, default `debug-reports` next to the store's file |
 | `KEVINCAL_VPN_NETS` | Your VPN's client networks, so the app can say how it connected |
 | `KEVINCAL_LOG_KEY` | Optional: the key that hides ids in the logs, so they match across restarts |

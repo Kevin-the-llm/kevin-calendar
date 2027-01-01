@@ -1311,6 +1311,13 @@ components:
           description: >
             This server's own client at Google, for /v1/google/access. The app
             shows the import from Google only when it is there. Null without one.
+        video_call_site:
+          type: string
+          nullable: true
+          description: >
+            A site where any name is a new video call, such as Jitsi Meet, with a
+            slash at its end. The app makes links for new calls with it. Null
+            without one.
 
     Role:
       type: string
@@ -1644,6 +1651,10 @@ components:
             Can have marks for the app: **bold**, _italic_, [words](https://address),
             and lines that start with "- " for a list.
         location: {type: string, maxLength: 1000}
+        video_link:
+          type: string
+          maxLength: 2000
+          description: The https:// address of a video call, or empty.
         all_day: {type: boolean}
         start:
           type: string
@@ -1705,7 +1716,7 @@ components:
       allOf:
         - $ref: "#/components/schemas/EventFields"
         - type: object
-          required: [id, revision, status, calendar_id, title, description, location, all_day,
+          required: [id, revision, status, calendar_id, title, description, location, video_link, all_day,
                      start, end, time_zone, end_time_zone, colour, busy, visibility,
                      rrule, series_id, recurrence_id, reminders]
           properties:
@@ -1731,8 +1742,8 @@ components:
       description: >
         True when the person may only see when it is: a private event, or a
         calendar with the role freebusy. Every field is still sent. Its title is
-        Busy or Free then, description and location are empty, colour is null and
-        visibility is private. The times, rrule and the person's own reminders
+        Busy or Free then, description, location and video_link are empty, colour is
+        null and visibility is private. The times, rrule and the person's own reminders
         are as they are. Such an event can't be changed. A search never finds it,
         and an exported file holds it in this way too.
 

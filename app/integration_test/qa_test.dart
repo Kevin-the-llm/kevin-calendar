@@ -290,6 +290,19 @@ Future<void> _formatADescription(WidgetTester tester) async {
   await _waitUntilGone(tester, find.byTooltip('Close'));
 }
 
+/// Gives an event a video call, and finds the button to join it.
+Future<void> _addAVideoCall(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.text('Post cards'));
+  await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.edit_outlined));
+  await _tapWhenShown(tester, find.text('New call'));
+  await _waitFor(tester, find.textContaining('https://meet.example.com/'));
+  await _save(tester);
+  await _tapWhenShown(tester, find.text('Post cards'));
+  await _waitFor(tester, find.text('Join video call'));
+  await _tapWhenShown(tester, find.byTooltip('Close'));
+  await _waitUntilGone(tester, find.byTooltip('Close'));
+}
+
 /// Lets the phone itself ring. The demo only reminds in its own page.
 Future<void> _ringOnThePhone(WidgetTester tester) async {
   final soon = DateTime.now().add(const Duration(seconds: 3));
@@ -653,6 +666,7 @@ void main() {
     await _pickASuggestedTitle(tester);
     await _addAReminder(tester);
     await _formatADescription(tester);
+    await _addAVideoCall(tester);
     await _repeatAnEvent(tester);
     await _seeEveryView(tester);
     await _dragAnEvent(tester);

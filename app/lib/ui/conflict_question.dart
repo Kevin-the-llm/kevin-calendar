@@ -125,6 +125,7 @@ class _Version extends StatelessWidget {
     _describeTime(event),
     if (event.rrule != null) repeatWords(event.rrule!, readDayOrClockTime(event.start)),
     if (event.location.isNotEmpty) event.location,
+    if (event.videoLink.isNotEmpty) event.videoLink,
     if (event.description.isNotEmpty) withoutMarks(event.description),
   ];
 

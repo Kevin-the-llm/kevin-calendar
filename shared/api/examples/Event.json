@@ -5,6 +5,7 @@
   "title": "Flight to New York",
   "description": "Seat 14A",
   "location": "Charles de Gaulle, Terminal 2E",
+  "video_link": "https://meet.example.com/gate",
   "all_day": false,
   "start": "2026-12-28T10:30",
   "end": "2026-12-28T13:05",

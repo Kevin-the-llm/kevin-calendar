@@ -89,6 +89,9 @@ class CalendarData extends ChangeNotifier {
   /// the first answer.
   String? googleClientId;
 
+  /// Where any name is a new video call. Null without one, and before the first answer.
+  String? videoCallSite;
+
   /// True after a call failed because home can't be reached.
   bool cantReachHome = false;
 
@@ -159,6 +162,7 @@ class CalendarData extends ChangeNotifier {
     final me = await api.me();
     offersFamily = me.offersFamily;
     googleClientId = me.googleClientId;
+    videoCallSite = me.videoCallSite;
   });
 
   /// Loads what changed at home. Also a new try after home could not be reached.

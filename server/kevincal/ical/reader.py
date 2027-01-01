@@ -8,6 +8,7 @@ import zoneinfo
 from ..models import Event
 from ..repeats import MOST_WITHIN_DAYS, is_cut_off, read_time, write_time
 from ..times import ONE_DAY, utc_to_clock
+from ..video import is_video_link
 from .alarms import read_duration, read_reminders
 from .colours import read_colour
 from .parts import first_by_name, read_lines, split_alarms
@@ -36,6 +37,9 @@ KNOWN_PROPERTIES = {
     "RRULE", "RDATE", "EXDATE", "SUMMARY", "DESCRIPTION", "LOCATION", "STATUS", "CLASS", "TRANSP",
     "COLOR", "X-KEVIN-REMINDERS",
 }
+
+# The standard's name, and the one that Google writes.
+VIDEO_PROPERTIES = {"CONFERENCE", "X-GOOGLE-CONFERENCE"}
 
 STATUSES = {"TENTATIVE": "tentative", "CANCELLED": "cancelled"}
 VISIBILITIES = {"PUBLIC": "public", "PRIVATE": "private", "CONFIDENTIAL": "private"}
@@ -88,8 +92,9 @@ class EventReader:
         if "DTSTART" not in found:
             raise CannotRead("It has no start.")
         event = self._read_times(found, notes)
-        event = dataclasses.replace(event, **_read_words(found, notes), **_read_choices(found))
-        extra = [line.text for line in lines if line.name not in KNOWN_PROPERTIES]
+        event = dataclasses.replace(
+            event, **_read_words(found, notes), **_read_choices(found), video_link=_find_video_link(lines))
+        extra = [line.text for line in lines if not _is_shown(line, event)]
         if sum(len(text) for text in extra) > MOST_EXTRA_CHARACTERS:
             extra = []
             notes.append("Some details that this app doesn't show were too long to keep.")
@@ -261,15 +266,31 @@ def _convert(clock, old_zone, new_zone):
 def _read_words(found, notes):
     """Returns the title, the place and the description."""
     description = to_marked_text(_text_of(found, "DESCRIPTION"))
-    for name, words in (("X-GOOGLE-CONFERENCE", "Video call"), ("ATTACH", "Attachment")):
-        link = _text_of(found, name)
-        if link.startswith("https://") and link not in description:
-            description = f"{description}\n\n{words}: {link}".strip()
+    attachment = _text_of(found, "ATTACH")
+    if attachment.startswith("https://") and attachment not in description:
+        description = f"{description}\n\nAttachment: {attachment}".strip()
     return {
         "title": _shorten(" ".join(_text_of(found, "SUMMARY").split()), LONGEST_TITLE, "title", notes),
         "location": _shorten(_text_of(found, "LOCATION").strip(), LONGEST_LOCATION, "place", notes),
         "description": _shorten(description, LONGEST_DESCRIPTION, "description", notes),
     }
+
+
+def _find_video_link(lines):
+    """Returns the first link of a video call, or an empty text."""
+    for line in lines:
+        link = read_text(line.value).strip()
+        if line.name in VIDEO_PROPERTIES and is_video_link(link):
+            return link
+    return ""
+
+
+def _is_shown(line, event):
+    """Returns whether the app shows what is in a line. An event can also have
+    a phone number in a CONFERENCE, which it doesn't."""
+    if line.name in VIDEO_PROPERTIES:
+        return event.video_link != "" and read_text(line.value).strip() == event.video_link
+    return line.name in KNOWN_PROPERTIES
 
 
 def _text_of(found, name):

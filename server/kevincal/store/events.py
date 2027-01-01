@@ -13,7 +13,7 @@ from .origins import OriginStore
 from .reminders import ReminderStore
 from .search import SearchIndex, is_match
 
-SEALED_FIELDS = ("title", "description", "location", "colour")
+SEALED_FIELDS = ("title", "description", "location", "video_link", "colour")
 
 # Merging these one by one could make an event that ends before it starts.
 TIME_FIELDS = {"all_day", "start", "end", "time_zone", "end_time_zone", "rrule", "exdates", "rdates"}

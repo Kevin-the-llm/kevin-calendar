@@ -109,6 +109,7 @@ class Services:
     kevin: CalendarKevin
     plan_reporter: PlanReporter
     kevin_tasks: KevinTasks | None
+    video_call_site: str | None
     debug_reports: DebugReportStore
     metrics: Registry
     vpn_networks: list

@@ -158,6 +158,8 @@ class EditorText extends StatelessWidget {
     this.onChanged,
     this.focusNode,
     this.formatters,
+    this.isAddress = false,
+    this.trailing,
   });
 
   final IconData icon;
@@ -173,9 +175,14 @@ class EditorText extends StatelessWidget {
   final FocusNode? focusNode;
   final List<TextInputFormatter>? formatters;
 
+  /// True for a web address, which starts with a small letter.
+  final bool isAddress;
+  final Widget? trailing;
+
   @override
   Widget build(BuildContext context) => EditorRow(
     icon: icon,
+    trailing: trailing,
     child: TextField(
       controller: controller,
       focusNode: focusNode,
@@ -183,7 +190,9 @@ class EditorText extends StatelessWidget {
       minLines: 1,
       maxLines: isLong ? 8 : 1,
       onChanged: (_) => onChanged?.call(),
-      textCapitalization: TextCapitalization.sentences,
+      keyboardType: isAddress ? TextInputType.url : null,
+      autocorrect: !isAddress,
+      textCapitalization: isAddress ? TextCapitalization.none : TextCapitalization.sentences,
       style: const TextStyle(fontSize: 15),
       decoration: InputDecoration(
         hintText: hint,

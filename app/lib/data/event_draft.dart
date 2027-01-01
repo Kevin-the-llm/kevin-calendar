@@ -19,6 +19,7 @@ class EventDraft {
     this.title = '',
     this.description = '',
     this.location = '',
+    this.videoLink = '',
     this.colour,
     this.busy = true,
     this.visibility = 'default',
@@ -40,6 +41,7 @@ class EventDraft {
       title: event.title,
       description: event.description,
       location: event.location,
+      videoLink: event.videoLink,
       colour: event.colour,
       busy: event.busy,
       visibility: event.visibility,
@@ -61,6 +63,7 @@ class EventDraft {
   String title;
   String description;
   String location;
+  String videoLink;
 
   /// Null for the calendar's colour.
   String? colour;
@@ -206,6 +209,7 @@ class EventDraft {
     title: title.trim(),
     description: description.trim(),
     location: location.trim(),
+    videoLink: videoLink,
     colour: colour,
     busy: busy,
     visibility: visibility,

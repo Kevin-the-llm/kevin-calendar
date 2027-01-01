@@ -39,6 +39,7 @@ from .store.series import SeriesStore
 from .store.shares import ShareStore
 from .store.subscriptions import SubscriptionStore
 from .times import known_time_zones
+from .video import read_call_site
 
 DEFAULT_DATABASE = "/data/kevincal.db"
 
@@ -145,6 +146,7 @@ def make_services(environment):
         subscriber=Subscriber(calendars, subscriptions, importer, make_fetcher(environment), metrics),
         feed_tokens=FeedTokenStore(database, changes, calendars),
         google_access=make_google_access(environment),
+        video_call_site=read_call_site(environment.get("KEVINCAL_VIDEO_CALL_SITE")),
         google=GoogleCalendarClient(open_without_redirects()),
         google_links=GoogleLinkStore(database, calendars),
         changes=changes,
