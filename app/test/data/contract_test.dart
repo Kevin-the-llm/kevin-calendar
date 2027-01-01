@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kevincalendar/data/app_password.dart';
 import 'package:kevincalendar/data/calendar_file.dart';
 import 'package:kevincalendar/data/debug_report.dart';
 import 'package:kevincalendar/data/google_calendar.dart';
@@ -51,6 +52,17 @@ void main() {
     final memory = KevinMemory.fromJson(_readExample('KevinMemory'));
 
     expect((memory.isAvailable, memory.isOn), (true, true));
+  });
+
+  test('AppPassword reads its examples', () {
+    final list = _readExample('AppPasswordList')['app_passwords'] as List;
+    final appPasswords = readList(list, AppPassword.fromJson);
+    final newPassword = NewAppPassword.fromJson(_readExample('NewAppPassword'));
+
+    expect(appPasswords.first.lastUsedAt, DateTime.utc(2026, 12, 26, 8));
+    expect(appPasswords.last.lastUsedAt, null);
+    expect(newPassword.appPassword.name, 'Thunderbird');
+    expect(newPassword.password, startsWith('abcd-'));
   });
 
   test('Changes reads its example', () {

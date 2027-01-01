@@ -1,5 +1,6 @@
 // The seam between the screens and the data. HttpCalendarApi talks to the
 // calendar service. FakeCalendarApi powers the demo and the tests.
+import 'app_password.dart';
 import 'calendar_file.dart';
 import 'debug_report.dart';
 import 'google_calendar.dart';
@@ -92,6 +93,18 @@ abstract class CalendarApi {
   Future<String> makeSecretAddress(String calendarId);
 
   Future<void> removeSecretAddress(String calendarId);
+
+  /// Where other calendar apps read and change the calendars, over CalDAV.
+  String get otherAppsAddress;
+
+  /// The passwords that the person made for other calendar apps.
+  Future<List<AppPassword>> appPasswords();
+
+  /// Makes one, which the person calls [name]. Only this answer has the password.
+  Future<NewAppPassword> makeAppPassword(String name);
+
+  /// The app that has the password is out at once.
+  Future<void> removeAppPassword(String passwordId);
 
   /// Who at home has a calendar.
   Future<Shares> shares(String calendarId);

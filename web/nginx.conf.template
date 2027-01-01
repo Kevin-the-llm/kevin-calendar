@@ -35,6 +35,10 @@ server {
     add_header Cache-Control $app_cache_control always;
 
     location / {
+        # Other calendar apps look for CalDAV here when they only know the host.
+        if ($request_method = PROPFIND) {
+            return 301 https://$host/dav/;
+        }
         try_files $uri $uri/ /index.html;
     }
 

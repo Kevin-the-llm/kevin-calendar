@@ -15,6 +15,11 @@ info:
     does not exist.
 
 
+    /dav/ is the door for other calendar apps. It speaks CalDAV (RFC 4791) and not
+    JSON, so it is not in this file. An app signs in there with the person's email
+    address and an app password (HTTP Basic), which opens nothing else.
+
+
     A write can bring an Idempotency-Key header. When its answer got lost, the app
     sends the same write again with the same key. It is not done twice, and gets
     the first answer again. Without a key each write is done.
@@ -721,6 +726,60 @@ paths:
             application/json:
               schema: {$ref: "#/components/schemas/Done"}
         "403": {$ref: "#/components/responses/NotAllowed"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/app-passwords:
+    get:
+      summary: The passwords that the person made for other calendar apps.
+      responses:
+        "200":
+          description: The oldest first, without the passwords themselves.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/AppPasswordList"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+    post:
+      summary: Make a password for another calendar app.
+      description: >
+        The app can read and change the person's calendars with it, over CalDAV at
+        /dav/. The service keeps only a hash, so this answer is the only one with
+        the password in it. It takes no Idempotency-Key, because the service keeps
+        the answers of the calls that do.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 100, description: For the person to tell them apart.}
+      responses:
+        "201":
+          description: Made.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/NewAppPassword"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/app-passwords/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    delete:
+      summary: Remove a password. The app that has it is out at once.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: Removed.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Done"}
         "404": {$ref: "#/components/responses/Missing"}
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
@@ -1867,6 +1926,37 @@ components:
           type: string
           description: Comes after the address of the service. Whoever has it can read the calendar.
           example: /feeds/Zk3vX0b2.ics
+
+    AppPassword:
+      type: object
+      required: [id, name, made_at, last_used_at]
+      properties:
+        id: {type: string}
+        name: {type: string, example: Jamie's iPhone}
+        made_at: {type: string, format: date-time}
+        last_used_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: To the hour. Null when no app has used it yet.
+
+    AppPasswordList:
+      type: object
+      required: [app_passwords]
+      properties:
+        app_passwords:
+          type: array
+          items: {$ref: "#/components/schemas/AppPassword"}
+
+    NewAppPassword:
+      type: object
+      required: [app_password, password]
+      properties:
+        app_password: {$ref: "#/components/schemas/AppPassword"}
+        password:
+          type: string
+          description: Capitals and dashes don't matter.
+          example: abcd-efgh-ijkl-mnop-qrst-uvwx
 
     Reminders:
       type: array

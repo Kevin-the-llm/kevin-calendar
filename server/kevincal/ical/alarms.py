@@ -70,8 +70,11 @@ def _read_trigger(trigger, event, read_moment):
 
 
 def write_alarms(reminders, is_own, title):
-    """Returns the lines for an event's reminders."""
-    lines = [f"{MARK}:{MARK_OWN if is_own else MARK_CALENDAR}"]
+    """Returns the lines for an event's reminders. is_own is None to not say
+    whose they are."""
+    lines = []
+    if is_own is not None:
+        lines.append(f"{MARK}:{MARK_OWN if is_own else MARK_CALENDAR}")
     for minutes in reminders:
         sign = "-" if minutes >= 0 else ""
         lines += [
