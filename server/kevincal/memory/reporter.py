@@ -13,6 +13,12 @@ SECONDS_BETWEEN_LOOKS = 30
 # Without a change there can still be a new plan, because time passes.
 TIME_BETWEEN_FULL_LOOKS = datetime.timedelta(hours=1)
 
+# What Kevin's other services hear about a person's calendar. Somebody without
+# one should not be told to switch something on there.
+ACCESS_ON = "on"
+ACCESS_OFF = "off"
+NO_CALENDAR = "no_calendar"
+
 
 def _utc_now():
     """Returns the moment it is now."""
@@ -61,16 +67,24 @@ class PlanReporter:
         self._last_looks.pop(user_id, None)
         return is_on_now
 
-    def list_day(self, user_id, day):
-        """Returns what a person has on one day, for their morning summary.
-
-        Nothing while Kevin may not read their calendar. Raises InboxDown."""
+    def find_access(self, user_id):
+        """Returns whether Kevin may read a person's calendar, as one of the
+        ACCESS words. Raises InboxDown."""
         if not self.auth.is_owner(user_id):
-            return []
-        settings = self.people.settings(user_id)
-        if not settings.kevin or not self.inbox.is_on(user_id):
-            return []
-        return self.plans.list_day(user_id, settings.time_zone, day)
+            return NO_CALENDAR
+        if self.people.settings(user_id).kevin and self.inbox.is_on(user_id):
+            return ACCESS_ON
+        return ACCESS_OFF
+
+    def list_day(self, user_id, day):
+        """Returns what a person has on one day. Check find_access() first."""
+        time_zone = self.people.settings(user_id).time_zone
+        return self.plans.list_day(user_id, time_zone, day)
+
+    def find_by_words(self, user_id, words):
+        """Returns the person's plans with these words. Check find_access() first."""
+        time_zone = self.people.settings(user_id).time_zone
+        return self.plans.find_by_words(user_id, time_zone, words, self.clock())
 
     def _run(self):
         """Works until stop() is called."""
