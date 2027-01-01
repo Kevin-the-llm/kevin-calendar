@@ -35,7 +35,7 @@ from ..store.people import PeopleStore
 from ..store.shares import ShareStore
 from ..store.subscriptions import SubscriptionStore
 from ..store.trash import TrashStore
-from . import debug_calls, feed_calls, file_calls, google_calls, kevin_calls, validate
+from . import debug_calls, feed_calls, file_calls, google_calls, kevin_calls, task_calls, validate
 from .auth import LibreChatAuth, LoginCheckDown
 from .calls import PATHS_WITHOUT_LOGIN, ROUTES
 from .connection import is_post_quantum
@@ -54,7 +54,7 @@ from .sync_calls import LIVE_PATH, LiveConnections
 
 MAX_JSON_BYTES = 2 * 1024 * 1024
 
-# The calls that ignore an Idempotency-Key. Their answers are not kept.
+# The calls whose answers are not kept for an Idempotency-Key.
 CALLS_WITHOUT_KEY = (
     # A file is too large to compare, and does nothing when it comes again.
     file_calls.post_import,
@@ -71,6 +71,11 @@ CALLS_WITHOUT_KEY = (
     # Nobody else could write while this waits for Kevin's inbox.
     kevin_calls.put_memory,
     debug_calls.post_debug_report,
+    # Nobody else could write while these wait for Kevin Tasks. It gets the key.
+    task_calls.post_task,
+    task_calls.patch_task,
+    task_calls.finish_task,
+    task_calls.reopen_task,
 )
 
 MAX_CONNECTIONS = 200

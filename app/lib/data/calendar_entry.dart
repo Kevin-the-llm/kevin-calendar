@@ -8,7 +8,8 @@ class CalendarEntry {
     required this.calendar,
     required this.start,
     required this.end,
-    this.isTask = false,
+    this.task,
+    this.canMoveTask = false,
   });
 
   final Instance instance;
@@ -18,12 +19,20 @@ class CalendarEntry {
   /// [end] is the day after the last one.
   final DateTime start, end;
 
-  /// True for a task from Kevin Tasks. It is only there to look at.
-  final bool isTask;
+  /// The task from Kevin Tasks that this shows. Null for an event.
+  final DayTask? task;
+
+  /// Whether home lets this app move and finish [task].
+  final bool canMoveTask;
+
+  bool get isTask => task != null;
 
   String get title => instance.title.isEmpty ? '(No title)' : instance.title;
 
   bool get canChange => calendar.canChangeEvents && !instance.detailsHidden;
+
+  /// Whether it can go to another day or time. A task has no length to change.
+  bool get canMove => canChange || canMoveTask;
 
   String get colour => instance.colour ?? calendar.colour;
 

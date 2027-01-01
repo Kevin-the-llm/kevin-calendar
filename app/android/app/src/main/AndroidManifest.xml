@@ -56,6 +56,13 @@
                 <data android:mimeType="application/ics"/>
                 <data android:mimeType="text/x-vcalendar"/>
             </intent-filter>
+            <!-- An event that Kevin Email found in a mail. It only fills in the
+                 editor. Not BROWSABLE, so no web page can open it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:scheme="kevincalendar"/>
+            </intent-filter>
         </activity>
         <!-- The alarm, and the buttons on a reminder. Android forgets alarms after
              each of the things in the list. -->

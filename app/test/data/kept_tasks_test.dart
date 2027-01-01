@@ -23,6 +23,10 @@ class _TasksApi extends FakeCalendarApi {
     ],
   );
   Exception? failure;
+
+  /// What the changes throw.
+  Exception? refusal;
+  final changes = <String>[];
   final askedMonths = <DateTime>[];
 
   @override
@@ -32,6 +36,22 @@ class _TasksApi extends FakeCalendarApi {
     if (failure != null) throw failure;
     return answer;
   }
+
+  void _receive(String change) {
+    changes.add(change);
+    final refusal = this.refusal;
+    if (refusal != null) throw refusal;
+  }
+
+  @override
+  Future<String> finishTask(String taskId, DateTime day, {required String key}) async {
+    _receive('finish $taskId');
+    return 'copy-of-$taskId';
+  }
+
+  @override
+  Future<void> reopenTask(String finishedId, {required String key}) async =>
+      _receive('reopen $finishedId');
 }
 
 void main() {
@@ -73,6 +93,50 @@ void main() {
     final tasks = await showToday();
 
     expect(tasks.where((task) => task.canChange), isEmpty);
+  });
+
+  test('an older server only shows them', () async {
+    final tasks = await showToday();
+
+    expect(tasks.where((task) => task.canMove), isEmpty);
+    expect(data.canAddTasks, isFalse);
+  });
+
+  test('a repeating task is on its next day once it is finished', () async {
+    final bread = (await showToday()).first.task!;
+    api.answer = DayTasks(
+      isOn: true,
+      tasks: [DayTask(id: 'bread', title: 'Buy bread', day: _tomorrow)],
+    );
+    final undo = await data.finishTask(bread);
+    await pumpEventQueue();
+
+    expect(_tasksOf(data), isEmpty);
+    final tomorrow = data.entriesBetween(_tomorrow, DateTime.utc(2026, 12, 27));
+    expect(tomorrow.where((entry) => entry.isTask), hasLength(1));
+    await undo();
+    // Home opens the finished copy, and not the task that went on.
+    expect(api.changes, ['finish bread', 'reopen copy-of-bread']);
+  });
+
+  test('a task that is gone goes away here too', () async {
+    final bread = (await showToday()).first.task!;
+    api.answer = const DayTasks(isOn: true);
+    api.refusal = const CalendarRefused("This task isn't there any more.");
+
+    await expectLater(data.finishTask(bread), throwsA(isA<CalendarRefused>()));
+    await pumpEventQueue();
+    expect(_tasksOf(data), isEmpty);
+  });
+
+  test('away from home nothing changes', () async {
+    final bread = (await showToday()).first.task!;
+    api.refusal = const NotHome();
+    api.failure = const NotHome();
+
+    await expectLater(data.finishTask(bread), throwsA(isA<NotHome>()));
+    await pumpEventQueue();
+    expect(_tasksOf(data), hasLength(2));
   });
 
   test('a home without Kevin Tasks shows none and is asked once', () async {

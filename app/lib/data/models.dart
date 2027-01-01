@@ -509,15 +509,20 @@ class DayTask {
 
 /// The tasks of some days, and whether this home has Kevin Tasks at all.
 class DayTasks {
-  const DayTasks({required this.isOn, this.website, this.tasks = const []});
+  const DayTasks({required this.isOn, this.canChange = false, this.website, this.tasks = const []});
 
   factory DayTasks.fromJson(Map<String, Object?> json) => DayTasks(
     isOn: json['is_on'] as bool,
+    // An older server only shows them.
+    canChange: json['can_change'] as bool? ?? false,
     website: json['website'] as String?,
     tasks: readList(json['tasks'], DayTask.fromJson),
   );
 
   final bool isOn;
+
+  /// Whether tasks can be added, finished and moved from here.
+  final bool canChange;
 
   /// Where a browser opens Kevin Tasks. Null when home has no address for it.
   final String? website;
