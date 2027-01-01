@@ -501,6 +501,15 @@ class HouseholdTest(GuestsTestCase):
         self.send()
         self.assertEqual(self.get_copy()["status"], "cancelled")
 
+    def test_the_event_itself_makes_no_guest_busy(self):
+        path = f"/v1/events/{self.get_copy()['id']}/answer"
+        self.call_ok("POST", path, {"answer": "accepted"}, token="sam")
+        body = {"addresses": ["sam@example.com"], "from": "2026-12-26", "to": "2026-12-28"}
+        [sam] = self.call_ok("POST", "/v1/busy-times", body)["people"]
+        self.assertEqual(len(sam["busy"]), 1)
+        [sam] = self.call_ok("POST", "/v1/busy-times", {**body, "without_event_id": LUNCH_ID})["people"]
+        self.assertEqual(sam["busy"], [])
+
     def test_it_works_without_kevin_email(self):
         self.service.services.invitations.guest_list.kevin_mail = None
         self.call_ok("PATCH", EVENT_PATH, {"base_revision": 1, "title": "Dinner"})

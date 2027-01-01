@@ -28,14 +28,22 @@ class BusyTimes:
         that someone didn't answer, or declined, doesn't make them busy."""
         roles = self.calendars.list_roles(user_id)
         own_time_zone = self.people.settings(user_id).time_zone
+        ids_to_skip = self._list_copies(without_event_id)
         spans = []
         for instance in self.events.instances.list(user_id, first_day, day_after, time_zone):
             is_theirs = roles[instance["calendar_id"]] == "owner"
             # For a series this is the series' own id, also on changed occurrences.
             event_id = instance["series_id"] or instance["event_id"]
-            if is_theirs and event_id != without_event_id and _takes_time(instance):
+            if is_theirs and event_id not in ids_to_skip and _takes_time(instance):
                 spans.append(_span_of(instance, own_time_zone))
         return _join(sorted(spans))
+
+    def _list_copies(self, event_id):
+        """Returns the ids of an event and of the copies that guests at home have."""
+        if event_id is None:
+            return set()
+        uid = self.events.origins.find_uid(event_id)
+        return {event_id} | {row["id"] for row in self.events.origins.list_by_uid(uid)}
 
 
 def _takes_time(instance):
