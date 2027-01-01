@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_data.dart';
+import '../data/models.dart';
 import 'dates.dart';
 import 'event_colours.dart';
 import 'focus_ring.dart';
@@ -49,12 +50,20 @@ class EventBlock extends StatelessWidget {
     final palette = context.palette;
     final colours = eventColours(context, entry.colour);
     // Paler blocks and tentative ones have the page's text colour.
-    final isPale = isFilled && (isDimmed || entry.instance.status == 'tentative');
+    final isUnsure =
+        entry.instance.status == 'tentative' || entry.instance.myAnswer == Answer.tentative;
+    final isPale = isFilled && (isDimmed || isUnsure);
     final paleFill = Color.alphaBlend(colours.fill.withValues(alpha: 0.18), palette.card);
     var fill = isPale ? paleFill : colours.fill;
     if (!isFilled) fill = Colors.transparent;
-    final hasPageInk = isPale || !isFilled;
-    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius));
+    // Only an outline, until the person comes or when it doesn't happen.
+    final isOutlined = entry.instance.needsAnswer || entry.instance.isOff;
+    if (isOutlined) fill = palette.card;
+    final hasPageInk = isPale || !isFilled || isOutlined;
+    final shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(radius),
+      side: isOutlined ? BorderSide(color: colours.fill, width: 1.5) : BorderSide.none,
+    );
     return Semantics(
       button: true,
       label: _spokenWords(),
@@ -72,14 +81,17 @@ class EventBlock extends StatelessWidget {
             child: InkWell(
               onTap: () => _open(context),
               child: Container(
-                decoration: isPale
+                decoration: isPale && !isOutlined
                     ? BoxDecoration(
                         border: Border(left: BorderSide(color: colours.fill, width: 3)),
                       )
                     : null,
                 padding: padding,
                 child: DefaultTextStyle.merge(
-                  style: TextStyle(color: hasPageInk ? palette.ink : colours.text),
+                  style: TextStyle(
+                    color: hasPageInk ? palette.ink : colours.text,
+                    decoration: entry.instance.isOff ? TextDecoration.lineThrough : null,
+                  ),
                   child: entry.isTask
                       ? _buildTask(isFilled && !isPale ? colours.text : colours.fill)
                       : child,
@@ -102,8 +114,16 @@ class EventBlock extends StatelessWidget {
 
   String _spokenWords() {
     final when = timeWords.entryDayAndTime(entry);
-    final words = '${entry.title}, $when, ${entry.calendar.name}';
-    return entry.instance.seriesId == null ? words : '$words, repeats';
+    final words = ['${entry.title}, $when, ${entry.calendar.name}'];
+    if (entry.instance.seriesId != null) words.add('repeats');
+    if (entry.instance.isCancelled) {
+      words.add('cancelled');
+    } else if (entry.instance.needsAnswer) {
+      words.add('waits for your answer');
+    } else if (entry.instance.myAnswer == Answer.declined) {
+      words.add('you said no');
+    }
+    return words.join(', ');
   }
 
   void _open(BuildContext context) => onOpen(entry, placeOf(context));

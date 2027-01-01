@@ -21,12 +21,14 @@ signing out signs out all of them
 - **Your tasks.** With [Kevin Tasks](https://github.com/kevin-the-llm/kevin-tasks) at
   home, your open tasks are drawn between your events. You change them in Kevin Tasks.
 - **Sharing.** People at home can share calendars, and each chooses who sees what.
+- **Guests.** Invite people at home, or anyone with an email address when you have
+  [Kevin Email](https://github.com/kevin-the-llm/kevin-email). Answer invitations with
+  yes, maybe or no, and find a time at which everyone at home is free.
 - **Kevin.** He fills in an event from a sentence, and answers questions about your
   days, on your own model. He only writes words. You save. If you turn on Kevin's
   memory, he also reads your coming events and reminds you of what to bring.
 
-The server can invite guests, take their answers and say when people at home are
-busy. The app doesn't show that yet, and calendar apps can't connect with CalDAV.
+Not there yet: calendar apps that connect with CalDAV.
 
 To run it at home, use the [kevin-deploy](https://github.com/kevin-the-llm/kevin-deploy)
 chart (`calendar.enabled`). The app comes from the

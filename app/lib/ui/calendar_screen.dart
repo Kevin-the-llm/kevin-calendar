@@ -21,6 +21,7 @@ import 'event_changes.dart';
 import 'event_details.dart';
 import 'event_editor.dart';
 import 'household_banner.dart';
+import 'invitations_panel.dart';
 import 'keyboard_shortcuts.dart';
 import 'look.dart';
 import 'month_grid.dart';
@@ -330,6 +331,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             period: drawn.view.period(drawn.customDays),
             onStep: (steps) => _step(drawn, steps),
             onView: _pickView,
+            invitations: InvitationsButton(data: widget.data, isWide: true),
             onSearch: () => _openSearch(isWide: true),
             onKevin: _kevinAction(isWide: true),
             onSettings: _openSettings,
@@ -415,6 +417,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             isMonthOpen: _isMonthOpen,
             onTitle: () => setState(() => _isMonthOpen = !_isMonthOpen),
             onMenu: () => _scaffoldKey.currentState!.openDrawer(),
+            invitations: InvitationsButton(data: widget.data, isWide: false),
             onSearch: () => _openSearch(isWide: false),
             onKevin: _kevinAction(isWide: false),
             onToday: _goToday,

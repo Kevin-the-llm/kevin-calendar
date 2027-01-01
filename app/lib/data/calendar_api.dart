@@ -158,6 +158,27 @@ abstract class CalendarApi {
   /// Undoes a delete, of one occurrence when [recurrenceId] is given.
   Future<Event> restoreEvent(String eventId, {String? recurrenceId, required String key});
 
+  /// Tells the guests of an event how it is now, also that it was deleted.
+  /// [eventId] is the series' for a repeating one. Returns how many still don't
+  /// know it.
+  Future<int> sendInvitations(String eventId);
+
+  /// Answers an invitation, for all of a repeating event. Returns false when the
+  /// organizer doesn't know it yet.
+  Future<bool> answerInvitation(String eventId, Answer answer, {String? note});
+
+  /// Who the person writes to in Kevin Email.
+  Future<List<Guest>> contacts();
+
+  /// When people at home are busy from [firstDay] until before [dayAfter], at most
+  /// 31 days. [withoutEventId] is an event that doesn't count.
+  Future<List<BusyPerson>> busyTimes(
+    List<String> addresses,
+    DateTime firstDay,
+    DateTime dayAfter, {
+    String? withoutEventId,
+  });
+
   /// The calendars in an .ics or .zip file. Nothing is changed.
   Future<List<FoundCalendar>> lookInside(CalendarFile file);
 

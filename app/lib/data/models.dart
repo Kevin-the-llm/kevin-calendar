@@ -1,7 +1,9 @@
 // The JSON of shared/api/openapi.yaml as Dart classes.
 import 'days.dart';
+import 'guests.dart';
 import 'household.dart';
 
+export 'guests.dart';
 export 'household.dart';
 
 /// How the app reaches home.
@@ -285,6 +287,11 @@ class Event {
     this.recurrenceId,
     this.reminders,
     this.detailsHidden = false,
+    this.guests = const [],
+    this.organizer,
+    this.myAnswer,
+    this.isReplyDue = false,
+    this.guestsToTell = 0,
   });
 
   factory Event.fromJson(Map<String, Object?> json) => Event(
@@ -308,6 +315,12 @@ class Event {
     recurrenceId: json['recurrence_id'] as String?,
     reminders: _readMinutes(json['reminders']),
     detailsHidden: json['details_hidden'] as bool? ?? false,
+    // A copy on the phone can be from before there were any guests.
+    guests: readList(json['guests'] ?? const [], Guest.fromJson),
+    organizer: Organizer.orNull(json['organizer']),
+    myAnswer: Answer.orNull(json['my_answer']),
+    isReplyDue: json['is_reply_due'] as bool? ?? false,
+    guestsToTell: json['guests_to_tell'] as int? ?? 0,
   );
 
   final String id;
@@ -348,6 +361,28 @@ class Event {
   /// True when the person may only see when it is.
   final bool detailsHidden;
 
+  /// Everyone who is invited, without the [organizer]. For a repeating event they
+  /// are those of the whole series.
+  final List<Guest> guests;
+
+  /// Null without guests.
+  final Organizer? organizer;
+
+  /// What the person said to an invitation. Null for an event of their own.
+  final Answer? myAnswer;
+
+  /// True when the organizer doesn't know [myAnswer] yet.
+  final bool isReplyDue;
+
+  /// How many guests don't know yet how the event is now.
+  final int guestsToTell;
+
+  /// Whether the person may say who is invited.
+  bool get canInvite => organizer?.isMe ?? true;
+
+  /// What its guests are kept under, also for one occurrence.
+  String get invitationId => seriesId ?? id;
+
   /// A repeating event with the start and end of one of its times.
   Event occurrence(String recurrenceId) {
     final length = readDayOrClockTime(end).difference(readDayOrClockTime(start));
@@ -380,6 +415,11 @@ class Event {
     'recurrence_id': recurrenceId,
     'reminders': reminders,
     'details_hidden': detailsHidden,
+    'guests': [for (final guest in guests) guest.toJson()],
+    'organizer': organizer?.toJson(),
+    'my_answer': myAnswer?.apiName,
+    'is_reply_due': isReplyDue,
+    'guests_to_tell': guestsToTell,
   };
 }
 
@@ -400,6 +440,7 @@ class Instance {
     this.recurrenceId,
     this.reminders,
     this.detailsHidden = false,
+    this.myAnswer,
     this.isWaiting = false,
   });
 
@@ -418,6 +459,7 @@ class Instance {
     recurrenceId: json['recurrence_id'] as String?,
     reminders: _readMinutes(json['reminders']),
     detailsHidden: json['details_hidden'] as bool? ?? false,
+    myAnswer: Answer.orNull(json['my_answer']),
   );
 
   final String eventId;
@@ -445,6 +487,17 @@ class Instance {
   /// True when the person may only see when it is.
   final bool detailsHidden;
 
+  /// What the person said to an invitation. Null for an event of their own.
+  final Answer? myAnswer;
+
+  bool get isCancelled => status == 'cancelled';
+
+  /// Whether the person should still answer an invitation.
+  bool get needsAnswer => myAnswer == Answer.needsAction && !isCancelled;
+
+  /// Whether it won't happen for the person.
+  bool get isOff => myAnswer == Answer.declined || isCancelled;
+
   /// True while home doesn't have it like this yet.
   final bool isWaiting;
 
@@ -464,6 +517,7 @@ class Instance {
     recurrenceId: recurrenceId,
     reminders: reminders,
     detailsHidden: detailsHidden,
+    myAnswer: myAnswer,
     isWaiting: true,
   );
 
@@ -482,6 +536,7 @@ class Instance {
     'recurrence_id': recurrenceId,
     'reminders': reminders,
     'details_hidden': detailsHidden,
+    'my_answer': myAnswer?.apiName,
   };
 }
 

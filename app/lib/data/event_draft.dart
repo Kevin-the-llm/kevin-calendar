@@ -1,6 +1,5 @@
+import 'dart:convert';
 import 'dart:math';
-
-import 'package:flutter/foundation.dart';
 
 import 'days.dart';
 import 'kevin.dart';
@@ -24,6 +23,7 @@ class EventDraft {
     this.visibility = 'default',
     String? rrule,
     this.reminders,
+    this.guests = const [],
   }) : _pickedRule = rrule,
        _pickedRuleOn = start;
 
@@ -45,6 +45,7 @@ class EventDraft {
       visibility: event.visibility,
       rrule: event.rrule,
       reminders: event.reminders,
+      guests: event.guests,
     );
   }
 
@@ -73,6 +74,9 @@ class EventDraft {
 
   /// The person's own reminders, or null for those of the calendar.
   List<int>? reminders;
+
+  /// Everyone who is invited.
+  List<Guest> guests;
 
   /// How it repeats, as the API writes it, or null. "Every Monday" becomes
   /// "every Tuesday" when the start moves to a Tuesday.
@@ -211,12 +215,23 @@ class EventDraft {
     visibility: visibility,
     rrule: rrule,
     reminders: reminders,
+    guests: guests,
   );
 
   /// The fields that differ from [event], by their API names.
   Map<String, Object?> changesFrom(Event event) {
     // The service looks after these.
-    const notTyped = {'revision', 'status', 'series_id', 'recurrence_id', 'details_hidden'};
+    const notTyped = {
+      'revision',
+      'status',
+      'series_id',
+      'recurrence_id',
+      'details_hidden',
+      'organizer',
+      'my_answer',
+      'is_reply_due',
+      'guests_to_tell',
+    };
     final before = event.toJson();
     final changes = <String, Object?>{};
     toEvent(event.id).toJson().forEach((name, value) {
@@ -226,11 +241,8 @@ class EventDraft {
   }
 }
 
-/// Reminders are lists, which are only equal item by item.
-bool _isSame(Object? before, Object? after) {
-  if (before is List && after is List) return listEquals(before, after);
-  return before == after;
-}
+/// Reminders and guests are lists, which are never equal by themselves.
+bool _isSame(Object? before, Object? after) => jsonEncode(before) == jsonEncode(after);
 
 /// A new random UUID (version 4). The app makes it, so that sending an event
 /// twice never makes two.
