@@ -2,6 +2,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_data.dart';
+import 'colour_mixer.dart';
 import 'event_colours.dart';
 import 'look.dart';
 
@@ -97,10 +98,24 @@ Future<ColourChoice?> pickColour(BuildContext context, String? chosen, {String? 
                 isChosen: colour == chosen,
                 onTap: () => Navigator.of(context).pop(ColourChoice(colour)),
               ),
+            if (chosen != null && isOwnColour(chosen))
+              ColourDot(
+                colour: chosen,
+                isChosen: true,
+                onTap: () => Navigator.of(context).pop(ColourChoice(chosen)),
+              ),
           ],
         ),
       ),
       actions: [
+        TextButton(
+          onPressed: () async {
+            final startColour = eventColours(context, chosen ?? calendarColour ?? 'indigo').fill;
+            final mixed = await mixColour(context, startColour);
+            if (mixed != null && context.mounted) Navigator.of(context).pop(ColourChoice(mixed));
+          },
+          child: const Text('Mix your own…'),
+        ),
         if (calendarColour != null)
           TextButton(
             onPressed: () => Navigator.of(context).pop(const ColourChoice(null)),
