@@ -45,6 +45,10 @@ NEAREST_TO_WORD = {
     "lightgray": "grey", "slategrey": "grey", "dimgrey": "grey", "darkgrey": "grey", "lightgrey": "grey",
 }
 
+# A file can only name colours. This line of our own files has the exact one.
+OWN_COLOUR_PROPERTY = "X-KEVIN-COLOUR"
+OWN_COLOUR = re.compile("#[0-9A-F]{6}")
+
 HEX_COLOUR = re.compile("#([0-9A-F]{6})([0-9A-F]{2})?", re.IGNORECASE)
 
 
@@ -59,6 +63,22 @@ def read_colour(value):
     if hex_colour:
         return _find_nearest(_read_hex(hex_colour.group(1)))
     return NEAREST_TO_WORD.get(word)
+
+
+def read_own_colour(found):
+    """Returns the colour that a person mixed, from the first Line of each name.
+    None when there is none."""
+    line = found.get(OWN_COLOUR_PROPERTY)
+    if line is None or not OWN_COLOUR.fullmatch(line.value):
+        return None
+    return line.value
+
+
+def write_colour(colour):
+    """Returns the lines for a colour of the app, or for one that a person mixed."""
+    if colour in WORDS_IN_FILES:
+        return [f"COLOR:{WORDS_IN_FILES[colour]}"]
+    return [f"COLOR:{WORDS_IN_FILES[read_colour(colour)]}", f"{OWN_COLOUR_PROPERTY}:{colour}"]
 
 
 def _find_nearest(wanted):

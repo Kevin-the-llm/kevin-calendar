@@ -151,6 +151,27 @@ void main() {
     expect(find.text('Rose'), findsOneWidget);
   });
 
+  testWidgets('an event can have a colour that the person mixed', (tester) async {
+    await openDemo(tester, phoneSize);
+
+    await tapOn(tester, find.byTooltip('Create event'));
+    await tester.enterText(_field('Title'), 'Pink party');
+    await tapOn(tester, find.text('Calendar colour'));
+    await tapOn(tester, find.text('Mix your own…'));
+    await tester.enterText(_field('Code'), 'c218');
+    await tester.pump();
+    expect(find.text('A code looks like #C2185B'), findsOneWidget);
+    await tester.enterText(_field('Code'), 'c2185b');
+    await tester.pump();
+    await tapOn(tester, find.text('Use this colour'));
+    expect(find.text('Your own colour'), findsOneWidget);
+
+    await tapOn(tester, find.text('Save'));
+    await tapOn(tester, find.text('Pink party'));
+    await tapOn(tester, find.byTooltip('Edit'));
+    expect(find.text('Your own colour'), findsOneWidget);
+  });
+
   testWidgets('an event can repeat by a rule of its own', (tester) async {
     await openDemo(tester, computerSize);
 
