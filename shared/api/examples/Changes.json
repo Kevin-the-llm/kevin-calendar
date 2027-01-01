@@ -86,6 +86,7 @@
       "time_zone": "Europe/Paris",
       "end_time_zone": "America/New_York",
       "colour": "red",
+      "attachments": [],
       "busy": true,
       "visibility": "default",
       "status": "confirmed",
@@ -97,6 +98,11 @@
         1440
       ],
       "details_hidden": false,
+      "guests": [],
+      "organizer": null,
+      "my_answer": null,
+      "is_reply_due": false,
+      "guests_to_tell": 0,
       "kind": "event",
       "birth_year": null
     }
@@ -120,6 +126,7 @@
         1440
       ],
       "details_hidden": false,
+      "my_answer": null,
       "kind": "event"
     }
   ]

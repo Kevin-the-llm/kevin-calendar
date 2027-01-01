@@ -8,6 +8,8 @@ import datetime
 import zoneinfo
 
 from ..access import ROLES_THAT_WRITE
+from ..kevin.choose import COMMON_WORDS
+from ..store.words import list_words
 from ..times import ONE_DAY, UTC_FORMAT, day_start_in_utc, format_utc
 
 # Kevin gets ready for a plan some days ahead. Later ones are sent in time.
@@ -18,6 +20,12 @@ DAYS_BETWEEN_PLANS = 6
 
 # Kevin reads no more of an item than this.
 MOST_LETTERS = 6000
+
+# A question about one event needs no longer list than this, of each kind.
+MOST_FOUND = 10
+
+# Some found events may not be shown, so more are looked at than are given.
+MOST_LOOKED_AT = 100
 
 
 @dataclasses.dataclass(frozen=True)
@@ -79,6 +87,33 @@ class PlanFinder:
         day_after = day + ONE_DAY
         instances = self.events.instances.list(
             user_id, day.isoformat(), day_after.isoformat(), time_zone)
+        return self._describe_plans(user_id, instances)
+
+    def find_by_words(self, user_id, time_zone, words, now):
+        """Returns the title and start of the events with all these words. When
+        there are none, of those with any: "dentist appointment" can be just
+        "Dentist". now is a UTC datetime."""
+        event_ids = self.events.search(user_id, words)
+        plans = self._list_nearest_plans(user_id, time_zone, event_ids, now)
+        if plans:
+            return plans
+        found_ids = set()
+        for word in list_words(words):
+            if len(word) > 2 and word not in COMMON_WORDS:
+                found_ids.update(self.events.search(user_id, word))
+        return self._list_nearest_plans(user_id, time_zone, sorted(found_ids), now)
+
+    def _list_nearest_plans(self, user_id, time_zone, event_ids, now):
+        """Returns the plans among these events: when each happens next, the
+        soonest first, then when each happened last."""
+        upcoming, earlier = self.events.instances.list_nearest(
+            user_id, event_ids, now, (None, None), time_zone, MOST_LOOKED_AT)
+        coming_plans = self._describe_plans(user_id, upcoming)
+        past_plans = self._describe_plans(user_id, earlier)
+        return coming_plans[:MOST_FOUND] + past_plans[:MOST_FOUND]
+
+    def _describe_plans(self, user_id, instances):
+        """Returns the title and start of those instances that Kevin may know."""
         calendar_ids = self._list_own_calendars(user_id)
         plans = []
         for instance in instances:
@@ -130,8 +165,9 @@ def _put_together(event):
 
 def _is_plan(instance):
     """Returns whether an instance says what will happen."""
-    is_cancelled = instance["status"] == "cancelled"
-    return bool(instance["title"].strip()) and not instance["details_hidden"] and not is_cancelled
+    if instance["status"] == "cancelled" or instance["my_answer"] == "declined":
+        return False
+    return bool(instance["title"].strip()) and not instance["details_hidden"]
 
 
 def _find_moments(instance, time_zone):

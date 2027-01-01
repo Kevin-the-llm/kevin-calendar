@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kevincalendar/data/calendar_cache.dart';
 import 'package:kevincalendar/data/calendar_data.dart';
 import 'package:kevincalendar/data/days.dart';
+import 'package:kevincalendar/data/guests.dart';
 import 'package:kevincalendar/data/fake_calendar_api.dart';
 import 'package:kevincalendar/data/sealed_box.dart';
 import 'package:kevincalendar/platform/channel.dart';
@@ -76,6 +77,18 @@ void main() {
     expect(away['first_day'], '2026-12-26');
     expect(away['day_after'], '2026-12-28');
     expect(away['over_at'], '2026-12-28T00:00');
+  });
+
+  test('a declined event is not on the widgets', () async {
+    final data = await _loadDemo();
+    final invitation = data
+        .entriesBetween(data.today, addDays(data.today, 7))
+        .firstWhere((entry) => entry.title == 'Board games');
+    expect(jsonEncode(widgetCalendar(data)), contains('Board games'));
+
+    await data.answer(invitation.instance.eventId, Answer.declined);
+
+    expect(jsonEncode(widgetCalendar(data)), isNot(contains('Board games')));
   });
 
   test('a phone has the coming tasks, also when no screen showed them', () async {

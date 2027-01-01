@@ -11,6 +11,9 @@
   "time_zone": "Europe/Paris",
   "end_time_zone": "America/New_York",
   "colour": "red",
+  "attachments": [
+    {"id": "f_0123456789abcdef0123456789abcdef", "name": "Boarding pass.pdf", "size": 48213}
+  ],
   "busy": true,
   "visibility": "default",
   "status": "confirmed",
@@ -22,6 +25,30 @@
     1440
   ],
   "details_hidden": false,
+  "guests": [
+    {
+      "address": "sam@example.com",
+      "name": "Sam",
+      "is_optional": false,
+      "answer": "accepted",
+      "note": "See you there"
+    },
+    {
+      "address": "robin@example.org",
+      "name": "",
+      "is_optional": true,
+      "answer": "needs_action",
+      "note": ""
+    }
+  ],
+  "organizer": {
+    "address": "alex@example.com",
+    "name": "Alex",
+    "is_me": true
+  },
+  "my_answer": null,
+  "is_reply_due": false,
+  "guests_to_tell": 1,
   "kind": "event",
   "birth_year": null
 }

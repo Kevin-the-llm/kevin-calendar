@@ -6,7 +6,8 @@ import re
 import uuid
 
 from ..birthdays import BIRTHDAY, KINDS, fits_birthday
-from ..models import Event
+from ..ical.guests import is_address
+from ..models import Event, Guest
 from ..repeats import (
     RULE_DAY_FORMAT,
     has_ended_before,
@@ -14,6 +15,7 @@ from ..repeats import (
     read_rule,
     write_rule,
 )
+from ..store.guests import ANSWERS
 from ..store.series import SCOPES
 from ..times import CLOCK_FORMAT, DAY_FORMAT, known_time_zones, when_it_happens
 from .errors import bad_request
@@ -300,6 +302,24 @@ def repeat_rule(name, value):
     return value
 
 
+MOST_ATTACHMENTS = 20
+
+ATTACHMENT_CHECKS = {
+    "id": filled_text_up_to(100),
+    "name": filled_text_up_to(200),
+    "size": number_between(0, 10 * 1024 * 1024),
+}
+
+
+def attachments(name, value):
+    """The field must be a short list of files that were uploaded before."""
+    if not isinstance(value, list) or len(value) > MOST_ATTACHMENTS:
+        raise bad_request(f"{name} must be a list of at most {MOST_ATTACHMENTS} files")
+    return tuple(
+        checked_fields(attachment, ATTACHMENT_CHECKS, required=tuple(ATTACHMENT_CHECKS))
+        for attachment in value)
+
+
 EVENT_CHECKS = {
     "calendar_id": filled_text_up_to(100),
     "title": text_up_to(1000),
@@ -311,11 +331,81 @@ EVENT_CHECKS = {
     "time_zone": optional_time_zone,
     "end_time_zone": optional_time_zone,
     "colour": optional_colour,
+    "attachments": attachments,
     "busy": switch,
     "visibility": one_of(("default", "public", "private")),
     "rrule": repeat_rule,
     "birth_year": optional_birth_year,
 }
+
+
+MOST_GUESTS = 200
+LONGEST_NOTE = 500
+LONGEST_MESSAGE = 1024 * 1024
+
+
+def address(name, value):
+    """The field must be an email address. Its capitals don't count."""
+    text = text_up_to(300)(name, value).strip().lower()
+    if not is_address(text):
+        raise bad_request(f"{name} is not an email address")
+    return text
+
+
+GUEST_CHECKS = {"address": address, "name": text_up_to(200), "is_optional": switch}
+
+
+def guests(name, value):
+    """The field must be a list of people, each of them once."""
+    if not isinstance(value, list) or len(value) > MOST_GUESTS:
+        raise bad_request(f"{name} must be a list of at most {MOST_GUESTS} people")
+    guests_by_address = {}
+    for guest in value:
+        fields = checked_fields(guest, GUEST_CHECKS, required=("address",))
+        guests_by_address[fields["address"]] = Guest(**fields)
+    return list(guests_by_address.values())
+
+
+def guest_change(body):
+    """Returns the Guests that an event should have, or None to leave them."""
+    return checked_fields(body, {"guests": guests}).get("guests")
+
+
+def invitation_answer(body):
+    """Returns (answer, note)."""
+    checks = {"answer": one_of(ANSWERS), "note": text_up_to(LONGEST_NOTE)}
+    fields = checked_fields(body, checks, required=("answer",))
+    return fields["answer"], fields.get("note", "").strip()
+
+
+def busy_times_request(body, longest_in_days):
+    """Returns (addresses, (first day, day after the last), event id or None)."""
+    checks = {"addresses": addresses, "from": day, "to": day, "without_event_id": text_up_to(100)}
+    fields = checked_fields(body, checks, required=("addresses", "from", "to"))
+    first_day = datetime.date.fromisoformat(fields["from"])
+    day_after = datetime.date.fromisoformat(fields["to"])
+    if not 0 < (day_after - first_day).days <= longest_in_days:
+        raise bad_request(f"ask for 1 to {longest_in_days} days")
+    return fields["addresses"], (fields["from"], fields["to"]), fields.get("without_event_id")
+
+
+def addresses(name, value):
+    """The field must be a list of email addresses."""
+    if not isinstance(value, list) or len(value) > MOST_GUESTS:
+        raise bad_request(f"{name} must be a list of at most {MOST_GUESTS} addresses")
+    return [address(name, entry) for entry in value]
+
+
+def mail_message(body):
+    """Returns the fields of a message that Kevin Email found in a mail."""
+    checks = {
+        "ics": filled_text_up_to(LONGEST_MESSAGE),
+        "sender": text_up_to(300),
+        "my_address": address,
+        "is_verified": switch,
+        "is_known_sender": switch,
+    }
+    return checked_fields(body, checks, required=checks)
 
 
 # What a person changes on an event for themselves only.
@@ -376,6 +466,12 @@ def _own_rule(name, rule):
     end = {part: text for part, text in parts.items() if part in ("COUNT", "UNTIL")}
     repeat_rule(name, write_rule({"FREQ": "DAILY", **end}))
     return rule
+
+
+def attached_file_ids(body):
+    """Returns the ids of the files that an event in a body has."""
+    found_attachments = attachments("attachments", json_object(body).get("attachments", []))
+    return [attachment["id"] for attachment in found_attachments]
 
 
 def my_event_change(body):

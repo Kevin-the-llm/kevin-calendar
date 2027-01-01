@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/calendar_data.dart';
 import 'dates.dart';
 import 'editor_rows.dart';
+import 'invitations.dart';
 import 'pickers.dart';
 import 'widgets.dart';
 
@@ -48,7 +49,8 @@ class _TrashScreenState extends State<TrashScreen> {
     });
     if (!mounted) return;
     if (isDone != null) showMessage(context, '${entry.entry.title} is back in your calendar');
-    await _load();
+    await offerToTellGuests(context, widget.data);
+    if (mounted) await _load();
   }
 
   Future<void> _removeForGood(TrashEntry entry) async {

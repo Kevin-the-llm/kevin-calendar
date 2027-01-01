@@ -12,7 +12,7 @@ from ..access import ROLES_THAT_WRITE, sees_details
 from ..repeats import is_by_rule, occurrence_of
 from ..times import format_utc, when_it_happens
 from .calendars import NotFound
-from .instances import make_instance
+from .instances import MY_ANSWER, make_instance
 
 DAYS_KEPT = 30
 SECONDS_KEPT = DAYS_KEPT * 24 * 60 * 60
@@ -129,7 +129,7 @@ class TrashStore:
             "  SELECT event_id, deleted_occurrences.recurrence_id, deleted_occurrences.deleted_at "
             "  FROM deleted_occurrences "
             "  JOIN events ON events.id = event_id WHERE events.deleted_at IS NULL) "
-            "SELECT events.*, role, deleted_recurrence_id, moment FROM deleted "
+            f"SELECT events.*, {MY_ANSWER}, role, deleted_recurrence_id, moment FROM deleted "
             "JOIN events ON events.id = event_id "
             "JOIN calendars ON calendars.id = events.calendar_id "
             "JOIN calendar_users ON calendar_users.calendar_id = events.calendar_id "
@@ -157,7 +157,7 @@ class TrashStore:
         if recurrence_id is not None:
             event = occurrence_of(event, recurrence_id)
         starts, ends = when_it_happens(event)
-        instance = make_instance(event, row["role"], starts, ends, recurrence_id or event.recurrence_id)
+        instance = make_instance(event, row, starts, ends, recurrence_id or event.recurrence_id)
         instance["reminders"] = None
         deleted_at = datetime.datetime.fromtimestamp(row["moment"], datetime.UTC)
         return {"deleted_at": format_utc(deleted_at), "instance": instance}

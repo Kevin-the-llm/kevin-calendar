@@ -13,6 +13,7 @@ import 'look.dart';
 import 'new_kind.dart';
 import 'pickers.dart';
 import 'popover.dart';
+import 'title_suggestions.dart';
 import 'widgets.dart';
 
 /// Asks only for a title, for an event or a task at the time that was tapped: next to
@@ -173,16 +174,12 @@ class _QuickCreateState extends State<QuickCreate> {
           offersTask: widget.data.canAddTasks || _isTask,
           onChanged: _pickKind,
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: TextField(
-            controller: _title,
-            autofocus: true,
-            textCapitalization: TextCapitalization.sentences,
-            onSubmitted: (_) => _save(),
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
-            decoration: const InputDecoration(hintText: 'Add a title'),
-          ),
+        TitleSuggestions(
+          data: widget.data,
+          controller: _title,
+          // They come from events.
+          isOn: !_isTask,
+          field: _buildTitle(),
         ),
         if (_isTask) ..._buildTaskRows() else ..._buildEventRows(),
         Padding(
@@ -203,6 +200,20 @@ class _QuickCreateState extends State<QuickCreate> {
       ],
     );
   }
+
+  Widget _buildTitle() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+    child: TextField(
+      controller: _title,
+      autofocus: true,
+      // A click on a suggestion takes a browser's focus away for a moment.
+      selectAllOnFocus: false,
+      textCapitalization: TextCapitalization.sentences,
+      onSubmitted: (_) => _save(),
+      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+      decoration: const InputDecoration(hintText: 'Add a title'),
+    ),
+  );
 
   List<Widget> _buildEventRows() => [
     if (widget.data.settings.kevin) FillInRow(isReading: _isReading, onTap: _fillIn),

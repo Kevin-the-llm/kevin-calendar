@@ -21,6 +21,7 @@ class WideTopBar extends StatelessWidget {
     required this.onToday,
     required this.onStep,
     required this.onView,
+    required this.invitations,
     required this.onSearch,
     required this.onPrint,
     required this.onKevin,
@@ -42,6 +43,9 @@ class WideTopBar extends StatelessWidget {
   /// Goes this many periods forward, or back when negative.
   final ValueChanged<int> onStep;
   final ValueChanged<CalendarView> onView;
+
+  /// The button for open invitations.
+  final Widget invitations;
   final VoidCallback onSearch;
   final VoidCallback onPrint;
 
@@ -69,7 +73,6 @@ class WideTopBar extends StatelessWidget {
           SizedBox(width: 12),
         ],
         OutlinePill(onPressed: onToday, child: const Text('Today')),
-        const SizedBox(width: 12),
         IconButton(
           tooltip: 'Previous $period',
           icon: const Icon(Icons.chevron_left),
@@ -80,7 +83,6 @@ class WideTopBar extends StatelessWidget {
           icon: const Icon(Icons.chevron_right),
           onPressed: () => onStep(1),
         ),
-        const SizedBox(width: 12),
         Expanded(
           child: Text(
             title,
@@ -88,9 +90,9 @@ class WideTopBar extends StatelessWidget {
             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
           ),
         ),
+        invitations,
         IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: onSearch),
         IconButton(tooltip: 'Print', icon: const Icon(Icons.print_outlined), onPressed: onPrint),
-        const SizedBox(width: 12),
         _ViewPicker(view: view, customDays: customDays, onView: onView),
         const SizedBox(width: 12),
         if (onKevin case final onKevin?) ...[
@@ -116,6 +118,7 @@ class PhoneTopBar extends StatelessWidget {
     required this.isMonthOpen,
     required this.onMenu,
     required this.onTitle,
+    required this.invitations,
     required this.onSearch,
     required this.onKevin,
     required this.onToday,
@@ -131,6 +134,9 @@ class PhoneTopBar extends StatelessWidget {
 
   /// Opens or closes the small month.
   final VoidCallback onTitle;
+
+  /// The button for open invitations.
+  final Widget invitations;
   final VoidCallback onSearch;
 
   /// Opens the questions to Kevin. Null when Kevin is off.
@@ -148,6 +154,7 @@ class PhoneTopBar extends StatelessWidget {
         Expanded(
           child: Align(alignment: Alignment.centerLeft, child: _buildTitle(ink)),
         ),
+        invitations,
         IconButton(tooltip: 'Search', icon: const Icon(Icons.search), onPressed: onSearch),
         if (onKevin case final onKevin?)
           IconButton(tooltip: 'Ask Kevin', icon: const KevinMark(size: 28), onPressed: onKevin),
