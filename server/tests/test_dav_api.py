@@ -200,6 +200,23 @@ class WriteTest(DavTestCase):
         event = self.call_ok("GET", f"/v1/events/{LUNCH_ID}")
         self.assertEqual((event["title"], event["visibility"], event["colour"]), ("Brunch", "private", "teal"))
 
+    def test_a_mixed_colour_stays_until_an_app_picks_another(self):
+        self.make_event(colour="#FF2968")
+        content, _etag = self.read(LUNCH_NAME)
+        self.assertIn("COLOR:palevioletred\r\nX-KEVIN-COLOUR:#FF2968\r\n", content)
+        only_the_word = content.replace("X-KEVIN-COLOUR:#FF2968\r\n", "")
+        other_word = content.replace("COLOR:palevioletred", "COLOR:teal")
+        for changed_content, colour in ((content, "#FF2968"), (only_the_word, "#FF2968"), (other_word, "teal")):
+            with self.subTest(colour=colour):
+                answer = self.dav("PUT", self.folder + LUNCH_NAME, changed_content.encode())
+                self.assertEqual(answer.status, 204)
+                self.assertEqual(self.call_ok("GET", f"/v1/events/{LUNCH_ID}")["colour"], colour)
+
+    def test_other_apps_see_the_mixed_colour_of_a_calendar(self):
+        calendar_id = self.call_ok("POST", "/v1/calendars", {"name": "Work", "colour": "#FF2968"})["id"]
+        [calendar] = self.dav("PROPFIND", f"/dav/calendars/{calendar_id}/", Depth="0").by_path().values()
+        self.assertEqual(calendar.findtext(".//ic:calendar-color", namespaces=NAMESPACES), "#FF2968FF")
+
     def test_a_series_comes_with_its_changed_occurrences(self):
         self.put("club.ics", CLUB, CLUB_LATER)
         titles = ["Club", "Club, later", "Club", "Club"]

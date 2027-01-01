@@ -3,6 +3,7 @@
 import dataclasses
 
 from ..ical.alarms import MARK
+from ..ical.colours import OWN_COLOUR_PROPERTY, read_colour
 from ..ical.files import find_uid, read_calendar
 from ..ical.parts import NotACalendar
 from ..ical.reader import CannotRead, EventReader
@@ -151,9 +152,16 @@ def _keep_unsaid(group, old_events):
         kept_fields = {}
         if "CLASS" not in read_event.names:
             kept_fields["visibility"] = old_event.visibility
-        if "COLOR" not in read_event.names:
+        if "COLOR" not in read_event.names or _lost_its_mix(read_event, old_event):
             kept_fields["colour"] = old_event.colour
         read_event.event = dataclasses.replace(read_event.event, **kept_fields)
+
+
+def _lost_its_mix(read_event, old_event):
+    """Tells if the app's file has only the closest word for a mixed colour."""
+    if old_event.colour is None or OWN_COLOUR_PROPERTY in read_event.names:
+        return False
+    return read_event.event.colour == read_colour(old_event.colour)
 
 
 def _settle_reminders(group, calendar):

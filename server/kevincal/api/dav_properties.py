@@ -5,7 +5,7 @@ Each describe function returns the element of every property, by its tag."""
 import urllib.parse
 
 from ..access import ROLES_THAT_WRITE
-from ..ical.colours import APP_COLOURS
+from ..ical.colours import write_hex
 from .dav_xml import APPLE, CALDAV, CALENDAR_SERVER, DAV, make_element, make_href
 
 ROOT_PATH = "/dav/"
@@ -80,7 +80,7 @@ def describe_calendar(calendar, sync_token):
         make_element(DAV + "displayname", calendar.name),
         make_element(CALDAV + "calendar-description", calendar.description),
         # The last two digits say that nothing shines through.
-        make_element(APPLE + "calendar-color", f"#{APP_COLOURS[calendar.colour]}FF"),
+        make_element(APPLE + "calendar-color", f"{write_hex(calendar.colour)}FF"),
         make_element(APPLE + "calendar-order", str(calendar.position)),
         make_element(CALDAV + "supported-calendar-component-set", children=[event_component]),
         make_element(CALDAV + "supported-calendar-data", children=[data_type]),
