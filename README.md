@@ -19,7 +19,8 @@ signing out signs out all of them
   apps as files, and take them out as files. Subscribe to a calendar from a link, or
   to a country's holidays.
 - **Your tasks.** With [Kevin Tasks](https://github.com/kevin-the-llm/kevin-tasks) at
-  home, your open tasks are drawn between your events. You change them in Kevin Tasks.
+  home, your open tasks are drawn between your events. You can add, finish and
+  reschedule them here too. Everything else about a task is in Kevin Tasks.
 - **Sharing.** People at home can share calendars, and each chooses who sees what.
 - **Guests.** Invite people at home, or anyone with an email address when you have
   [Kevin Email](https://github.com/kevin-the-llm/kevin-email). Answer invitations with
@@ -65,7 +66,7 @@ Every setting is an environment variable.
 | `KEVINCAL_TZ` | The time zone of people who never picked one, default `TZ`, then UTC |
 | `KEVINCAL_LIBRECHAT_EMAIL`, `KEVINCAL_LIBRECHAT_PASSWORD` | Optional: the service's own LibreChat login, to ask Kevin. Its `calendar-helper` entry must have no tools. Without them all but Kevin works |
 | `KEVINCAL_INBOX_URL`, `KEVINCAL_INBOX_SECRET` | Optional: kevin-server's inbox, and the secret its services share (`MCP_TRUSTED_SECRET`). Then each person can turn on Kevin's memory, and he gets their coming events. `https://`, or `http://` to a Service inside the cluster |
-| `KEVINCAL_TASKS_URL`, `KEVINCAL_TASKS_SECRET` | Optional: Kevin Tasks' service, and the secret that Kevin's services share (`MCP_TRUSTED_SECRET`). Then each person sees their own open tasks between their events. `https://`, or `http://` to a Service inside the cluster |
+| `KEVINCAL_TASKS_URL`, `KEVINCAL_TASKS_SECRET` | Optional: Kevin Tasks' service, and the secret that Kevin's services share (`MCP_TRUSTED_SECRET`). Then each person sees their own open tasks between their events, and can change them. `https://`, or `http://` to a Service inside the cluster |
 | `KEVINCAL_TASKS_WEBSITE` | Optional: the `https://` address of Kevin Tasks' web app, for "Open in Kevin Tasks" in a browser |
 | `KEVINCAL_MAIL_URL` | Optional: Kevin Email's service, to invite people who don't live here. It sends from the mailbox of the person who invites. `https://`, or `http://` to a Service inside the cluster |
 | `KEVINCAL_SERVICE_SECRET` | Optional: the secret that Kevin's services share (`MCP_TRUSTED_SECRET`). Then Kevin Email can hand over the invitations and answers that come by mail |

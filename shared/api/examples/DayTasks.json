@@ -1,5 +1,6 @@
 {
   "is_on": true,
+  "can_change": true,
   "website": "https://tasks.example.com",
   "tasks": [
     {

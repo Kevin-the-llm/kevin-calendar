@@ -40,6 +40,8 @@ class FakeCalendarApi implements CalendarApi {
   final _calendars = {for (final calendar in demoCalendars) calendar.id: calendar};
   final _events = <String, Event>{};
   final _deletedEvents = <String, Event>{};
+  late final _tasks = demoTasksAround(dayOf(_now().toLocal()));
+  final _finishedTasks = <DayTask>[];
   late final _series = DemoSeries(_events);
 
   /// The tests turn this on to see what the app does away from home.
@@ -308,11 +310,45 @@ class FakeCalendarApi implements CalendarApi {
     _checkHome();
     if (!hasTasks) return const DayTasks(isOn: false);
     final tasks = <DayTask>[];
-    for (final task in demoTasksAround(dayOf(_now().toLocal()))) {
+    for (final task in _tasks) {
       final isInDays = !task.day.isBefore(firstDay) && task.day.isBefore(dayAfter);
       if (isInDays) tasks.add(task);
     }
-    return DayTasks(isOn: true, tasks: tasks);
+    return DayTasks(isOn: true, canChange: true, tasks: tasks);
+  }
+
+  @override
+  Future<DayTask> addTask(String title, DateTime day, String? time, {required String key}) async {
+    _checkHome();
+    final task = DayTask(id: newEventId(), title: title, day: day, time: time);
+    _tasks.add(task);
+    return task;
+  }
+
+  @override
+  Future<DayTask> moveTask(String taskId, DateTime day, String? time, {required String key}) async {
+    final task = _takeTask(taskId, _tasks);
+    final moved = DayTask(id: taskId, title: task.title, day: day, time: time);
+    _tasks.add(moved);
+    return moved;
+  }
+
+  @override
+  Future<String> finishTask(String taskId, DateTime day, {required String key}) async {
+    _finishedTasks.add(_takeTask(taskId, _tasks));
+    return taskId;
+  }
+
+  @override
+  Future<void> reopenTask(String finishedId, {required String key}) async =>
+      _tasks.add(_takeTask(finishedId, _finishedTasks));
+
+  /// Takes a task out of [tasks], and returns it.
+  DayTask _takeTask(String taskId, List<DayTask> tasks) {
+    _checkHome();
+    final index = tasks.indexWhere((task) => task.id == taskId);
+    if (index == -1) throw const CalendarRefused("This task isn't there any more.");
+    return tasks.removeAt(index);
   }
 
   @override

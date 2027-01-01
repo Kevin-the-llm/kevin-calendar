@@ -114,14 +114,22 @@ Future<RepeatScope?> _askWhatItCovers(
   return askRepeatScope(context, title: title, action: action, choices: choices);
 }
 
+/// Says that something was done, with an Undo that says why when it fails.
+void offerUndo(BuildContext context, String message, Future<void> Function() undo) {
+  showUndo(ScaffoldMessenger.of(context), message, () async {
+    if (context.mounted) await callHome(context, undo);
+  });
+}
+
+/// An Undo that brings back what the guests know already, or asks to tell them.
 void _offerUndo(
   BuildContext context,
   CalendarData data,
   String message,
   Future<void> Function() undo,
 ) {
-  showUndo(ScaffoldMessenger.of(context), message, () async {
-    if (context.mounted) await callHome(context, undo);
+  offerUndo(context, message, () async {
+    await undo();
     if (context.mounted) await offerToTellGuests(context, data);
   });
 }
