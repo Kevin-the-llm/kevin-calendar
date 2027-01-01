@@ -46,4 +46,20 @@ void main() {
       });
     }
   });
+
+  testWidgets('words on a colour that a person mixed are readable', (tester) async {
+    await tester.pumpWidget(const SizedBox());
+    final context = tester.element(find.byType(SizedBox));
+    for (var red = 0; red <= 255; red += 51) {
+      for (var green = 0; green <= 255; green += 51) {
+        for (var blue = 0; blue <= 255; blue += 51) {
+          final mixed = Color.fromARGB(255, red, green, blue);
+          final colours = eventColours(context, writeOwnColour(mixed));
+          expect(colours.fill, mixed);
+          final contrast = _contrast(colours.text, colours.fill);
+          expect(contrast, greaterThanOrEqualTo(_lowestContrast), reason: '$mixed');
+        }
+      }
+    }
+  });
 }

@@ -67,9 +67,25 @@ def optional_time_zone(name, value):
     return time_zone(name, value)
 
 
+MOST_WORLD_CLOCK_ZONES = 10
+
+
+def time_zones(name, value):
+    """The field must be a short list of different zone names."""
+    if not isinstance(value, list) or len(value) > MOST_WORLD_CLOCK_ZONES:
+        raise bad_request(f"{name} must be a list of at most {MOST_WORLD_CLOCK_ZONES} time zones")
+    for zone in value:
+        time_zone(name, zone)
+    if len(set(value)) < len(value):
+        raise bad_request(f"{name} has the same time zone twice")
+    return value
+
+
 SETTINGS_CHECKS = {
     "time_zone": time_zone,
     "secondary_time_zone": optional_time_zone,
+    "third_time_zone": optional_time_zone,
+    "world_clock": time_zones,
     "week_start": one_of(("monday", "saturday", "sunday")),
     "time_format": one_of(("12h", "24h")),
     "default_view": one_of(("automatic", "day", "week", "month", "year", "schedule", "custom")),
@@ -93,6 +109,7 @@ def settings_change(body):
 
 COLOURS = ("indigo", "teal", "plum", "olive", "brown", "red",
            "rust", "green", "blue", "violet", "rose", "grey")
+OWN_COLOUR = re.compile("#[0-9A-F]{6}")
 # Moments sort as text only while every year has four digits.
 LONGEST_KEY = 100
 LONGEST_TASK_TITLE = 1024
@@ -126,11 +143,19 @@ def filled_text_up_to(longest):
     return check
 
 
+def colour(name, value):
+    """The field must be one of the app's colours, or one of the person's own."""
+    is_own = isinstance(value, str) and OWN_COLOUR.fullmatch(value)
+    if not is_own and value not in COLOURS:
+        raise bad_request(f"{name} must be like #3D4C9E or one of {', '.join(COLOURS)}")
+    return value
+
+
 def optional_colour(name, value):
     """The field must be a colour, or null for the calendar's own."""
     if value is None:
         return None
-    return one_of(COLOURS)(name, value)
+    return colour(name, value)
 
 
 def day(name, value):
@@ -215,7 +240,7 @@ def optional_reminders(name, value):
 
 
 MY_CALENDAR_CHECKS = {
-    "colour": one_of(COLOURS),
+    "colour": colour,
     "shown": switch,
     "position": number_between(0, 1000),
     "reminders": reminders,
