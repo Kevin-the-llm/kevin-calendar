@@ -18,8 +18,8 @@ WRITING_METHODS = HTTP_METHODS - {"get"}
 IDEMPOTENCY_KEY = {"$ref": "#/components/parameters/IdempotencyKey"}
 PATHS_WITHOUT_LOGIN = {"/v1/health", "/feeds/{token}.ics"}
 
-# Kevin's other services make this call, with a secret.
-SERVICE_PATHS = {"/v1/service/plans"}
+# Kevin's other services make these calls, with a secret.
+SERVICE_PATHS = {"/v1/service/plans", "/v1/service/search"}
 
 CALLS_WITHOUT_KEY = {
     # Doing these again changes nothing.
