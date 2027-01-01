@@ -545,6 +545,27 @@ class SearchResults {
   final List<Instance> upcoming, earlier;
 }
 
+/// Something in the trash, which can still be restored.
+class DeletedEvent {
+  const DeletedEvent({required this.deletedAt, required this.instance});
+
+  factory DeletedEvent.fromJson(Map<String, Object?> json) => DeletedEvent(
+    deletedAt: DateTime.parse(json['deleted_at'] as String),
+    instance: Instance.fromJson(json['instance'] as Map<String, Object?>),
+  );
+
+  /// A UTC moment.
+  final DateTime deletedAt;
+  final Instance instance;
+
+  bool get _isOfSeries => instance.eventId == instance.seriesId;
+
+  /// Which occurrence of a repeating event was deleted. Null for a whole event.
+  String? get recurrenceId => _isOfSeries ? instance.recurrenceId : null;
+
+  bool get isWholeSeries => _isOfSeries && instance.recurrenceId == null;
+}
+
 /// What is new since the last time, for the app's own copy. See /v1/sync.
 class Changes {
   const Changes({

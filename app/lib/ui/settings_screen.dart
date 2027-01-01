@@ -17,6 +17,7 @@ import 'import_screen.dart';
 import 'memory_switch.dart';
 import 'setting_rows.dart';
 import 'side_panel.dart';
+import 'trash_screen.dart';
 import 'widgets.dart';
 import 'zone_picker.dart';
 
@@ -120,6 +121,12 @@ class SettingsScreen extends StatelessWidget {
       icon: Icons.add,
       onTap: () => addCalendar(context, data),
       child: const Text('Add calendar'),
+    ),
+    EditorRow(
+      icon: Icons.delete_outline,
+      onTap: () => openTrash(context, data),
+      trailing: const EditorIcon(Icons.chevron_right),
+      child: const Text('Trash'),
     ),
   ];
 

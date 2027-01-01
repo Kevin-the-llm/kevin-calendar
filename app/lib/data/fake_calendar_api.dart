@@ -39,6 +39,9 @@ class FakeCalendarApi implements CalendarApi {
   final _calendars = {for (final calendar in demoCalendars) calendar.id: calendar};
   final _events = <String, Event>{};
   final _deletedEvents = <String, Event>{};
+
+  /// The last deleted first.
+  final _trash = <DeletedEvent>[];
   late final _series = DemoSeries(_events);
 
   /// The tests turn this on to see what the app does away from home.
@@ -350,7 +353,8 @@ class FakeCalendarApi implements CalendarApi {
     return occurrences;
   }
 
-  Instance _instanceOf(Event event, String? seriesId) => Instance(
+  /// [isWhole] is for a series in the trash, which is not one of its occurrences.
+  Instance _instanceOf(Event event, String? seriesId, {bool isWhole = false}) => Instance(
     eventId: event.id,
     calendarId: event.calendarId,
     title: event.title,
@@ -362,7 +366,7 @@ class FakeCalendarApi implements CalendarApi {
     status: event.status,
     busy: event.busy,
     seriesId: seriesId,
-    recurrenceId: event.rrule == null ? event.recurrenceId : event.start,
+    recurrenceId: event.rrule == null || isWhole ? event.recurrenceId : event.start,
     reminders: event.reminders,
     detailsHidden: event.detailsHidden,
   );
@@ -404,18 +408,53 @@ class FakeCalendarApi implements CalendarApi {
   Future<void> deleteEvent(String eventId, {EventScope? scope, required String key}) async {
     _checkHome();
     if (scope != null && scope.covers != RepeatScope.all) {
-      _series.delete(_events[eventId]!, scope);
+      final series = _events[eventId]!;
+      _series.delete(series, scope);
+      if (scope.covers == RepeatScope.one) {
+        _putInTrash(_instanceOf(series.occurrence(scope.recurrenceId), eventId));
+      }
       return;
     }
     final event = _events.remove(eventId);
-    if (event != null) _deletedEvents[eventId] = event;
+    if (event == null) return;
+    _deletedEvents[eventId] = event;
+    _putInTrash(_instanceOf(event, event.rrule == null ? event.seriesId : eventId, isWhole: true));
   }
 
   @override
   Future<Event> restoreEvent(String eventId, {String? recurrenceId, required String key}) async {
     _checkHome();
+    _takeFromTrash(eventId, recurrenceId);
     if (recurrenceId != null) return _series.restore(_events[eventId]!, recurrenceId);
     return _events[eventId] = _deletedEvents.remove(eventId)!;
+  }
+
+  void _putInTrash(Instance instance) =>
+      _trash.insert(0, DeletedEvent(deletedAt: _now().toUtc(), instance: instance));
+
+  void _takeFromTrash(String eventId, String? recurrenceId) =>
+      _trash.removeWhere((it) => it.instance.eventId == eventId && it.recurrenceId == recurrenceId);
+
+  @override
+  Future<List<DeletedEvent>> trash() async {
+    _checkHome();
+    // One occurrence can't come back while its series is deleted too.
+    return [
+      for (final it in _trash)
+        if (it.recurrenceId == null || _events.containsKey(it.instance.eventId)) it,
+    ];
+  }
+
+  @override
+  Future<void> removeFromTrash(String eventId, {String? recurrenceId}) async {
+    _checkHome();
+    _takeFromTrash(eventId, recurrenceId);
+  }
+
+  @override
+  Future<void> emptyTrash() async {
+    _checkHome();
+    _trash.clear();
   }
 
   @override

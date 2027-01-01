@@ -855,6 +855,56 @@ paths:
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
 
+  /v1/trash:
+    get:
+      summary: The deleted events that can still be restored, the last deleted first.
+      description: >
+        An event stays here for 30 days. Only events that the person may change are
+        in it, and at most 500. The rest of a series that was deleted with following
+        is not, because the series only ends earlier then. To bring one back, call
+        /v1/events/{id}/restore with the instance's event_id. When that is also its
+        series_id and recurrence_id is not null, one occurrence was deleted, and at
+        has to be that recurrence_id.
+      responses:
+        "200":
+          description: The trash.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Trash"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+    delete:
+      summary: Remove everything in the trash for good.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: The trash is empty.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Done"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
+  /v1/trash/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    delete:
+      summary: Remove one deleted event for good.
+      description: With at, one deleted occurrence of a repeating event, as for a restore.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+        - $ref: "#/components/parameters/At"
+      responses:
+        "200":
+          description: It is gone.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Done"}
+        "404": {$ref: "#/components/responses/Missing"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "503": {$ref: "#/components/responses/LoginCheckDown"}
+
   /v1/kevin/quick-add:
     post:
       summary: Turn a sentence into an event that is not saved yet.
@@ -1966,6 +2016,24 @@ components:
         instances:
           type: array
           items: {$ref: "#/components/schemas/Instance"}
+
+    Trash:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [deleted_at, instance]
+            properties:
+              deleted_at: {type: string, format: date-time, example: "2026-12-28T18:05:00Z"}
+              instance:
+                allOf:
+                  - $ref: "#/components/schemas/Instance"
+                description: >
+                  What was deleted. A whole series has the time of its first
+                  occurrence, its own id as series_id, and no recurrence_id.
 
     Instance:
       description: One time that an event happens.
