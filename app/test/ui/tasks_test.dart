@@ -7,7 +7,6 @@ import 'package:kevincalendar/ui/event_block.dart';
 import 'package:kevincalendar/ui/month_grid.dart';
 import 'package:kevincalendar/ui/task_mark.dart';
 import 'package:kevincalendar/ui/time_grid.dart';
-import 'package:material_ui/material_ui.dart';
 
 import 'app_for_tests.dart';
 
@@ -58,7 +57,7 @@ void main() {
     expect(find.descendant(of: task, matching: find.byType(TaskMark)), findsOneWidget);
   });
 
-  testWidgets('a tap shows the title, and nothing to edit it with', (tester) async {
+  testWidgets('a tap shows the title, and nothing to change it with', (tester) async {
     await openDemo(tester, computerSize);
     await tapOn(tester, find.text(_timedTask));
 
@@ -97,39 +96,6 @@ void main() {
 
     await tapOn(tester, find.text('Tasks'));
     expect(find.text(_untimedTask), findsOneWidget);
-  });
-
-  testWidgets('a task is marked as done, and Undo opens it again', (tester) async {
-    await openDemo(tester, phoneSize);
-    await tapOn(tester, find.text(_untimedTask));
-    await tapOn(tester, find.text('Mark as done'));
-    expect(find.text(_untimedTask), findsNothing);
-
-    await tapOn(tester, find.text('Undo'));
-    expect(find.text(_untimedTask), findsOneWidget);
-  });
-
-  testWidgets('a new task keeps the title that was typed for an event', (tester) async {
-    await openDemo(tester, phoneSize);
-    await tapOn(tester, find.byTooltip('Create event'));
-    await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Buy stamps');
-    await tapOn(tester, find.text('Task'));
-    expect(find.text('New task'), findsOneWidget);
-    await tapOn(tester, find.text('All day'));
-    await tapOn(tester, find.text('Save'));
-
-    await tapOn(tester, find.text('Buy stamps'));
-    expect(find.text('Open in Kevin Tasks'), findsOneWidget);
-  });
-
-  testWidgets('a task without a title is not saved', (tester) async {
-    await openDemo(tester, phoneSize);
-    await tapOn(tester, find.byTooltip('Create event'));
-    await tapOn(tester, find.text('Task'));
-    await tapOn(tester, find.text('Save'));
-
-    expect(find.text('New task'), findsOneWidget);
-    expect(find.text('Give the task a title first.'), findsOneWidget);
   });
 
   testWidgets('a task can not be dragged', (tester) async {

@@ -8,7 +8,7 @@ class CalendarEntry {
     required this.calendar,
     required this.start,
     required this.end,
-    this.task,
+    this.isTask = false,
   });
 
   final Instance instance;
@@ -18,10 +18,8 @@ class CalendarEntry {
   /// [end] is the day after the last one.
   final DateTime start, end;
 
-  /// What this is when it is a task from Kevin Tasks, or null for an event.
-  final DayTask? task;
-
-  bool get isTask => task != null;
+  /// True for a task from Kevin Tasks. It is only there to look at.
+  final bool isTask;
 
   String get title => instance.title.isEmpty ? '(No title)' : instance.title;
 

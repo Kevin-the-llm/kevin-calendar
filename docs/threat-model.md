@@ -47,7 +47,7 @@ there, so whoever takes over the service could read and change what Kevin rememb
 
 With Kevin Tasks at home, the service asks it for the open tasks of the person who is
 signed in, for the days on their screen. It passes on the titles, days and times, and
-keeps none of them. It also adds, finishes and reopens a task when that person asks. The secret for that lets this service speak for every person there
+keeps none of them. The secret for that lets this service speak for every person there
 too, so whoever takes over the service could read and change everyone's tasks.
 
 ## Debug reports

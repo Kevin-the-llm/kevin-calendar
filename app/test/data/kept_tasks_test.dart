@@ -23,8 +23,6 @@ class _TasksApi extends FakeCalendarApi {
     ],
   );
   Exception? failure;
-  final finished = <String>[];
-  final reopened = <String>[];
   final askedMonths = <DateTime>[];
 
   @override
@@ -34,41 +32,6 @@ class _TasksApi extends FakeCalendarApi {
     if (failure != null) throw failure;
     return answer;
   }
-
-  @override
-  Future<DayTask> addTask(
-    String title,
-    DateTime day, {
-    String? time,
-    String notes = '',
-    required String key,
-  }) async {
-    final task = DayTask(id: key, title: title, day: day, time: time);
-    _setTasks([...answer.tasks, task]);
-    return task;
-  }
-
-  @override
-  Future<String> finishTask(String taskId, DateTime day, {required String key}) async {
-    final failure = this.failure;
-    if (failure != null) throw failure;
-    finished.add(taskId);
-    _before = answer;
-    _setTasks(answer.tasks.where((task) => task.id != taskId).toList());
-    return 'copy-of-$taskId';
-  }
-
-  @override
-  Future<void> reopenTask(String finishedId, {required String key}) async {
-    reopened.add(finishedId);
-    answer = _before;
-  }
-
-  /// The answer from before a task was finished.
-  late DayTasks _before;
-
-  void _setTasks(List<DayTask> tasks) =>
-      answer = DayTasks(isOn: true, website: answer.website, tasks: tasks);
 }
 
 void main() {
@@ -106,35 +69,7 @@ void main() {
     expect(late.end, _tomorrow);
   });
 
-  test('a finished task goes at once, and comes back when that is undone', () async {
-    final bread = (await showToday()).first.task!;
-    final undo = await data.finishTask(bread);
-    expect(api.finished, ['bread']);
-    expect(_tasksOf(data).map((entry) => entry.title), ['Lock the door']);
-
-    await undo();
-    expect(api.reopened, ['copy-of-bread']);
-    expect(_tasksOf(data), hasLength(2));
-  });
-
-  test('a new task is there at once, also when tasks were hidden', () async {
-    await showToday();
-    await data.setShowsTasks(false);
-    await data.addTask('Milk', _today, key: 'key');
-
-    expect(data.settings.showTasks, isTrue);
-    expect(_tasksOf(data).map((entry) => entry.title), contains('Milk'));
-  });
-
-  test('away from home a task stays open', () async {
-    final bread = (await showToday()).first.task!;
-    api.failure = const NotHome();
-
-    await expectLater(data.finishTask(bread), throwsA(isA<NotHome>()));
-    expect(_tasksOf(data), hasLength(2));
-  });
-
-  test('nobody can edit a task here', () async {
+  test('nobody can change a task here', () async {
     final tasks = await showToday();
 
     expect(tasks.where((task) => task.canChange), isEmpty);

@@ -8,7 +8,6 @@ import 'editor_rows.dart';
 import 'event_editor.dart';
 import 'kevin_help.dart';
 import 'look.dart';
-import 'new_kind.dart';
 import 'popover.dart';
 import 'widgets.dart';
 
@@ -94,16 +93,6 @@ class _QuickCreateState extends State<QuickCreate> {
     _showEditor(help: KevinHelp(sentence, read));
   }
 
-  /// Opens the page for something else than an event, with what was typed.
-  void _pickKind(NewKind kind) => openOtherKind(
-    context,
-    widget.data,
-    kind,
-    title: _title.text,
-    start: _draft.start,
-    allDay: _draft.allDay,
-  );
-
   void _openEditor() {
     _draft.title = _title.text;
     _showEditor();
@@ -124,11 +113,7 @@ class _QuickCreateState extends State<QuickCreate> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-          child: NewKindPicker(data: widget.data, kind: NewKind.event, onPicked: _pickKind),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
           child: TextField(
             controller: _title,
             autofocus: true,

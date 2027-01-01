@@ -1,4 +1,5 @@
 // The page where a person fills in an event, new or not.
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/calendar_api.dart';
@@ -9,12 +10,10 @@ import '../data/kevin.dart';
 import '../data/models.dart';
 import '../data/repeat_rule.dart';
 import 'dates.dart';
-import 'editor_page.dart';
 import 'editor_rows.dart';
 import 'event_colours.dart';
 import 'kevin_help.dart';
 import 'look.dart';
-import 'new_kind.dart';
 import 'pickers.dart';
 import 'reminder_rows.dart';
 import 'repeat_picker.dart';
@@ -237,38 +236,72 @@ class _EventEditorState extends State<EventEditor> {
     if (mounted) Navigator.of(context).pop();
   }
 
-  /// Opens the page for something else than an event, with what was typed.
-  void _pickKind(NewKind kind) => openOtherKind(
-    context,
-    widget.data,
-    kind,
-    title: _title.text,
-    start: _draft.start,
-    allDay: _draft.allDay,
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _close();
+    },
+    child: CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true): _save,
+        const SingleActivator(LogicalKeyboardKey.keyS, meta: true): _save,
+      },
+      // A new event starts in its title, and an old one here, so the keys work.
+      child: Focus(autofocus: widget.event != null, child: _buildPage()),
+    ),
   );
 
-  @override
-  Widget build(BuildContext context) => EditorPage(
-    title: widget.event == null ? 'New event' : 'Edit event',
-    onSave: _isSaving || _isReading ? null : _save,
-    onClose: _close,
-    // A new event starts in its title.
-    takesFocus: widget.event != null,
-    child: _buildForm(),
+  Widget _buildPage() => Scaffold(
+    body: SafeArea(
+      child: Column(
+        children: [
+          _buildBar(),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: _buildForm(),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  Widget _buildBar() => Container(
+    height: 64,
+    padding: const EdgeInsets.fromLTRB(8, 0, 12, 0),
+    decoration: BoxDecoration(
+      border: Border(bottom: BorderSide(color: context.palette.edge)),
+    ),
+    child: Row(
+      spacing: 4,
+      children: [
+        IconButton(
+          tooltip: 'Close without saving',
+          icon: const Icon(Icons.close),
+          onPressed: _close,
+        ),
+        Expanded(
+          child: Text(
+            widget.event == null ? 'New event' : 'Edit event',
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          ),
+        ),
+        AccentButton(label: 'Save', onPressed: _isSaving || _isReading ? null : _save),
+      ],
+    ),
   );
 
   Widget _buildForm() {
     final help = _help;
-    if (help == null) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (widget.event == null)
-            NewKindPicker(data: widget.data, kind: NewKind.event, onPicked: _pickKind),
-          _buildFields(),
-        ],
-      );
-    }
+    if (help == null) return _buildFields();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
@@ -297,10 +330,10 @@ class _EventEditorState extends State<EventEditor> {
 
   Widget _buildFields() => EditorCard(
     rows: [
-      TitleField(
+      _TitleField(
         controller: _title,
         startsHere: widget.event == null,
-        below: _isGuess(DraftPart.title) ? const GuessWords(DraftPart.title) : null,
+        isGuess: _isGuess(DraftPart.title),
         onChanged: () => _change(DraftPart.title, () {}),
         onSubmitted: _save,
       ),
@@ -530,6 +563,47 @@ class _EventEditorState extends State<EventEditor> {
     value: _draft.visibility,
     choices: const {'default': 'Default visibility', 'public': 'Public', 'private': 'Private'},
     onChanged: (visibility) => setState(() => _draft.visibility = visibility),
+  );
+}
+
+class _TitleField extends StatelessWidget {
+  const _TitleField({
+    required this.controller,
+    required this.startsHere,
+    required this.isGuess,
+    required this.onChanged,
+    required this.onSubmitted,
+  });
+
+  final TextEditingController controller;
+
+  /// True puts the cursor here when the page opens.
+  final bool startsHere;
+
+  /// True when Kevin was not sure of it.
+  final bool isGuess;
+  final VoidCallback onChanged;
+  final VoidCallback onSubmitted;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+    child: TextField(
+      controller: controller,
+      autofocus: startsHere,
+      textCapitalization: TextCapitalization.sentences,
+      onChanged: (_) => onChanged(),
+      onSubmitted: (_) => onSubmitted(),
+      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+      decoration: InputDecoration(
+        labelText: 'Title',
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        labelStyle: TextStyle(fontWeight: FontWeight.w700, color: context.palette.soft),
+        helper: isGuess ? const GuessWords(DraftPart.title) : null,
+        border: InputBorder.none,
+        isDense: true,
+      ),
+    ),
   );
 }
 

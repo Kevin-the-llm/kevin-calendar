@@ -34,7 +34,7 @@ from ..store.series import SeriesStore
 from ..store.people import PeopleStore
 from ..store.shares import ShareStore
 from ..store.subscriptions import SubscriptionStore
-from . import debug_calls, feed_calls, file_calls, google_calls, kevin_calls, task_calls, validate
+from . import debug_calls, feed_calls, file_calls, google_calls, kevin_calls, validate
 from .auth import LibreChatAuth, LoginCheckDown
 from .calls import PATHS_WITHOUT_LOGIN, ROUTES
 from .connection import is_post_quantum
@@ -70,10 +70,6 @@ CALLS_WITHOUT_KEY = (
     # Nobody else could write while this waits for Kevin's inbox.
     kevin_calls.put_memory,
     debug_calls.post_debug_report,
-    # Kevin Tasks gets the key and keeps the answer.
-    task_calls.post_task,
-    task_calls.finish_task,
-    task_calls.reopen_task,
 )
 
 MAX_CONNECTIONS = 200

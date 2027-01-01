@@ -52,11 +52,6 @@ def kevin_busy():
         503, "Kevin is busy. Try again in a minute.", code="kevin_busy", headers={"Retry-After": "30"})
 
 
-def tasks_down():
-    """Kevin Tasks can't be asked, and everything else still works."""
-    return ApiError(503, "Kevin Tasks can't be reached right now. Try again in a minute.", code="tasks_down")
-
-
 def sign_in_again():
     """The login is missing, expired or not one of the owners'."""
     return ApiError(401, "sign in again")
