@@ -18,6 +18,8 @@ CLOCK_TIME = "%Y%m%dT%H%M%S"
 # Where someone works that day, which Google shows beside the events.
 WORKING_LOCATION = "workingLocation"
 
+BIRTHDAY = "birthday"
+
 CANCELLED = "cancelled"
 
 # Google's colours for single events, by its colorId, as its own apps draw them.
@@ -136,6 +138,8 @@ def _write_words(google_event):
 def _write_choices(google_event):
     """Returns the lines for the fields with a fixed list of values."""
     lines = [f"STATUS:{google_event.get('status', 'confirmed').upper()}"]
+    if google_event.get("eventType") == BIRTHDAY:
+        lines.append("X-KEVIN-KIND:BIRTHDAY")
     if google_event.get("transparency") == "transparent":
         lines.append("TRANSP:TRANSPARENT")
     if google_event.get("visibility", "default") != "default":

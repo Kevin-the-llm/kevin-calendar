@@ -14,7 +14,8 @@
       "series_id": null,
       "recurrence_id": null,
       "reminders": null,
-      "details_hidden": false
+      "details_hidden": false,
+      "kind": "event"
     },
     {
       "event_id": "0b8f3c1e-6a0d-4c57-9a53-1f0f5a5d2a11",
@@ -33,7 +34,8 @@
         180,
         1440
       ],
-      "details_hidden": false
+      "details_hidden": false,
+      "kind": "event"
     },
     {
       "event_id": "7c2e9d14-5b3f-4f0a-9e61-2d8a4b7c1f55",
@@ -49,7 +51,8 @@
       "series_id": "7c2e9d14-5b3f-4f0a-9e61-2d8a4b7c1f55",
       "recurrence_id": "2026-12-28T10:00",
       "reminders": null,
-      "details_hidden": false
+      "details_hidden": false,
+      "kind": "event"
     }
   ]
 }

@@ -1,12 +1,14 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../data/birthdays.dart';
 import '../data/calendar_api.dart';
 import '../data/calendar_data.dart';
 import '../data/days.dart';
 import '../data/event_draft.dart';
 import '../data/models.dart';
 import '../data/reminders.dart';
+import 'birthday_editor.dart';
 import 'dates.dart';
 import 'event_changes.dart';
 import 'event_colours.dart';
@@ -70,7 +72,8 @@ class _EventDetailsState extends State<EventDetails> {
   }
 
   /// Opens the editor in place of this. A [copy] becomes a new event.
-  void _edit(Event event, {bool copy = false}) {
+  Future<void> _edit(Event event, {bool copy = false}) async {
+    if (event.isBirthday) return _editBirthday(copy: copy);
     final navigator = Navigator.of(context);
     final draft = EventDraft.of(event, ownTimeZone: widget.data.settings.timeZone);
     final ownCalendar = widget.data.defaultCalendar;
@@ -82,6 +85,25 @@ class _EventDetailsState extends State<EventDetails> {
       draft,
       event: copy ? null : event,
       instance: widget.entry.instance,
+    );
+  }
+
+  /// A birthday is edited as a whole, so this needs the day that it starts on.
+  Future<void> _editBirthday({required bool copy}) async {
+    final instance = widget.entry.instance;
+    final birthday = await callHome(context, () => widget.data.event(instance, isWhole: true));
+    if (birthday == null || !mounted) return;
+    final navigator = Navigator.of(context);
+    final draft = EventDraft.of(birthday, ownTimeZone: widget.data.settings.timeZone);
+    final ownCalendar = widget.data.defaultCalendar;
+    if (!widget.entry.canChange && ownCalendar != null) draft.calendarId = ownCalendar.id;
+    navigator.pop();
+    await openBirthdayEditor(
+      navigator.context,
+      widget.data,
+      draft,
+      birthday: copy ? null : birthday,
+      instance: instance,
     );
   }
 
@@ -166,6 +188,7 @@ class _EventDetailsState extends State<EventDetails> {
     final event = _event;
     final timeWords = TimeWords.of(widget.data.settings.timeFormat);
     final otherZoneTime = event == null ? null : _otherZoneTime(event, timeWords);
+    final isBirthday = entry.instance.isBirthday;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 8, 8, 20),
       child: Column(
@@ -200,7 +223,7 @@ class _EventDetailsState extends State<EventDetails> {
                   icon: const Icon(Icons.delete_outline),
                   onPressed: event == null ? null : _delete,
                 ),
-              if (entry.canChange) _buildMore(),
+              if (entry.canMove) _buildMore(),
               IconButton(
                 tooltip: 'Close',
                 icon: const Icon(Icons.close),
@@ -233,7 +256,12 @@ class _EventDetailsState extends State<EventDetails> {
                     : "Not sent yet. It's sent when home can be reached.",
               ),
             ),
-          if (event?.rrule != null)
+          if (isBirthday)
+            _DetailRow(
+              mark: const _DetailIcon(Icons.cake_outlined),
+              child: Text((event == null ? null : ageInWords(event)) ?? 'Birthday, every year'),
+            )
+          else if (event?.rrule != null)
             _DetailRow(
               mark: const _DetailIcon(Icons.repeat),
               child: Text(repeatWords(event!.rrule!, entry.start)),
