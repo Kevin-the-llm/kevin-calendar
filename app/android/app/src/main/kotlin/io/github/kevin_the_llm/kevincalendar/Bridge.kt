@@ -42,6 +42,12 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
         channel.invokeMethod("openEvent", mapOf("event_id" to eventId, "start" to start))
     }
 
+    /** Opens the editor for an event from Kevin Email. [link] is what comes after
+     * "kevincalendar:" in its address. */
+    fun openLink(link: String) {
+        channel.invokeMethod("openLink", link)
+    }
+
     /** Opens the import for a file that another app shared. Dart gets null for
      * one that can't be read. */
     fun openFile(place: Uri) {
