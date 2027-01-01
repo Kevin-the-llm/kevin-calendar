@@ -13,6 +13,8 @@ from kevincal.main import make_kevin_tasks
 URL = "https://tasks-service.example.com"
 WEBSITE = "https://tasks.example.com"
 JANUARY = "/v1/tasks?from=2027-01-01&to=2027-02-01"
+TASK_ID = "3c8a1f77-2f0e-4d2b-8a51-7e1b6f9d4c20"
+COPY_ID = "6f1c0d52-3b7e-4a55-9a0e-2f4b8c7d1e90"
 OFF = {"is_on": False, "website": None, "tasks": []}
 
 
@@ -44,12 +46,16 @@ class FakeKevinTasks:
         return io.BytesIO(json.dumps(self.answer).encode())
 
 
-class TasksTest(ApiTestCase):
+class TasksTestCase(ApiTestCase):
+    """A calendar with a made-up Kevin Tasks."""
+
     def setUp(self):
         super().setUp()
         self.fake_tasks = FakeKevinTasks()
         self.service.services.kevin_tasks = KevinTasks(URL, "s3cret", WEBSITE, self.fake_tasks)
 
+
+class TasksTest(TasksTestCase):
     def get_january(self, **options):
         status, body = self.service.call("GET", JANUARY, **options)
         self.assertEqual(status, 200)
@@ -111,6 +117,65 @@ class TasksTest(ApiTestCase):
         self.assertIs(self.service.call("GET", "/v1/settings")[1]["show_tasks"], True)
         self.service.call("PUT", "/v1/settings", {"show_tasks": False})
         self.assertIs(self.service.call("GET", "/v1/settings")[1]["show_tasks"], False)
+
+
+class ChangingTasksTest(TasksTestCase):
+    """Adds, finishes and reopens tasks."""
+
+    def send(self, path, body=None):
+        return self.service.call("POST", path, body, headers={"Idempotency-Key": "key-1"})
+
+    def assert_asked(self, path, body):
+        """Checks the call that Kevin Tasks got."""
+        request = self.fake_tasks.request
+        self.assertEqual((request.get_method(), request.full_url), ("POST", URL + path))
+        self.assertEqual(json.loads(request.data), body)
+        self.assertEqual(request.get_header("X-user-email"), "alex@example.com")
+        self.assertEqual(request.get_header("Idempotency-key"), "key-1")
+
+    def test_adds_a_task(self):
+        self.fake_tasks.answer = make_answer()
+        new_task = {"title": "Send the form", "date": "2027-01-04", "time": "18:00", "notes": "By post"}
+        status, task = self.send("/v1/tasks", new_task)
+        self.assertEqual(status, 201)
+        self.assert_matches_schema(task, "DayTask")
+        self.assert_asked("/v1/service/tasks", new_task)
+
+    def test_finishes_a_task_and_opens_it_again(self):
+        self.fake_tasks.answer = {"tasks": [{"id": COPY_ID}, {"id": TASK_ID}]}
+        status, answer = self.send(f"/v1/tasks/{TASK_ID}/finish", {"date": "2027-01-04"})
+        self.assertEqual((status, answer), (200, {"finished_id": COPY_ID}))
+        self.assert_matches_schema(answer, "FinishedTask")
+        self.assert_asked(f"/v1/service/tasks/{TASK_ID}/complete", {"date": "2027-01-04"})
+
+        self.assertEqual(self.send(f"/v1/tasks/{COPY_ID}/reopen"), (200, {"ok": True}))
+        self.assert_asked(f"/v1/service/tasks/{COPY_ID}/reopen", {})
+
+    def test_refuses_what_is_no_task(self):
+        for body in ({"title": "Milk"}, {"title": " ", "date": "2027-01-04"},
+                     {"title": "Milk", "date": "2027-01-04", "time": "25:00"}):
+            with self.subTest(body=body):
+                self.assertEqual(self.send("/v1/tasks", body)[0], 400)
+        self.assertEqual(self.send("/v1/tasks/%2E%2E/finish", {"date": "2027-01-04"})[0], 400)
+        self.assertIsNone(self.fake_tasks.request)
+
+    def test_says_why_a_change_failed(self):
+        changes = (
+            ("/v1/tasks", {"title": "Milk", "date": "2027-01-04"}),
+            (f"/v1/tasks/{TASK_ID}/finish", {"date": "2027-01-04"}),
+            (f"/v1/tasks/{TASK_ID}/reopen", None),
+        )
+        for path, body in changes:
+            with self.subTest(path=path):
+                self.fake_tasks.failure = TimeoutError()
+                status, answer = self.send(path, body)
+                self.assertEqual((status, answer["code"]), (503, "tasks_down"))
+                self.fake_tasks.failure = urllib.error.HTTPError(URL, 404, "", {}, io.BytesIO())
+                self.assertEqual(self.send(path, body)[0], 404)
+
+    def test_there_is_nothing_to_change_without_kevin_tasks(self):
+        self.service.services.kevin_tasks = None
+        self.assertEqual(self.send(f"/v1/tasks/{TASK_ID}/finish", {"date": "2027-01-04"})[0], 404)
 
 
 class SettingsOfTheServiceTest(unittest.TestCase):

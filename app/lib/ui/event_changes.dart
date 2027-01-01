@@ -41,7 +41,7 @@ Future<void> moveEntry(
     ),
   );
   if (undo == null || !context.mounted) return;
-  _offerUndo(context, covers == RepeatScope.one ? 'Event moved' : 'Events moved', undo);
+  offerUndo(context, covers == RepeatScope.one ? 'Event moved' : 'Events moved', undo);
 }
 
 /// Asks for a new day and time, and moves [entry] there. For who can't drag.
@@ -95,7 +95,7 @@ Future<bool> deleteEntry(BuildContext context, CalendarData data, Instance insta
   if (covers == null || !context.mounted) return false;
   final undo = await callHome(context, () => data.deleteEvent(instance, covers: covers));
   if (undo == null || !context.mounted) return false;
-  _offerUndo(context, covers == RepeatScope.one ? 'Event deleted' : 'Events deleted', undo);
+  offerUndo(context, covers == RepeatScope.one ? 'Event deleted' : 'Events deleted', undo);
   return true;
 }
 
@@ -111,7 +111,8 @@ Future<RepeatScope?> _askWhatItCovers(
   return askRepeatScope(context, title: title, action: action, choices: choices);
 }
 
-void _offerUndo(BuildContext context, String message, Future<void> Function() undo) {
+/// Says what was done, and offers to [undo] it. [context] is of a screen that stays.
+void offerUndo(BuildContext context, String message, Future<void> Function() undo) {
   showUndo(ScaffoldMessenger.of(context), message, () async {
     if (context.mounted) await callHome(context, undo);
   });

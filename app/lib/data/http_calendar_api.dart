@@ -158,6 +158,34 @@ class HttpCalendarApi implements CalendarApi {
   );
 
   @override
+  Future<DayTask> addTask(
+    String title,
+    DateTime day, {
+    String? time,
+    String notes = '',
+    required String key,
+  }) => _call(
+    'POST',
+    '/v1/tasks',
+    DayTask.fromJson,
+    body: {'title': title, 'date': writeDay(day), 'time': time, 'notes': notes},
+    key: key,
+  );
+
+  @override
+  Future<String> finishTask(String taskId, DateTime day, {required String key}) => _call(
+    'POST',
+    '/v1/tasks/$taskId/finish',
+    (answer) => answer['finished_id'] as String,
+    body: {'date': writeDay(day)},
+    key: key,
+  );
+
+  @override
+  Future<void> reopenTask(String finishedId, {required String key}) =>
+      _call('POST', '/v1/tasks/$finishedId/reopen', (_) {}, key: key);
+
+  @override
   Future<Event> event(String eventId) => _call('GET', '/v1/events/$eventId', Event.fromJson);
 
   @override

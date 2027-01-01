@@ -19,7 +19,8 @@ signing out signs out all of them
   apps as files, and take them out as files. Subscribe to a calendar from a link, or
   to a country's holidays.
 - **Your tasks.** With [Kevin Tasks](https://github.com/kevin-the-llm/kevin-tasks) at
-  home, your open tasks are drawn between your events. You change them in Kevin Tasks.
+  home, your open tasks are drawn between your events. You can add one and mark it as
+  done here. Everything else about a task is in Kevin Tasks.
 - **Sharing.** People at home can share calendars, and each chooses who sees what.
 - **Kevin.** He fills in an event from a sentence, and answers questions about your
   days, on your own model. He only writes words. You save. If you turn on Kevin's
@@ -63,7 +64,7 @@ Every setting is an environment variable.
 | `KEVINCAL_TZ` | The time zone of people who never picked one, default `TZ`, then UTC |
 | `KEVINCAL_LIBRECHAT_EMAIL`, `KEVINCAL_LIBRECHAT_PASSWORD` | Optional: the service's own LibreChat login, to ask Kevin. Its `calendar-helper` entry must have no tools. Without them all but Kevin works |
 | `KEVINCAL_INBOX_URL`, `KEVINCAL_INBOX_SECRET` | Optional: kevin-server's inbox, and the secret its services share (`MCP_TRUSTED_SECRET`). Then each person can turn on Kevin's memory, and he gets their coming events. `https://`, or `http://` to a Service inside the cluster |
-| `KEVINCAL_TASKS_URL`, `KEVINCAL_TASKS_SECRET` | Optional: Kevin Tasks' service, and the secret that Kevin's services share (`MCP_TRUSTED_SECRET`). Then each person sees their own open tasks between their events. `https://`, or `http://` to a Service inside the cluster |
+| `KEVINCAL_TASKS_URL`, `KEVINCAL_TASKS_SECRET` | Optional: Kevin Tasks' service, and the secret that Kevin's services share (`MCP_TRUSTED_SECRET`). Then each person sees their own open tasks between their events, and can add and finish them. `https://`, or `http://` to a Service inside the cluster |
 | `KEVINCAL_TASKS_WEBSITE` | Optional: the `https://` address of Kevin Tasks' web app, for "Open in Kevin Tasks" in a browser |
 | `KEVINCAL_GOOGLE_CLIENT_ID`, `KEVINCAL_GOOGLE_CLIENT_SECRET` | Optional: this server's web client at Google, for "Import from Google" (see below). Without both, the app has no such import |
 | `KEVINCAL_DEBUG_DIR` | Where the app's debug reports are kept, default `debug-reports` next to the store's file |

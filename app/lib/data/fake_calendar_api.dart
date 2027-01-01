@@ -40,6 +40,8 @@ class FakeCalendarApi implements CalendarApi {
   final _events = <String, Event>{};
   final _deletedEvents = <String, Event>{};
   late final _series = DemoSeries(_events);
+  late final _tasks = {for (final task in demoTasksAround(dayOf(_now().toLocal()))) task.id: task};
+  final _finishedTasks = <String, DayTask>{};
 
   /// The tests turn this on to see what the app does away from home.
   bool isAway = false;
@@ -307,11 +309,37 @@ class FakeCalendarApi implements CalendarApi {
     _checkHome();
     if (!hasTasks) return const DayTasks(isOn: false);
     final tasks = <DayTask>[];
-    for (final task in demoTasksAround(dayOf(_now().toLocal()))) {
+    for (final task in _tasks.values) {
       final isInDays = !task.day.isBefore(firstDay) && task.day.isBefore(dayAfter);
       if (isInDays) tasks.add(task);
     }
     return DayTasks(isOn: true, tasks: tasks);
+  }
+
+  @override
+  Future<DayTask> addTask(
+    String title,
+    DateTime day, {
+    String? time,
+    String notes = '',
+    required String key,
+  }) async {
+    _checkHome();
+    final task = DayTask(id: newEventId(), title: title, day: day, time: time);
+    return _tasks[task.id] = task;
+  }
+
+  @override
+  Future<String> finishTask(String taskId, DateTime day, {required String key}) async {
+    _checkHome();
+    _finishedTasks[taskId] = _tasks.remove(taskId)!;
+    return taskId;
+  }
+
+  @override
+  Future<void> reopenTask(String finishedId, {required String key}) async {
+    _checkHome();
+    _tasks[finishedId] = _finishedTasks.remove(finishedId)!;
   }
 
   @override

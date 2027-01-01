@@ -1,11 +1,13 @@
 import 'calendar_api.dart';
 import 'days.dart';
+import 'event_draft.dart';
 import 'home_http.dart';
 import 'kept_months.dart';
 import 'models.dart';
 
 /// The open tasks from Kevin Tasks, in the months that a screen showed. Only in
-/// memory: Kevin Tasks has them, and the calendar can do without.
+/// memory: Kevin Tasks has them, and the calendar can do without. A change needs
+/// home, and is never kept for later.
 class KeptTasks {
   KeptTasks(this._api);
 
@@ -44,7 +46,7 @@ class KeptTasks {
       if (answer == null || loadNumber != _loadCount) return;
       _isOn = answer.isOn;
       website = answer.website;
-      _tasksByMonth[month] = answer.tasks;
+      _tasksByMonth[month] = [...answer.tasks];
       _freshMonths.add(month);
     }
   }
@@ -61,6 +63,25 @@ class KeptTasks {
       // An older server doesn't know this call.
       return const DayTasks(isOn: false);
     }
+  }
+
+  /// Makes a task, and shows it at once.
+  Future<void> add(
+    String title,
+    DateTime day, {
+    String? time,
+    String notes = '',
+    required String key,
+  }) async {
+    final task = await _api.addTask(title, day, time: time, notes: notes, key: key);
+    _tasksByMonth.putIfAbsent(monthOf(task.day), () => []).add(task);
+  }
+
+  /// Finishes a task, and takes it away at once. Returns the id to reopen it.
+  Future<String> finish(DayTask task) async {
+    final finishedId = await _api.finishTask(task.id, task.day, key: newEventId());
+    _tasksByMonth[monthOf(task.day)]?.removeWhere((it) => it.id == task.id);
+    return finishedId;
   }
 
   /// The tasks from [firstDay] until before [dayAfter].

@@ -311,6 +311,22 @@ Future<void> _seeATask(WidgetTester tester) async {
   await _waitFor(tester, find.text('Return library books'));
 }
 
+/// Makes a task, marks it as done and takes that back.
+Future<void> _addAndFinishATask(WidgetTester tester) async {
+  await _tapWhenShown(tester, _createButton());
+  await _waitFor(tester, find.text('New event'));
+  await _tapWhenShown(tester, find.text('Task'));
+  await _waitFor(tester, find.text('New task'));
+  await _type(tester, find.widgetWithText(TextField, 'Title'), 'Find passport');
+  await _tapWhenShown(tester, find.text('All day'));
+  await _tapWhenShown(tester, find.text('Save'));
+  await _tapWhenShown(tester, find.text('Find passport'));
+  await _tapWhenShown(tester, find.text('Mark as done'));
+  await _waitUntilGone(tester, find.text('Find passport'));
+  await _tapWhenShown(tester, find.text('Undo'));
+  await _waitFor(tester, find.text('Find passport'));
+}
+
 /// Makes a calendar, and deletes it again.
 Future<void> _addAndDeleteACalendar(WidgetTester tester) async {
   await _openPanel(tester);
@@ -533,6 +549,7 @@ void main() {
     await _askKevin(tester);
     await _letKevinFillInAnEvent(tester);
     await _seeATask(tester);
+    await _addAndFinishATask(tester);
     await _hideACalendar(tester);
     await _addAndDeleteACalendar(tester);
     await _addAndRemoveHolidays(tester);

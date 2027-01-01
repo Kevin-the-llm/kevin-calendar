@@ -188,6 +188,49 @@ class EditorText extends StatelessWidget {
   );
 }
 
+/// The title, in large letters at the top of a card.
+class TitleField extends StatelessWidget {
+  const TitleField({
+    super.key,
+    required this.controller,
+    required this.startsHere,
+    this.below,
+    this.onChanged,
+    required this.onSubmitted,
+  });
+
+  final TextEditingController controller;
+
+  /// True puts the cursor here when the page opens.
+  final bool startsHere;
+
+  /// A note under the title.
+  final Widget? below;
+  final VoidCallback? onChanged;
+  final VoidCallback onSubmitted;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+    child: TextField(
+      controller: controller,
+      autofocus: startsHere,
+      textCapitalization: TextCapitalization.sentences,
+      onChanged: (_) => onChanged?.call(),
+      onSubmitted: (_) => onSubmitted(),
+      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+      decoration: InputDecoration(
+        labelText: 'Title',
+        floatingLabelBehavior: FloatingLabelBehavior.always,
+        labelStyle: TextStyle(fontWeight: FontWeight.w700, color: context.palette.soft),
+        helper: below,
+        border: InputBorder.none,
+        isDense: true,
+      ),
+    ),
+  );
+}
+
 /// A row that opens a menu of [choices], each value with its words.
 class EditorChoice<T> extends StatelessWidget {
   const EditorChoice({

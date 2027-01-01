@@ -382,6 +382,39 @@ class CalendarData extends ChangeNotifier {
   /// Where a browser opens Kevin Tasks. Null when home doesn't know it.
   String? get tasksWebsite => _tasks.website;
 
+  /// Makes a task in Kevin Tasks. This and [finishTask] throw when home can't be
+  /// reached or refuses. [key] is the same for every try.
+  Future<void> addTask(
+    String title,
+    DateTime day, {
+    String? time,
+    String notes = '',
+    required String key,
+  }) async {
+    await _tasks.add(title, day, time: time, notes: notes, key: key);
+    _notify();
+    // An answer that was on its way may not have it.
+    unawaited(_loadTasksAgain());
+    if (!settings.showTasks) await setShowsTasks(true);
+  }
+
+  /// Marks a task as done. Returns what opens it again.
+  Future<Future<void> Function()> finishTask(DayTask task) async {
+    final finishedId = await _tasks.finish(task);
+    _notify();
+    // A repeating task is on its next day now.
+    unawaited(_loadTasksAgain());
+    return () async {
+      await api.reopenTask(finishedId, key: newEventId());
+      await _loadTasksAgain();
+    };
+  }
+
+  Future<void> _loadTasksAgain() {
+    _tasks.expire();
+    return _loadTasks();
+  }
+
   Future<void> setShowsTasks(bool shows) => _callHome(() async {
     await _useSettings(await api.changeSettings({'show_tasks': shows}));
   });
@@ -993,7 +1026,7 @@ class CalendarData extends ChangeNotifier {
       calendar: _tasksCalendar,
       start: start,
       end: end,
-      isTask: true,
+      task: task,
     );
   }
 

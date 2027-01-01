@@ -100,6 +100,8 @@ LONGEST_FOR_KEVIN = 500
 MOST_LOG_LINES = 1000
 LONGEST_LOG_LINE = 500
 
+TIME_OF_DAY = re.compile("([01][0-9]|2[0-3]):[0-5][0-9]")
+
 FIRST_YEAR = 1900
 LAST_YEAR = 2200
 
@@ -410,6 +412,37 @@ def log_lines(name, value):
         raise bad_request(f"{name} must be a list of 1 to {MOST_LOG_LINES} lines")
     check_line = text_up_to(LONGEST_LOG_LINE)
     return [check_line("a line", line) for line in value]
+
+
+def task_time(name, value):
+    """The field must be a time of day like 18:00, or null."""
+    if value is None:
+        return None
+    if not isinstance(value, str) or not TIME_OF_DAY.fullmatch(value):
+        raise bad_request(f"{name} must be a time like 18:00")
+    return value
+
+
+def new_task(body):
+    """Returns the fields of a task to make. Without a date the calendar can't show it."""
+    checks = {
+        "title": filled_text_up_to(1000),
+        "date": day,
+        "time": task_time,
+        "notes": text_up_to(8000),
+    }
+    return checked_fields(body, checks, required=("title", "date"))
+
+
+def task_date(body):
+    """Returns the day on which the person saw a task."""
+    checks = {"date": day}
+    return checked_fields(body, checks, required=checks)["date"]
+
+
+def task_id(value):
+    """Returns the id of a task, which goes into an address."""
+    return event_id("id", value)
 
 
 def occurrence_query(query):

@@ -74,6 +74,22 @@ void main() {
     );
   });
 
+  test('a task is added, finished and opened again', () async {
+    final day = DateTime.utc(2027, 1, 4);
+    http.answer(201, '{"id": "t1", "title": "Milk", "date": "2027-01-04", "time": "18:00"}');
+    final task = await api.addTask('Milk', day, time: '18:00', key: 'key-1');
+    expect((task.title, task.day, task.time), ('Milk', day, '18:00'));
+
+    http.answer(200, '{"finished_id": "copy"}');
+    expect(await api.finishTask('t1', day, key: 'key-2'), 'copy');
+    expect(http.sent.last.url.path, '/v1/tasks/t1/finish');
+    expect(http.sent.last.headers['Idempotency-Key'], 'key-2');
+
+    http.answer(200, '{"ok": true}');
+    await api.reopenTask('copy', key: 'key-3');
+    expect(http.sent.last.url.path, '/v1/tasks/copy/reopen');
+  });
+
   test('a change carries its key, also after a renewed login', () async {
     http.answer(401, '{}');
     http.answer(200, '{"token": "second-token"}');
