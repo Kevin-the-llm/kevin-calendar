@@ -11,7 +11,7 @@ import '../data/calendar_data.dart';
 import '../data/calendar_file.dart';
 import '../data/fake_calendar_api.dart';
 import '../platform/channel.dart';
-import '../platform/file_picker_android.dart';
+import '../platform/file_picker_phone.dart';
 import '../platform/home.dart';
 import '../platform/notices.dart';
 import '../platform/reminder_watch.dart';
@@ -71,7 +71,8 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
 
   late final AppLifecycleListener _lifecycle;
 
-  /// False while the phone runs this without a screen, for SyncJob.kt.
+  /// False while the phone runs this without a screen, for SyncJob.kt or
+  /// BackgroundSync.swift.
   bool _isVisible = false;
 
   bool get _isDemo => _data?.api is FakeCalendarApi;
@@ -80,9 +81,9 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
   void initState() {
     super.initState();
     // A browser tab goes on in the background, but a phone saves its battery.
-    _isVisible = !onAndroid || _isOnScreen(WidgetsBinding.instance.lifecycleState);
+    _isVisible = !onPhone || _isOnScreen(WidgetsBinding.instance.lifecycleState);
     _lifecycle = AppLifecycleListener(onStateChange: _changeVisibility);
-    if (onAndroid) platformChannel.setMethodCallHandler(_answerAndroid);
+    if (onPhone) platformChannel.setMethodCallHandler(_answerPhone);
     unawaited(widget.home.sharedLogin?.startLending(_makeLender()));
     if (widget.isSignedIn) {
       _open(_makeHomeData());
@@ -106,7 +107,7 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
       state == AppLifecycleState.resumed || state == AppLifecycleState.inactive;
 
   void _changeVisibility(AppLifecycleState state) {
-    final isVisible = !onAndroid || _isOnScreen(state);
+    final isVisible = !onPhone || _isOnScreen(state);
     if (isVisible == _isVisible) return;
     _isVisible = isVisible;
     if (isVisible) {
@@ -118,8 +119,8 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
     }
   }
 
-  /// What the Android side asks: see Bridge.kt.
-  Future<void> _answerAndroid(MethodCall call) async {
+  /// What the phone asks: see Bridge.kt and Bridge.swift.
+  Future<void> _answerPhone(MethodCall call) async {
     switch (call.method) {
       case 'sync':
         await _data?.refresh();
@@ -134,7 +135,7 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
           showMessage(_navigatorKey.currentContext!, fileNotReadableWords);
           return;
         }
-        _waitingFile = readAndroidFile(file);
+        _waitingFile = readPhoneFile(file);
         _importWaitingFile();
     }
   }
@@ -178,7 +179,7 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
     _borrowProblem = null;
     unawaited(data.start(listens: _isVisible));
     // The demo must not ring once it is closed.
-    final ringer = onAndroid && !_isDemo ? const AndroidRinger() : PageRinger(now: widget.now);
+    final ringer = onPhone && !_isDemo ? const PhoneRinger() : PageRinger(now: widget.now);
     _reminderWatch = ReminderWatch(data, ringer);
     unawaited(_askForNoticesOnce());
     _importWaitingFile();
@@ -195,10 +196,10 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
     });
   }
 
-  /// Android asks once whether reminders may show. A browser only asks after a
+  /// A phone asks once whether reminders may show. A browser only asks after a
   /// click, in the settings.
   Future<void> _askForNoticesOnce() async {
-    if (!onAndroid || !_isVisible || _data == null || _isDemo) return;
+    if (!onPhone || !_isVisible || _data == null || _isDemo) return;
     if (await readNoticeState() == NoticeState.canAsk) await askForNotices();
   }
 
@@ -356,7 +357,7 @@ class _KevinCalendarAppState extends State<KevinCalendarApp> {
         asksAddress: !kIsWeb,
         cas: widget.home.cas,
         borrowProblem: _borrowProblem,
-        onUsePhoneCas: kIsWeb ? null : widget.home.usePhoneCas,
+        onUsePhoneCas: onAndroid ? widget.home.usePhoneCas : null,
       );
     }
     final ringer = _reminderWatch?.ringer;

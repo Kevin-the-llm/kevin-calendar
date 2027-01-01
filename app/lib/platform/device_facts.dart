@@ -12,7 +12,7 @@ const _unknown = 'unknown';
 
 Future<DeviceFacts> readDeviceFacts() async {
   if (kIsWeb) return (appVersion: await _readWebVersion(), platform: 'web');
-  if (!onAndroid) return (appVersion: _unknown, platform: defaultTargetPlatform.name);
+  if (!onPhone) return (appVersion: _unknown, platform: defaultTargetPlatform.name);
   final facts = await platformChannel.invokeMapMethod<String, String>('deviceFacts');
   return (appVersion: facts!['app_version']!, platform: facts['platform']!);
 }

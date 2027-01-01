@@ -235,7 +235,7 @@ class _NoticeRowState extends State<_NoticeRow> {
   /// Null until it is known.
   NoticeState? _state;
 
-  /// Android answers in a window of its own. The answer is there after it.
+  /// A phone answers in a window of its own. The answer is there after it.
   late final _lifecycle = AppLifecycleListener(onResume: _read);
 
   @override

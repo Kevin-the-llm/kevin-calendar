@@ -1,5 +1,6 @@
-// The QA test: the real app, used the way a person would, on a test phone and
-// in a browser. scripts/qa-phone.sh and scripts/qa-website.sh run it.
+// The QA test: the real app, used the way a person would, on an Android
+// phone, an iPhone and in a browser. scripts/qa-phone.sh, scripts/qa-iphone.sh and
+// scripts/qa-website.sh run it.
 //
 // Add each new screen as a step in main, in the order a person gets there.
 import 'dart:async';
@@ -13,6 +14,7 @@ import 'package:kevincalendar/main.dart' as app;
 import 'package:kevincalendar/platform/channel.dart';
 import 'package:kevincalendar/platform/file_picker.dart';
 import 'package:kevincalendar/platform/reminder_watch.dart';
+import 'package:kevincalendar/platform/vault.dart';
 import 'package:kevincalendar/ui/app.dart';
 import 'package:kevincalendar/ui/ask_kevin.dart';
 import 'package:kevincalendar/ui/day_heads.dart';
@@ -229,10 +231,27 @@ Future<void> _addAReminder(WidgetTester tester) async {
   await _waitUntilGone(tester, find.byTooltip('Close'));
 }
 
+/// Lets the phone seal things and open them again. The demo keeps nothing.
+Future<void> _keepThingsOnThePhone(WidgetTester tester) async {
+  const secrets = VaultSecretStore();
+  await secrets.write('qa.secret', 'renewal key');
+  expect(await secrets.read('qa.secret'), 'renewal key');
+  await secrets.write('qa.secret', null);
+  expect(await secrets.read('qa.secret'), isNull);
+
+  const box = PhoneSealedBox();
+  await box.write('qa', 'Call Grandma');
+  expect(await box.read('qa'), 'Call Grandma');
+  await box.clear();
+  expect(await box.read('qa'), isNull);
+}
+
 /// Lets the phone itself ring. The demo only reminds in its own page.
 Future<void> _ringOnThePhone(WidgetTester tester) async {
+  // The iPhone would ask the person. qa-phone.sh gives Android's permission.
+  if (onIPhone) await platformChannel.invokeMethod<void>('allowQuietNotices');
   final soon = DateTime.now().add(const Duration(seconds: 3));
-  await const AndroidRinger().plan([
+  await const PhoneRinger().plan([
     PlannedReminder(
       key: 'qa',
       at: soon,
@@ -261,9 +280,9 @@ Future<void> _dragAnEvent(WidgetTester tester) async {
   await _waitFor(tester, walk);
   final hand = await tester.startGesture(
     tester.getCenter(walk),
-    kind: onAndroid ? PointerDeviceKind.touch : PointerDeviceKind.mouse,
+    kind: onPhone ? PointerDeviceKind.touch : PointerDeviceKind.mouse,
   );
-  if (onAndroid) await tester.pump(const Duration(seconds: 1));
+  if (onPhone) await tester.pump(const Duration(seconds: 1));
   const anHour = 56.0;
   await hand.moveBy(const Offset(0, anHour / 2));
   await tester.pump();
@@ -542,7 +561,10 @@ void main() {
     await _importAndExport(tester);
     await _importFromGoogle(tester);
     await _sendDebugLogs(tester);
-    if (onAndroid) await _ringOnThePhone(tester);
+    if (onPhone) {
+      await _keepThingsOnThePhone(tester);
+      await _ringOnThePhone(tester);
+    }
     _report(null);
     // The test fails if the page still holds this at the end.
     app.webSemantics?.dispose();

@@ -1,7 +1,7 @@
 // Everything that talks to home, made once at start: the login and the client
 // for the calendar service.
 //
-// Android: the person types Kevin's address, and Kevin's server lists where
+// A phone: the person types Kevin's address, and Kevin's server lists where
 // the calendar service is. Web: the page comes from the calendar's own host.
 import 'dart:convert';
 
@@ -55,7 +55,7 @@ class Home {
   /// What the connection to home trusts.
   ServerCas cas;
 
-  /// The line to the other Kevin apps on the phone. Null on the web.
+  /// The line to the other Kevin apps on the phone. Only Android has them.
   final SharedLogin? sharedLogin;
 
   Login? _login;
@@ -78,8 +78,8 @@ class Home {
     final cas = onAndroid ? await readPhoneCas() : const ServerCas();
     final home = Home(
       http: HomeHttp.create(),
-      store: onAndroid ? const VaultSecretStore() : MemorySecretStore(),
-      cache: onAndroid ? CalendarCache(const AndroidSealedBox()) : null,
+      store: onPhone ? const VaultSecretStore() : MemorySecretStore(),
+      cache: onPhone ? CalendarCache(const PhoneSealedBox()) : null,
       sharedLogin: onAndroid ? SharedLogin() : null,
     );
     home._trust(cas);

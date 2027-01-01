@@ -52,7 +52,7 @@ class CalendarScreen extends StatefulWidget {
 
   final CalendarData data;
 
-  /// Shows reminders in the page itself. Null where Android shows them.
+  /// Shows reminders in the page itself. Null where the phone shows them.
   final PageRinger? pageRinger;
   final VoidCallback onSignOut;
 

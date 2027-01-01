@@ -118,10 +118,10 @@ class ReminderWatch {
   }
 }
 
-/// Hands the plan to Android, which rings also when the app is closed.
-/// Reminders.kt does the rest.
-class AndroidRinger implements Ringer {
-  const AndroidRinger();
+/// Hands the plan to the phone, which rings also when the app is closed.
+/// Reminders.kt and Reminders.swift do the rest.
+class PhoneRinger implements Ringer {
+  const PhoneRinger();
 
   @override
   Future<void> plan(List<PlannedReminder> reminders) =>

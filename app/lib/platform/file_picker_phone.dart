@@ -1,18 +1,18 @@
-// Android's side of file_picker.dart.
+// The phone's side of file_picker.dart: CalendarFiles.kt and CalendarFiles.swift.
 import 'package:flutter/services.dart';
 
 import '../data/calendar_file.dart';
 import 'channel.dart';
 import 'file_picker.dart';
 
-FilePicker createFilePicker() => AndroidFilePicker();
+FilePicker createFilePicker() => PhoneFilePicker();
 
-class AndroidFilePicker implements FilePicker {
+class PhoneFilePicker implements FilePicker {
   @override
   Future<CalendarFile?> choose() async {
     try {
       final answer = await platformChannel.invokeMapMethod<String, Object?>('chooseFile');
-      return answer == null ? null : readAndroidFile(answer);
+      return answer == null ? null : readPhoneFile(answer);
     } on PlatformException {
       throw const FileNotReadable();
     }
@@ -32,6 +32,6 @@ class AndroidFilePicker implements FilePicker {
   }
 }
 
-/// Reads a file that the Android side sends.
-CalendarFile readAndroidFile(Map<Object?, Object?> answer) =>
+/// Reads a file that the phone sends.
+CalendarFile readPhoneFile(Map<Object?, Object?> answer) =>
     CalendarFile(answer['name']! as String, answer['bytes']! as Uint8List);

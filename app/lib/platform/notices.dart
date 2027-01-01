@@ -8,7 +8,7 @@ enum NoticeState { on, canAsk, blocked }
 
 Future<NoticeState> readNoticeState() async {
   if (kIsWeb) return _readBrowserState();
-  if (!onAndroid) return NoticeState.blocked;
+  if (!onPhone) return NoticeState.blocked;
   final state = await platformChannel.invokeMethod<String>('noticeState');
   return NoticeState.values.byName(state!);
 }
@@ -19,8 +19,8 @@ NoticeState _readBrowserState() => switch (browserNoticePermission) {
   _ => NoticeState.canAsk,
 };
 
-/// Asks the person. Android opens its own settings when they said no before.
+/// Asks the person. A phone opens its own settings when they said no before.
 Future<void> askForNotices() async {
   if (kIsWeb) return askForBrowserNotices();
-  if (onAndroid) await platformChannel.invokeMethod<void>('askForNotices');
+  if (onPhone) await platformChannel.invokeMethod<void>('askForNotices');
 }

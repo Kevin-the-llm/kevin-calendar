@@ -1,4 +1,4 @@
-// The app's own log, for "Send debug logs". On Android it is kept in a sealed
+// The app's own log, for "Send debug logs". On a phone it is kept in a sealed
 // file too, so the lines from before a crash are there at the next start.
 //
 // No words of events, names or addresses go in: only what this app's code writes,

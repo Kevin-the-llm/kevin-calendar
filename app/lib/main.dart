@@ -17,10 +17,8 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (kIsWeb) webSemantics = SemanticsBinding.instance.ensureSemantics();
   catchErrors();
-  if (onAndroid) {
-    await AppLog.instance.keepIn(const AndroidSealedBox());
-    await takeAndroidCrashes(AppLog.instance);
-  }
+  if (onPhone) await AppLog.instance.keepIn(const PhoneSealedBox());
+  if (onAndroid) await takeAndroidCrashes(AppLog.instance);
   logEvent('started');
   final home = await Home.start();
   final isSignedIn = await home.hasLogin();

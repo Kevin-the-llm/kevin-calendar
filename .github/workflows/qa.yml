@@ -1,7 +1,7 @@
 name: QA
 
 # Uses the real app like a person would: app/integration_test/qa_test.dart, on
-# a test phone and in a browser. A new QA step goes there, not here.
+# an Android phone, an iPhone and in a browser. A new QA step goes there, not here.
 
 on:
   pull_request:
@@ -40,6 +40,21 @@ jobs:
 
       - name: Use the app on a test phone
         run: scripts/qa-phone.sh
+
+  qa-iphone:
+    if: ${{ github.event.pull_request.user.login != 'kevin-llm-release-bot[bot]' }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Flutter 3.50
+        run: scripts/install-flutter.sh "$HOME/flutter" >> "$GITHUB_PATH"
+
+      - name: Use the app on a test iPhone
+        run: scripts/qa-iphone.sh
 
   qa-website:
     if: ${{ github.event.pull_request.user.login != 'kevin-llm-release-bot[bot]' }}

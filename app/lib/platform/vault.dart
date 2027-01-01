@@ -1,5 +1,6 @@
-// Android's SecretStore and SealedBox. Vault.kt and SealedBox.kt seal the
-// values with keys made in the Android Keystore.
+// The phone's SecretStore and SealedBox. Vault.kt and SealedBox.kt seal the values
+// with keys made in the Android Keystore, and SealedBox.swift with keys in the
+// iPhone's keychain.
 import '../data/sealed_box.dart';
 import '../data/secret_store.dart';
 import 'channel.dart';
@@ -16,8 +17,8 @@ class VaultSecretStore implements SecretStore {
       platformChannel.invokeMethod<void>('writeSecret', {'name': name, 'value': value});
 }
 
-class AndroidSealedBox implements SealedBox {
-  const AndroidSealedBox();
+class PhoneSealedBox implements SealedBox {
+  const PhoneSealedBox();
 
   @override
   Future<String?> read(String name) =>

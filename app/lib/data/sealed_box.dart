@@ -1,5 +1,5 @@
-/// Files that only this app on this phone can open. SealedBox.kt seals them
-/// with a key from the Android Keystore.
+/// Files that only this app on this phone can open. SealedBox.kt and
+/// SealedBox.swift seal them, with a key that stays on the phone.
 abstract class SealedBox {
   Future<String?> read(String name);
 

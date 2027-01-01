@@ -4,6 +4,7 @@ import '../data/calendar_api.dart';
 import '../data/home_http.dart';
 import '../data/kevin_login.dart';
 import '../data/server_cas.dart';
+import '../platform/channel.dart';
 import 'app.dart';
 import 'kevin_mark.dart';
 import 'look.dart';
@@ -35,7 +36,8 @@ class SignInScreen extends StatefulWidget {
 
   final ServerCas cas;
 
-  /// Null hides the switch, on the web.
+  /// Null hides the switch. Only Android needs it: the browser and the iPhone
+  /// trust what the person installed by themselves.
   final UsePhoneCas? onUsePhoneCas;
 
   /// Why the login of another Kevin app could not be used, or null.
@@ -100,12 +102,27 @@ class _SignInScreenState extends State<SignInScreen> {
     if (error is FormatException) {
       return "That isn't a Kevin address. It looks like kevin.example.com.";
     }
-    if (error is UntrustedServer) {
-      return "This app doesn't trust the certificate of Kevin's server. If your home uses its own "
-          'certificate, install it on this phone and turn on the switch below.';
-    }
-    if (error is NotHome) return "Kevin can't be reached. Are you at home or on the VPN?";
+    if (error is UntrustedServer) return _wordsForUntrustedServer();
+    if (error is NotHome) return _wordsForNotHome();
     return "That didn't work. Check the login and try again.";
+  }
+
+  String _wordsForUntrustedServer() {
+    const problem =
+        "This app doesn't trust the certificate of Kevin's server. If your home uses its own "
+        'certificate, install it on this phone';
+    if (onIPhone) {
+      return '$problem and turn it on in Settings, General, About, Certificate Trust Settings.';
+    }
+    return '$problem and turn on the switch below.';
+  }
+
+  String _wordsForNotHome() {
+    const problem = "Kevin can't be reached. Are you at home or on the VPN?";
+    // Without that permission iOS only says that there is no way to the server.
+    if (onIPhone)
+      return '$problem $appTitle also needs "Local Network" in your iPhone\'s settings.';
+    return problem;
   }
 
   @override

@@ -1,6 +1,6 @@
-// Choosing a file, and saving one: by Android (Files.kt), or by the browser.
+// Choosing a file, and saving one: by the phone, or by the browser.
 import '../data/calendar_file.dart';
-import 'file_picker_android.dart'
+import 'file_picker_phone.dart'
     if (dart.library.js_interop) 'file_picker_web.dart'
     as platform_build;
 

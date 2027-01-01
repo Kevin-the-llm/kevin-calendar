@@ -1,4 +1,4 @@
-// The connection on Android and in tests: dart:io.
+// The connection on a phone and in tests: dart:io.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

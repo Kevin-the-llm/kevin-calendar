@@ -1,6 +1,6 @@
-// Small secrets: Kevin's renewal key and the server's addresses. On Android
-// they are sealed with a key that can't leave the phone (Vault.kt). On the web
-// and in tests they live in memory only.
+// Small secrets: Kevin's renewal key and the server's addresses. On a phone
+// they are sealed with a key that stays there (Vault.kt, SealedBox.swift). On the
+// web and in tests they live in memory only.
 
 abstract class SecretStore {
   Future<String?> read(String name);
