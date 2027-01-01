@@ -49,12 +49,21 @@ typedef _DrawnView = ({CalendarView view, int customDays});
 
 /// The main screen: the top bar, the side panel or drawer, and a view.
 class CalendarScreen extends StatefulWidget {
-  const CalendarScreen({super.key, required this.data, required this.onSignOut, this.pageRinger});
+  const CalendarScreen({
+    super.key,
+    required this.data,
+    required this.onSignOut,
+    this.pageRinger,
+    this.dayToShow,
+  });
 
   final CalendarData data;
 
   /// Shows reminders in the page itself. Null where Android shows them.
   final PageRinger? pageRinger;
+
+  /// A day that was tapped outside of the app. The screen takes it and sets null.
+  final ValueNotifier<DateTime?>? dayToShow;
   final VoidCallback onSignOut;
 
   @override
@@ -101,6 +110,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
     // Moves the line that shows the time, and goes to the new day at midnight.
     _everyMinute = Timer.periodic(const Duration(minutes: 1), (_) => setState(() {}));
     widget.data.addListener(_tellAboutChanges);
+    _takeTappedDay();
+    widget.dayToShow?.addListener(_showTappedDay);
   }
 
   @override
@@ -108,7 +119,22 @@ class _CalendarScreenState extends State<CalendarScreen> {
     _everyMinute.cancel();
     _daysFocus.dispose();
     widget.data.removeListener(_tellAboutChanges);
+    widget.dayToShow?.removeListener(_showTappedDay);
     super.dispose();
+  }
+
+  void _showTappedDay() => setState(_takeTappedDay);
+
+  /// Goes to the day that was tapped outside of the app, if there is one.
+  void _takeTappedDay() {
+    final day = widget.dayToShow?.value;
+    if (day == null) return;
+    widget.dayToShow!.value = null;
+    _pickedDay = day;
+    _pickedView = CalendarView.day;
+    _scrolledToDay = null;
+    _isMonthOpen = false;
+    _isSearching = false;
   }
 
   /// Tells the person what became of changes that were sent later.

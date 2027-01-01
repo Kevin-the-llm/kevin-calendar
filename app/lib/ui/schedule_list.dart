@@ -282,16 +282,12 @@ class EntryCard extends StatelessWidget {
             entry.title,
             style: const TextStyle(fontSize: 15, height: 20 / 15, fontWeight: FontWeight.w700),
           ),
-          Text(_timeAndMore(), style: const TextStyle(fontSize: 13, height: 17 / 13)),
+          Text(
+            timeWords.entryTimeAndPlace(entry),
+            style: const TextStyle(fontSize: 13, height: 17 / 13),
+          ),
         ],
       ),
     ),
   );
-
-  /// The time with the place, or with the calendar for a whole day.
-  String _timeAndMore() {
-    final time = timeWords.entryTime(entry);
-    if (entry.instance.location.isNotEmpty) return '$time, ${entry.instance.location}';
-    return entry.instance.allDay ? '$time, ${entry.calendar.name}' : time;
-  }
 }
