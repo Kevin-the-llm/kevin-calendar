@@ -116,7 +116,7 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
             "chooseFile" -> chooseFile(result)
             "saveFile" -> saveFile(call, result)
             "openKevinTasks" -> result.success(openKevinTasks(call.argument<String>("website")))
-            "openLink" -> result.success(openLink(call.argument<String>("address")!!))
+            "openWebsite" -> result.success(openWebsite(call.argument<String>("address")!!))
             "openPlace" -> result.success(openPlace(call.argument<String>("place")!!))
             "timeZone" -> result.success(describeTimeZone())
             "tellKevinTasks" -> {
@@ -140,7 +140,7 @@ class Bridge(private val context: Context, messenger: BinaryMessenger) :
 
     /** Opens a web address in the browser, or in the app that owns the site.
      * Another kind of address could start any app on the phone. */
-    private fun openLink(address: String): Boolean {
+    private fun openWebsite(address: String): Boolean {
         val link = Uri.parse(address)
         if (link.scheme != "https" && link.scheme != "http") return false
         return openScreen(Intent(Intent.ACTION_VIEW, link).addCategory(Intent.CATEGORY_BROWSABLE))
