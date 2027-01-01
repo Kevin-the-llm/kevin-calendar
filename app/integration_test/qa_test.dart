@@ -298,12 +298,14 @@ Future<void> _hideACalendar(WidgetTester tester) async {
   await _waitFor(tester, find.text('Call Grandma'));
 }
 
-/// Looks at a task from Kevin Tasks, and hides the tasks and shows them again.
+/// Completes a task from Kevin Tasks and undoes it, and hides the tasks and shows them again.
 Future<void> _seeATask(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('Return library books'));
   await _waitFor(tester, find.text('Open in Kevin Tasks'));
-  await _tapWhenShown(tester, find.byTooltip('Close'));
-  await _waitUntilGone(tester, find.byTooltip('Close'));
+  await _tapWhenShown(tester, find.text('Mark completed'));
+  await _waitUntilGone(tester, find.text('Return library books'));
+  await _tapWhenShown(tester, find.text('Undo'));
+  await _waitFor(tester, find.text('Return library books'));
   await _openPanel(tester);
   await _tapWhenShown(tester, find.text('Tasks'));
   await _waitUntilGone(tester, find.text('Return library books'));

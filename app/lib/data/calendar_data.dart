@@ -36,7 +36,7 @@ const _monthsAhead = 24;
 /// The space that a task with a time gets between the hours.
 const _taskLength = Duration(minutes: 30);
 
-/// Tasks are drawn like the events of this calendar, which nobody can change.
+/// Tasks are drawn like the events of this calendar. They change by calls of their own.
 const _tasksCalendar = Calendar(id: 'tasks', name: 'Tasks', colour: 'green', role: Role.read);
 
 /// Someone who changes one thing often changes the next right after it.
@@ -381,6 +381,49 @@ class CalendarData extends ChangeNotifier {
 
   /// Where a browser opens Kevin Tasks. Null when home doesn't know it.
   String? get tasksWebsite => _tasks.website;
+
+  /// Whether to offer new tasks. One that isn't drawn would seem to be lost.
+  bool get canAddTasks => hasTasks && _tasks.canChange && settings.showTasks;
+
+  /// Makes a task in Kevin Tasks. [time] is like "18:00", or null for none. This and the
+  /// next ones throw when home can't be reached or refuses. Nothing is kept for later.
+  Future<void> addTask(String title, DateTime day, String? time, {required String key}) =>
+      _changeTasks(() async => _tasks.put(await api.addTask(title, day, time, key: key)));
+
+  /// Moves [task] to another day or time. Returns what moves it back.
+  Future<Future<void> Function()> moveTask(DayTask task, DateTime day, String? time) async {
+    await _sendTaskMove(task.id, day, time);
+    return () => _sendTaskMove(task.id, task.day, task.time);
+  }
+
+  Future<void> _sendTaskMove(String taskId, DateTime day, String? time) => _changeTasks(
+    () async => _tasks.put(await api.moveTask(taskId, day, time, key: newEventId())),
+  );
+
+  /// Finishes [task]. Returns what opens it again.
+  Future<Future<void> Function()> finishTask(DayTask task) async {
+    late final String finishedId;
+    await _changeTasks(() async {
+      finishedId = await api.finishTask(task.id, task.day, key: newEventId());
+      _tasks.remove(task.id);
+    });
+    return () => _changeTasks(() async {
+      await api.reopenTask(finishedId, key: newEventId());
+      _tasks.put(task);
+    });
+  }
+
+  /// Makes a change, and asks home for the tasks again. A repeating task is on another
+  /// day then, and one that can't be changed may be gone.
+  Future<void> _changeTasks(Future<void> Function() change) async {
+    try {
+      await change();
+    } finally {
+      _notify();
+      _tasks.expire();
+      unawaited(_loadTasks());
+    }
+  }
 
   Future<void> setShowsTasks(bool shows) => _callHome(() async {
     await _useSettings(await api.changeSettings({'show_tasks': shows}));
@@ -993,7 +1036,8 @@ class CalendarData extends ChangeNotifier {
       calendar: _tasksCalendar,
       start: start,
       end: end,
-      isTask: true,
+      task: task,
+      canMoveTask: _tasks.canChange,
     );
   }
 

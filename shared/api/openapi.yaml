@@ -314,8 +314,8 @@ paths:
     get:
       summary: The person's open tasks from Kevin Tasks in a range of days.
       description: >
-        Only to look at. The calendar keeps none of them. is_on is false when this
-        home has no Kevin Tasks, and also when it can't be reached.
+        The calendar keeps none of them. is_on is false when this home has no Kevin
+        Tasks, and also when it can't be reached.
       parameters:
         - {name: from, in: query, required: true, schema: {type: string, format: date}}
         - name: to
@@ -332,6 +332,101 @@ paths:
         "400": {$ref: "#/components/responses/Bad"}
         "401": {$ref: "#/components/responses/SignIn"}
         "503": {$ref: "#/components/responses/LoginCheckDown"}
+    post:
+      summary: Makes a task in the person's default list in Kevin Tasks.
+      description: >
+        Here and in the calls below, the Idempotency-Key is not optional. It goes to
+        Kevin Tasks, which does each change once.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/NewTask"}
+      responses:
+        "201":
+          description: The new task.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DayTask"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "403":
+          description: The person never opened Kevin Tasks. The body's code is tasks_not_used.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Error"}
+        "404": {$ref: "#/components/responses/TaskMissing"}
+        "503": {$ref: "#/components/responses/TasksDown"}
+
+  /v1/tasks/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    patch:
+      summary: Moves a task to another day or time.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/TaskTime"}
+      responses:
+        "200":
+          description: The task as it is now.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/DayTask"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/TaskMissing"}
+        "503": {$ref: "#/components/responses/TasksDown"}
+
+  /v1/tasks/{id}/finish:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Finishes a task. A repeating one goes to its next day.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [date]
+              properties:
+                date: {type: string, format: date, description: The day on which the app showed it.}
+      responses:
+        "200":
+          description: What undoes it.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/FinishedTask"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/TaskMissing"}
+        "503": {$ref: "#/components/responses/TasksDown"}
+
+  /v1/tasks/{id}/reopen:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    post:
+      summary: Undoes finishing a task. The id is the finished_id of that answer.
+      parameters:
+        - $ref: "#/components/parameters/IdempotencyKey"
+      responses:
+        "200":
+          description: It is open again.
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/Done"}
+        "400": {$ref: "#/components/responses/Bad"}
+        "401": {$ref: "#/components/responses/SignIn"}
+        "404": {$ref: "#/components/responses/TaskMissing"}
+        "503": {$ref: "#/components/responses/TasksDown"}
 
   /v1/search:
     get:
@@ -1108,6 +1203,26 @@ components:
           schema: {$ref: "#/components/schemas/Error"}
           example: {error: "Can't check your login right now. Try again in a minute.",
                     code: login_check_down}
+    TaskMissing:
+      description: >
+        Kevin Tasks doesn't have this task, or this home has no Kevin Tasks. The body's
+        code is no_such_task.
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: "This task isn't there any more.", code: no_such_task}
+    TasksDown:
+      description: >
+        Kevin Tasks can't be reached, and the body's code is tasks_down. Or the login
+        couldn't be checked, and it is login_check_down. Neither is a sign-out.
+      headers:
+        Retry-After:
+          schema: {type: integer, example: 30}
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+          example: {error: "Kevin Tasks can't be reached right now. Try again in a minute.",
+                    code: tasks_down}
     KevinOff:
       description: The person switched Kevin off in their settings. The body's code is kevin_off.
       content:
@@ -1934,9 +2049,12 @@ components:
 
     DayTasks:
       type: object
-      required: [is_on, website, tasks]
+      required: [is_on, can_change, website, tasks]
       properties:
         is_on: {type: boolean}
+        can_change:
+          type: boolean
+          description: Whether the calls below /v1/tasks that change tasks work here.
         website:
           type: string
           nullable: true
@@ -1958,6 +2076,31 @@ components:
           nullable: true
           description: A clock time where the person is. Null for a task without one.
           example: "18:00"
+
+    NewTask:
+      type: object
+      required: [title, date, time]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 1024}
+        date: {type: string, format: date}
+        time: {type: string, nullable: true, example: "18:00"}
+
+    TaskTime:
+      type: object
+      required: [date, time]
+      properties:
+        date: {type: string, format: date}
+        time: {type: string, nullable: true, example: "18:00"}
+
+    FinishedTask:
+      type: object
+      required: [finished_id]
+      properties:
+        finished_id:
+          type: string
+          description: >
+            For the reopen call. A repeating task leaves a finished copy with an id of
+            its own.
 
     InstanceList:
       type: object
