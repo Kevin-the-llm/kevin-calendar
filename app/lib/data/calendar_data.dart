@@ -144,7 +144,11 @@ class CalendarData extends ChangeNotifier {
   DateTime get today => dayOf(clockNow);
 
   /// How far the person's clock is ahead of UTC now. Null until home has said it.
-  Duration? get zoneOffsetNow => _zoneClock?.clockTimeAt(now).difference(now);
+  Duration? get zoneOffsetNow {
+    // Read once: the clock goes on between two looks at it.
+    final moment = now;
+    return _zoneClock?.clockTimeAt(moment).difference(moment);
+  }
 
   DateTime get now => _now().toUtc();
 
