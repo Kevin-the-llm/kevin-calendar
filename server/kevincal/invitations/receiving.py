@@ -262,4 +262,16 @@ def _may_speak_for(address, message, delivery):
     is_proven = delivery.is_verified or message.method in ("REPLY", "COUNTER")
     if delivery.sender == address:
         return is_proven
-    return delivery.sender == GOOGLE_SENDER and delivery.is_verified
+    if delivery.sender != GOOGLE_SENDER or not delivery.is_verified:
+        return False
+    return _find_author(message) == address
+
+
+def _find_author(message):
+    """Returns the address that a message says it is from, or None. Google sends for
+    all of its users, and each can only write as themselves."""
+    if message.method in ("REPLY", "COUNTER"):
+        guests = read_guests(message.main_block)
+        return guests[0].address if len(guests) == 1 else None
+    organizer = read_organizer(message.main_block)
+    return organizer.address if organizer else None

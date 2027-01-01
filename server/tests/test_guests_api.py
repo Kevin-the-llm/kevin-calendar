@@ -341,6 +341,18 @@ class InvitedTest(GuestsTestCase):
             [(guest["address"], guest["answer"]) for guest in party["guests"]],
             [("alex@example.com", "needs_action"), ("kim@example.org", "accepted")])
 
+    def test_google_speaks_only_for_the_organizer_it_names(self):
+        google = "calendar-notification@google.com"
+        self.receive(make_invitation())
+        for method in ["REQUEST", "CANCEL"]:
+            forged = make_invitation(method, sequence=1, title="Forged")
+            forged = forged.replace("mailto:robin@example.org", "mailto:eve@example.net")
+            self.assertEqual(self.receive(forged, sender=google), "ignored")
+        self.assertEqual(self.get_party()["title"], "Party")
+        self.assertEqual(self.get_party()["status"], "confirmed")
+        update = make_invitation(sequence=1, title="Big party")
+        self.assertEqual(self.receive(update, sender=google), "updated")
+
     def test_strangers_add_nothing(self):
         self.assertEqual(self.receive(make_invitation(), is_known_sender=False), "ignored")
         self.assertEqual(self.receive(make_invitation(), is_verified=False), "ignored")
