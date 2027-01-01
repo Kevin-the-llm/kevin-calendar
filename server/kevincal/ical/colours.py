@@ -71,6 +71,9 @@ def read_own_colour(found):
     line = found.get(OWN_COLOUR_PROPERTY)
     if line is None or not OWN_COLOUR.fullmatch(line.value):
         return None
+    # Another app that changes the colour keeps this line of ours as it was.
+    if "COLOR" in found and read_colour(found["COLOR"].value) != read_colour(line.value):
+        return None
     return line.value
 
 
@@ -79,6 +82,13 @@ def write_colour(colour):
     if colour in WORDS_IN_FILES:
         return [f"COLOR:{WORDS_IN_FILES[colour]}"]
     return [f"COLOR:{WORDS_IN_FILES[read_colour(colour)]}", f"{OWN_COLOUR_PROPERTY}:{colour}"]
+
+
+def write_hex(colour):
+    """Returns a colour of the app, or one that a person mixed, like #FF2968."""
+    if colour in APP_COLOURS:
+        return f"#{APP_COLOURS[colour]}"
+    return colour
 
 
 def _find_nearest(wanted):

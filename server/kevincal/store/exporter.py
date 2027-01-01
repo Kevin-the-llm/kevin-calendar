@@ -2,10 +2,11 @@
 
 import dataclasses
 import datetime
+import json
 
 from ..access import hide_details, sees_details
 from ..ical.guests import without_people, write_guest, write_organizer
-from ..ical.writer import FileEvent, write_calendar
+from ..ical.writer import FileEvent, write_calendar, write_object
 from ..repeats import list_by_rule, read_time
 
 
@@ -37,17 +38,35 @@ class Exporter:
             if calendar.role == "owner" and calendar.kind == "own":
                 yield self.write(user_id, calendar.id)
 
-    def _list_events(self, user_id, calendar):
-        """Returns the FileEvents of a calendar. Each series comes with its
-        changed occurrences."""
+    def write_objects(self, user_id, calendar_id, event_ids):
+        """Returns {event id: the bytes of a file with only this event} for those of
+        the events that are in the calendar. A series has its changed occurrences."""
+        calendar = self.calendars.get(user_id, calendar_id)
+        file_events_by_id = {}
+        for file_event in self._list_events(user_id, calendar, event_ids):
+            event_id = file_event.event.series_id or file_event.event.id
+            # To another app, the reminders it gets are simply those of the event.
+            file_event = dataclasses.replace(file_event, has_own_reminders=None)
+            file_events_by_id.setdefault(event_id, []).append(file_event)
+        now = datetime.datetime.now(datetime.UTC)
+        objects = {}
+        for event_id, file_events in file_events_by_id.items():
+            objects[event_id] = write_object(file_events, now)
+        return objects
+
+    def _list_events(self, user_id, calendar, event_ids=None):
+        """Returns the FileEvents of a calendar, or only of some events in it. Each
+        series comes with its changed occurrences."""
         rows = self.database.rows(
-            "SELECT * FROM events WHERE calendar_id = ? ORDER BY start_local, id", (calendar.id,))
+            "SELECT * FROM events WHERE calendar_id = :calendar_id AND (:event_ids IS NULL "
+            "OR COALESCE(series_id, id) IN (SELECT value FROM json_each(:event_ids))) ORDER BY start_local, id",
+            {"calendar_id": calendar.id, "event_ids": None if event_ids is None else json.dumps(event_ids)})
         occurrence_rows = {}
         for row in rows:
             if row["series_id"] is not None:
                 occurrence_rows.setdefault(row["series_id"], []).append(row)
         details = _EventDetails(
-            calendar, self._list_origins(calendar.id),
+            calendar, self._list_origins(calendar.id, event_ids),
             self.events.reminders.get_all(user_id, [row["id"] for row in rows]))
         file_events = []
         for row in rows:
@@ -65,13 +84,15 @@ class Exporter:
         origins = {event_id: (uid, self.events.origins.read_extra(event_id))}
         return self._write_group(_GuestDetails(origins, sequence), row, occurrence_rows)
 
-    def _list_origins(self, calendar_id):
+    def _list_origins(self, calendar_id, event_ids):
         """Returns {event id: (UID, extra lines)}, with the guests that the events
-        of a calendar got here."""
-        origins = self.events.origins.list(calendar_id)
+        of a calendar got here. event_ids can be None for all of them."""
+        origins = self.events.origins.list(calendar_id, event_ids)
         rows = self.database.rows(
             "SELECT id, series_id FROM events JOIN invitations ON event_id = COALESCE(series_id, id) "
-            "WHERE calendar_id = ? AND organizer_id IS NOT NULL", (calendar_id,))
+            "WHERE calendar_id = :calendar_id AND organizer_id IS NOT NULL AND (:event_ids IS NULL "
+            "OR event_id IN (SELECT value FROM json_each(:event_ids)))",
+            {"calendar_id": calendar_id, "event_ids": None if event_ids is None else json.dumps(event_ids)})
         for row in rows:
             main_id = row["series_id"] or row["id"]
             uid, extra = origins.get(row["id"], (main_id, []))

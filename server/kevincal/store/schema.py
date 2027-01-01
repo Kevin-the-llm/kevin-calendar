@@ -281,4 +281,26 @@ MIGRATIONS = [
     );
     CREATE INDEX event_files_by_file ON event_files (file_id);
     """,
+    """
+    -- The passwords of other calendar apps, which can't ask LibreChat. Only a hash is
+    -- kept. data is sealed: the name that the person gave it.
+    CREATE TABLE app_passwords (
+        id TEXT PRIMARY KEY,
+        user_id TEXT NOT NULL,
+        password_hash TEXT NOT NULL UNIQUE,
+        made_at INTEGER NOT NULL,
+        last_used_at INTEGER,
+        data BLOB NOT NULL
+    );
+    CREATE INDEX app_passwords_by_user ON app_passwords (user_id);
+
+    -- What another calendar app calls an event that it made. name_key is a blind
+    -- token of the name. No reference: an app can ask for it after the event is gone.
+    CREATE TABLE dav_names (
+        event_id TEXT PRIMARY KEY,
+        name_key TEXT NOT NULL,
+        data BLOB NOT NULL
+    );
+    CREATE INDEX dav_names_by_name ON dav_names (name_key);
+    """,
 ]

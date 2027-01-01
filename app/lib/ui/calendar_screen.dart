@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../data/calendar_data.dart';
 import '../data/days.dart';
 import '../data/pending_change.dart';
+import '../platform/printer.dart';
 import '../platform/reminder_watch.dart';
 import 'add_calendar.dart';
 import 'arrow_keys.dart';
@@ -26,6 +27,7 @@ import 'keyboard_shortcuts.dart';
 import 'look.dart';
 import 'month_grid.dart';
 import 'pickers.dart';
+import 'print_page.dart';
 import 'quick_create.dart';
 import 'reminder_banner.dart';
 import 'schedule_list.dart';
@@ -216,6 +218,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
     );
   }
 
+  /// Prints the days that [drawn] shows.
+  Future<void> _print(_DrawnView drawn) async {
+    final day = _scrolledToDay ?? _day;
+    final days = drawn.view.daysAround(day, widget.data.settings, drawn.customDays);
+    // The schedule may be scrolled to days that are not loaded to the end.
+    await widget.data.showAlso(days.first, addDays(days.last, 1));
+    if (!mounted) return;
+    final page = writePrintPage(widget.data, drawn.view, days, day: day);
+    final isOpen = await printer.printPage(page.html, title: page.title, isWide: page.isWide);
+    if (mounted && !isOpen) showMessage(context, "This device can't print.");
+  }
+
   void _openSearch({required bool isWide}) {
     if (isWide) {
       setState(() => _isSearching = true);
@@ -328,6 +342,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
         return KeyboardShortcuts(
           actions: _keyActions(_drawnView(view, isWide: isWide), isWide: isWide),
           onUndo: pressUndo,
+          onPrint: () => _print(_drawnView(view, isWide: isWide)),
           child: isWide ? _buildWide(view) : _buildNarrow(view),
         );
       },
@@ -361,6 +376,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             onView: _pickView,
             invitations: InvitationsButton(data: widget.data, isWide: true),
             onSearch: () => _openSearch(isWide: true),
+            onPrint: () => _print(drawn),
             onKevin: _kevinAction(isWide: true),
             onSettings: _openSettings,
           ),
@@ -426,6 +442,10 @@ class _CalendarScreenState extends State<CalendarScreen> {
             onView: (picked) {
               _scaffoldKey.currentState!.closeDrawer();
               _pickView(picked);
+            },
+            onPrint: () {
+              _scaffoldKey.currentState!.closeDrawer();
+              _print(_drawnView(view, isWide: false));
             },
             onSettings: () {
               _scaffoldKey.currentState!.closeDrawer();

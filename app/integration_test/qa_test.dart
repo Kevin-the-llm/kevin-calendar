@@ -19,6 +19,7 @@ import 'package:kevincalendar/platform/device_zone.dart';
 import 'package:kevincalendar/platform/file_picker.dart';
 import 'package:kevincalendar/platform/home_widgets.dart';
 import 'package:kevincalendar/platform/link_opener.dart';
+import 'package:kevincalendar/platform/printer.dart';
 import 'package:kevincalendar/platform/reminder_watch.dart';
 import 'package:kevincalendar/ui/app.dart';
 import 'package:kevincalendar/ui/ask_kevin.dart';
@@ -545,6 +546,23 @@ Future<void> _shareWithOtherApps(WidgetTester tester) async {
   await _leaveSettings(tester);
 }
 
+/// Makes a password for another calendar app, and removes it again.
+Future<void> _syncWithOtherApps(WidgetTester tester) async {
+  await _openSettings(tester);
+  await _tapWhenShown(tester, find.text('Sync with other calendar apps'));
+  await _tapWhenShown(tester, find.text('Make a password'));
+  await _waitFor(tester, find.byType(AlertDialog));
+  await _type(tester, find.byType(TextField).last, 'Thunderbird');
+  await _tapWhenShown(tester, find.text('Make password'));
+  await _waitFor(tester, find.text('demo-only-opens-nothing'));
+  await _tapWhenShown(tester, find.byTooltip('Remove Thunderbird'));
+  await _tapWhenShown(tester, find.text('Remove'));
+  await _waitUntilGone(tester, find.byTooltip('Remove Thunderbird'));
+  await _tapWhenShown(tester, find.byTooltip('Back').last);
+  await _waitUntilGone(tester, find.text('Make a password'));
+  await _leaveSettings(tester);
+}
+
 Future<void> _openCalendarSettings(WidgetTester tester, String calendar) async {
   await _openSettings(tester);
   final settings = find.byType(SettingsScreen);
@@ -572,6 +590,31 @@ Future<void> _chooseDarkTheme(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('Dark'));
   await _waitFor(tester, _darkSettingsScreen());
   await _leaveSettings(tester);
+}
+
+/// The real print window would stay over the app, out of a test's reach.
+class _PrinterForQa implements Printer {
+  String? printedHtml;
+
+  @override
+  Future<bool> printPage(String html, {required String title, required bool isWide}) async {
+    printedHtml = html;
+    return true;
+  }
+}
+
+/// Prints the days on the screen, from the drawer on a phone.
+Future<void> _printTheDays(WidgetTester tester) async {
+  final printerForQa = _PrinterForQa();
+  printer = printerForQa;
+  if (find.byType(WideTopBar).evaluate().isNotEmpty) {
+    await _tapWhenShown(tester, find.byTooltip('Print'));
+  } else {
+    await _openDrawer(tester);
+    await _tapWhenShown(tester, find.text('Print'));
+  }
+  await _waitUntil(tester, () => printerForQa.printedHtml != null, 'Nothing was printed');
+  await _waitUntilGone(tester, find.byType(Drawer));
 }
 
 /// Android's and the browser's own file windows are out of a test's reach.
@@ -780,6 +823,7 @@ void main() {
     await _useTheTrash(tester);
     await _makeABirthday(tester);
     await _seeEveryView(tester);
+    await _printTheDays(tester);
     await _dragAnEvent(tester);
     await _searchForAnEvent(tester);
     await _askKevin(tester);
@@ -791,6 +835,7 @@ void main() {
     await _addAndRemoveHolidays(tester);
     await _shareAtHome(tester);
     await _shareWithOtherApps(tester);
+    await _syncWithOtherApps(tester);
     await _seeTheWorldClock(tester);
     await _chooseDarkTheme(tester);
     await _importAndExport(tester);
