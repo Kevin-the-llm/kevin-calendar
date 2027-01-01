@@ -90,7 +90,7 @@ class _QuickCreateState extends State<QuickCreate> {
     setState(() => _isReading = false);
     if (read == null) return;
     _draft.takeFrom(read);
-    _showEditor(help: KevinHelp(sentence, read));
+    _showEditor(help: KevinHelp.typed(sentence, read));
   }
 
   void _openEditor() {
