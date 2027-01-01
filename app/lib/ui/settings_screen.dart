@@ -17,12 +17,16 @@ import 'import_screen.dart';
 import 'memory_switch.dart';
 import 'setting_rows.dart';
 import 'side_panel.dart';
+import 'trash_screen.dart';
 import 'widgets.dart';
 import 'zone_picker.dart';
 
 const _weekStarts = {'monday': 'Monday', 'saturday': 'Saturday', 'sunday': 'Sunday'};
 const _timeFormats = {'12h': '2:00 pm', '24h': '14:00'};
 const _customViewLengths = [2, 3, 4, 5, 6, 7, 14, 21, 28];
+
+/// The service takes no more than this.
+const _mostWorldClockZones = 10;
 const _eventLengths = {
   15: '15 minutes',
   30: '30 minutes',
@@ -59,6 +63,9 @@ class SettingsScreen extends StatelessWidget {
                 children: [
                   const SettingsHeading('General'),
                   EditorCard(rows: _buildGeneralRows(context)),
+                  const SizedBox(height: 24),
+                  const SettingsHeading('World clock'),
+                  EditorCard(rows: _buildWorldClockRows(context)),
                   const SizedBox(height: 24),
                   if (data.settings.kevin) MemorySwitch(api: data.api),
                   const SettingsHeading('Calendars'),
@@ -121,6 +128,12 @@ class SettingsScreen extends StatelessWidget {
       onTap: () => addCalendar(context, data),
       child: const Text('Add calendar'),
     ),
+    EditorRow(
+      icon: Icons.delete_outline,
+      onTap: () => openTrash(context, data),
+      trailing: const EditorIcon(Icons.chevron_right),
+      child: const Text('Trash'),
+    ),
   ];
 
   List<Widget> _buildFileRows(BuildContext context) => [
@@ -144,7 +157,35 @@ class SettingsScreen extends StatelessWidget {
     ),
   ];
 
-  /// [name] is the setting to change: the own zone or the second one.
+  List<Widget> _buildWorldClockRows(BuildContext context) {
+    final zones = data.settings.worldClock;
+    return [
+      for (final zone in zones)
+        EditorRow(
+          icon: Icons.public,
+          trailing: IconButton(
+            tooltip: 'Remove ${zoneWords(zone)}',
+            icon: const EditorIcon(Icons.close),
+            onPressed: () => _change(context, 'world_clock', [...zones]..remove(zone)),
+          ),
+          child: Text(zoneWords(zone)),
+        ),
+      if (zones.length < _mostWorldClockZones)
+        EditorRow(
+          icon: Icons.add,
+          onTap: () => _addToWorldClock(context),
+          child: const Text('Add a city'),
+        ),
+    ];
+  }
+
+  Future<void> _addToWorldClock(BuildContext context) async {
+    final zone = await pickZone(context, data, data.today);
+    if (zone == null || !context.mounted) return;
+    await _change(context, 'world_clock', {...data.settings.worldClock, zone}.toList());
+  }
+
+  /// [name] is the setting to change: the own zone, or the second or third one.
   Future<void> _pickZoneFor(BuildContext context, String name) async {
     final zone = await pickZone(context, data, data.today);
     if (zone != null && context.mounted) await _change(context, name, zone);
@@ -153,6 +194,7 @@ class SettingsScreen extends StatelessWidget {
   List<Widget> _buildGeneralRows(BuildContext context) {
     final settings = data.settings;
     final secondaryTimeZone = settings.secondaryTimeZone;
+    final thirdTimeZone = settings.thirdTimeZone;
     return [
       SettingRow(
         name: 'Time zone',
@@ -167,6 +209,13 @@ class SettingsScreen extends StatelessWidget {
             ? null
             : () => _change(context, 'secondary_time_zone', null),
       ),
+      if (secondaryTimeZone != null || thirdTimeZone != null)
+        SettingRow(
+          name: 'Third time zone',
+          value: thirdTimeZone == null ? 'None' : zoneWords(thirdTimeZone),
+          onTap: () => _pickZoneFor(context, 'third_time_zone'),
+          onClear: thirdTimeZone == null ? null : () => _change(context, 'third_time_zone', null),
+        ),
       _buildChoice(context, 'Week starts on', 'week_start', settings.weekStart, _weekStarts),
       _buildChoice(context, 'Time format', 'time_format', settings.timeFormat, _timeFormats),
       _buildChoice(context, 'Opens with', 'default_view', settings.defaultView, {

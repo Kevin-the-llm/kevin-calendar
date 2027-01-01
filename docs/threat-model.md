@@ -83,4 +83,6 @@ keeps the 50 newest reports.
 - An invitation that was sent can't be taken back. A cancellation doesn't delete it.
 - An answer by mail counts on its From address alone, because many mail servers don't
   prove it. Someone who knows an event's id could answer for a guest.
+- A deleted event stays in the store for 30 days, unless someone who may change it
+  removes it from the trash. Older backups still have it after that.
 - Anyone who can read the cluster's Secrets can read the store's key.

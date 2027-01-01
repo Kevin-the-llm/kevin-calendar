@@ -18,6 +18,7 @@ from . import (
     share_calls,
     sync_calls,
     task_calls,
+    trash_calls,
     validate,
     zone_calls,
 )
@@ -101,5 +102,6 @@ ROUTES = [
     *share_calls.ROUTES,
     *sync_calls.ROUTES,
     *task_calls.ROUTES,
+    *trash_calls.ROUTES,
     *zone_calls.ROUTES,
 ]

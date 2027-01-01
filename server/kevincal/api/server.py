@@ -37,6 +37,7 @@ from ..store.series import SeriesStore
 from ..store.people import PeopleStore
 from ..store.shares import ShareStore
 from ..store.subscriptions import SubscriptionStore
+from ..store.trash import TrashStore
 from . import (
     debug_calls, feed_calls, file_calls, google_calls, guest_calls, kevin_calls, task_calls, validate)
 from .auth import LibreChatAuth, LoginCheckDown
@@ -106,6 +107,7 @@ class Services:
     shares: ShareStore
     events: EventStore
     series: SeriesStore
+    trash: TrashStore
     importer: Importer
     exporter: Exporter
     subscriptions: SubscriptionStore

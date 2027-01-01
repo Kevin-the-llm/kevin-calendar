@@ -13,6 +13,7 @@ from .instances import InstanceStore
 from .origins import OriginStore
 from .reminders import ReminderStore
 from .search import SearchIndex, is_match
+from .trash import DeletedOccurrenceStore
 
 SEALED_FIELDS = ("title", "description", "location", "colour")
 
@@ -50,6 +51,7 @@ class EventStore:
         self.origins = OriginStore(database)
         self.guests = GuestStore(database, changes, self.origins)
         self.authors = AuthorStore(database)
+        self.deleted_occurrences = DeletedOccurrenceStore(database)
         self.instances = InstanceStore(database, changes, self.read, self.reminders)
 
     def get(self, user_id, event_id):

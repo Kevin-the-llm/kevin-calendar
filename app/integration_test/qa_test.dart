@@ -161,6 +161,18 @@ Future<void> _renameAnEvent(WidgetTester tester) async {
   await _waitFor(tester, find.text('Post cards'));
 }
 
+/// Gives an event a colour that is not one of the twelve.
+Future<void> _mixAColour(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.text('Post cards'));
+  await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.edit_outlined));
+  await _tapWhenShown(tester, find.text('Calendar colour'));
+  await _tapWhenShown(tester, find.text('Mix your own…'));
+  await _type(tester, find.widgetWithText(TextField, 'Code'), 'C2185B');
+  await _tapWhenShown(tester, find.text('Use this colour'));
+  await _waitFor(tester, find.text('Your own colour'));
+  await _save(tester);
+}
+
 /// Makes an event that happens every day, and deletes all of it.
 Future<void> _repeatAnEvent(WidgetTester tester) async {
   await _tapWhenShown(tester, _createButton());
@@ -170,12 +182,36 @@ Future<void> _repeatAnEvent(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text("Doesn't repeat"));
   await _tapWhenShown(tester, find.widgetWithText(MenuItemButton, 'Every day'));
   await _save(tester);
+  await _deleteWaterPlants(tester);
+}
+
+/// Deletes the event that happens every day, all of it.
+Future<void> _deleteWaterPlants(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('Water plants').first);
   await _waitFor(tester, find.text('Every day'));
   await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.delete_outline));
   await _tapWhenShown(tester, find.text('All events'));
   await _tapWhenShown(tester, find.text('Delete'));
   await _waitUntilGone(tester, find.text('Water plants'));
+}
+
+/// Brings a deleted event back from the trash, and empties the trash.
+Future<void> _useTheTrash(WidgetTester tester) async {
+  await _openSettings(tester);
+  await _tapWhenShown(tester, find.text('Trash'));
+  await _tapWhenShown(tester, find.byTooltip('Restore Water plants'));
+  await _waitFor(tester, find.textContaining('Nothing here'));
+  await _tapWhenShown(tester, find.byTooltip('Back').last);
+  await _leaveSettings(tester);
+  await _deleteWaterPlants(tester);
+  await _openSettings(tester);
+  await _tapWhenShown(tester, find.text('Trash'));
+  await _tapWhenShown(tester, find.text('Empty trash'));
+  final question = find.byType(AlertDialog);
+  await _tapWhenShown(tester, find.descendant(of: question, matching: find.text('Empty trash')));
+  await _waitFor(tester, find.textContaining('Nothing here'));
+  await _tapWhenShown(tester, find.byTooltip('Back').last);
+  await _leaveSettings(tester);
 }
 
 /// Looks at each view, and goes back to the one that the app starts with.
@@ -409,6 +445,21 @@ Future<void> _openCalendarSettings(WidgetTester tester, String calendar) async {
   await _tapWhenShown(tester, find.descendant(of: settings, matching: find.text(calendar)));
 }
 
+/// Shows the time in another city, and takes it away again.
+Future<void> _seeTheWorldClock(WidgetTester tester) async {
+  await _openSettings(tester);
+  await _tapWhenShown(tester, find.text('Add a city'));
+  await _tapWhenShown(tester, find.text('Tokyo'));
+  await _waitFor(tester, find.byTooltip('Remove Tokyo'));
+  await _leaveSettings(tester);
+  await _openPanel(tester);
+  await _waitFor(tester, find.text('World clock'));
+  await _tapWhenShown(tester, _settingsButton());
+  await _tapWhenShown(tester, find.byTooltip('Remove Tokyo'));
+  await _waitUntilGone(tester, find.byTooltip('Remove Tokyo'));
+  await _leaveSettings(tester);
+}
+
 /// Picks the dark theme in settings and goes back to the calendar.
 Future<void> _chooseDarkTheme(WidgetTester tester) async {
   await _openSettings(tester);
@@ -568,10 +619,12 @@ void main() {
     await _readAnEvent(tester);
     await _createAndDeleteAnEvent(tester);
     await _renameAnEvent(tester);
+    await _mixAColour(tester);
     await _addAReminder(tester);
     await _repeatAnEvent(tester);
     await _inviteSomeone(tester);
     await _answerAnInvitation(tester);
+    await _useTheTrash(tester);
     await _seeEveryView(tester);
     await _dragAnEvent(tester);
     await _searchForAnEvent(tester);
@@ -584,6 +637,7 @@ void main() {
     await _addAndRemoveHolidays(tester);
     await _shareAtHome(tester);
     await _shareWithOtherApps(tester);
+    await _seeTheWorldClock(tester);
     await _chooseDarkTheme(tester);
     await _importAndExport(tester);
     await _importFromGoogle(tester);

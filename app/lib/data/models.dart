@@ -26,6 +26,8 @@ class Settings {
   const Settings({
     this.timeZone = 'UTC',
     this.secondaryTimeZone,
+    this.thirdTimeZone,
+    this.worldClock = const [],
     this.weekStart = 'monday',
     this.timeFormat = '12h',
     this.defaultView = 'automatic',
@@ -43,6 +45,9 @@ class Settings {
   factory Settings.fromJson(Map<String, Object?> json) => Settings(
     timeZone: json['time_zone'] as String,
     secondaryTimeZone: json['secondary_time_zone'] as String?,
+    thirdTimeZone: json['third_time_zone'] as String?,
+    // A copy on the phone can be from before there was one.
+    worldClock: (json['world_clock'] as List? ?? const []).cast<String>(),
     weekStart: json['week_start'] as String,
     timeFormat: json['time_format'] as String,
     defaultView: json['default_view'] as String,
@@ -59,7 +64,10 @@ class Settings {
   );
 
   final String timeZone;
-  final String? secondaryTimeZone;
+  final String? secondaryTimeZone, thirdTimeZone;
+
+  /// The zones whose time is shown beside the calendar.
+  final List<String> worldClock;
   final String weekStart;
   final String timeFormat;
   final String defaultView;
@@ -80,6 +88,8 @@ class Settings {
   Map<String, Object?> toJson() => {
     'time_zone': timeZone,
     'secondary_time_zone': secondaryTimeZone,
+    'third_time_zone': thirdTimeZone,
+    'world_clock': worldClock,
     'week_start': weekStart,
     'time_format': timeFormat,
     'default_view': defaultView,
@@ -603,6 +613,27 @@ class SearchResults {
   );
 
   final List<Instance> upcoming, earlier;
+}
+
+/// Something in the trash, which can still be restored.
+class DeletedEvent {
+  const DeletedEvent({required this.deletedAt, required this.instance});
+
+  factory DeletedEvent.fromJson(Map<String, Object?> json) => DeletedEvent(
+    deletedAt: DateTime.parse(json['deleted_at'] as String),
+    instance: Instance.fromJson(json['instance'] as Map<String, Object?>),
+  );
+
+  /// A UTC moment.
+  final DateTime deletedAt;
+  final Instance instance;
+
+  bool get _isOfSeries => instance.eventId == instance.seriesId;
+
+  /// Which occurrence of a repeating event was deleted. Null for a whole event.
+  String? get recurrenceId => _isOfSeries ? instance.recurrenceId : null;
+
+  bool get isWholeSeries => _isOfSeries && instance.recurrenceId == null;
 }
 
 /// What is new since the last time, for the app's own copy. See /v1/sync.

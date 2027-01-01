@@ -191,6 +191,16 @@ abstract class CalendarApi {
     String? withoutEventId,
   });
 
+  /// What was deleted in the last 30 days, the last first.
+  Future<List<DeletedEvent>> trash();
+
+  /// Removes something from the trash for good. [recurrenceId] is for one
+  /// occurrence, as in [restoreEvent].
+  Future<void> removeFromTrash(String eventId, {String? recurrenceId});
+
+  /// Removes everything in the trash for good.
+  Future<void> emptyTrash();
+
   /// The calendars in an .ics or .zip file. Nothing is changed.
   Future<List<FoundCalendar>> lookInside(CalendarFile file);
 

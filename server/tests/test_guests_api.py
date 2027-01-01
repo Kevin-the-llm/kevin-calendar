@@ -248,6 +248,16 @@ class SendingTest(GuestsTestCase):
         restored = self.call_ok("POST", f"{EVENT_PATH}/restore", schema="Event")
         self.assertEqual(restored["guests_to_tell"], 1)
 
+    def test_an_event_from_the_trash_goes_out_again(self):
+        self.make_event(guests=[ROBIN])
+        self.send()
+        self.call_ok("DELETE", EVENT_PATH)
+        self.send()
+        [item] = self.call_ok("GET", "/v1/trash", schema="Trash")["items"]
+        self.assertIsNone(item["instance"]["my_answer"])
+        restored = self.call_ok("POST", f"{EVENT_PATH}/restore")
+        self.assertEqual(restored["guests_to_tell"], 1)
+
     def test_a_refused_message_can_be_sent_again(self):
         self.make_event(guests=[ROBIN])
         self.mail.failing_status = 502

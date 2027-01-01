@@ -34,6 +34,7 @@ from kevincal.store.reported_plans import ReportedPlanStore
 from kevincal.store.series import SeriesStore
 from kevincal.store.shares import ShareStore
 from kevincal.store.subscriptions import SubscriptionStore
+from kevincal.store.trash import TrashStore
 
 SERVICE_SECRET = "s3cret"
 STORE_KEY = bytes(range(32))
@@ -60,7 +61,7 @@ class FakeAuth:
 def run_housekeeping(service):
     """Does what the service does by itself once a day."""
     services = service.services
-    Housekeeping(services.events, services.changes, services.answers).run_once()
+    Housekeeping(services.events, services.trash, services.changes, services.answers).run_once()
 
 
 def make_database():
@@ -93,6 +94,7 @@ class ServiceForTests:
             shares=ShareStore(self.database, changes, calendars),
             events=events,
             series=SeriesStore(self.database, events),
+            trash=TrashStore(self.database, events),
             importer=importer,
             exporter=exporter,
             subscriptions=subscriptions,

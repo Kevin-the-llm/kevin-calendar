@@ -75,6 +75,17 @@ class Untold {
   final bool isCancelled;
 }
 
+/// Something in the trash, with its times in the person's own zone.
+class TrashEntry {
+  const TrashEntry({required this.deleted, required this.entry, required this.deletedAt});
+
+  final DeletedEvent deleted;
+  final CalendarEntry entry;
+
+  /// A clock time, as in days.dart.
+  final DateTime deletedAt;
+}
+
 class CalendarData extends ChangeNotifier {
   CalendarData(this.api, {required this.onSignInNeeded, this.cache, DateTime Function()? now})
     : _now = now ?? DateTime.now;
@@ -106,8 +117,8 @@ class CalendarData extends ChangeNotifier {
   ZoneClock? _zoneClock;
   String? _timeZone;
 
-  /// For the second row of hours, when the settings ask for one.
-  ZoneClock? _secondaryZoneClock;
+  /// The clocks of the other zones in the settings, by their names.
+  final _otherZoneClocks = <String, ZoneClock>{};
 
   final _kept = KeptMonths();
   late final _tasks = KeptTasks(api);
@@ -292,7 +303,7 @@ class CalendarData extends ChangeNotifier {
     calendars = state.calendars;
     _timeZone = settings.timeZone;
     _zoneClock = ZoneClock(state.offsets);
-    if (state.secondaryOffsets.isNotEmpty) _secondaryZoneClock = ZoneClock(state.secondaryOffsets);
+    state.otherOffsets.forEach((zone, offsets) => _otherZoneClocks[zone] = ZoneClock(offsets));
     _cursor = state.cursor;
     final months = state.months.where(_isAroundToday).toList();
     final thisMonth = monthOf(today);
@@ -322,7 +333,7 @@ class CalendarData extends ChangeNotifier {
         settings: settings,
         calendars: calendars,
         offsets: zoneClock.offsets,
-        secondaryOffsets: _secondaryZoneClock?.offsets ?? const [],
+        otherOffsets: _otherZoneClocks.map((zone, clock) => MapEntry(zone, clock.offsets)),
         months: _kept.months.where(_isAroundToday).toList(),
       ),
     );
@@ -341,34 +352,44 @@ class CalendarData extends ChangeNotifier {
   Future<void> _useSettings(Settings newSettings) async {
     if (newSettings.timeZone != _timeZone) {
       final timeZone = newSettings.timeZone;
-      final offsets = await api.zoneOffsets(timeZone, _yearsFromNow(-5), _yearsFromNow(14));
-      _zoneClock = ZoneClock(offsets);
+      _zoneClock = await _loadZoneClock(timeZone);
       _timeZone = timeZone;
       // The service lists days in the person's zone, so they moved.
       _kept.removeWhere((_) => true);
     }
-    final secondaryTimeZone = newSettings.secondaryTimeZone;
-    if (secondaryTimeZone == null) {
-      _secondaryZoneClock = null;
-    } else if (secondaryTimeZone != settings.secondaryTimeZone || _secondaryZoneClock == null) {
-      final offsets = await api.zoneOffsets(
-        secondaryTimeZone,
-        _yearsFromNow(-5),
-        _yearsFromNow(14),
-      );
-      _secondaryZoneClock = ZoneClock(offsets);
+    final otherZones = {
+      ?newSettings.secondaryTimeZone,
+      ?newSettings.thirdTimeZone,
+      ...newSettings.worldClock,
+    };
+    for (final zone in otherZones) {
+      _otherZoneClocks[zone] ??= await _loadZoneClock(zone);
     }
+    _otherZoneClocks.removeWhere((zone, _) => !otherZones.contains(zone));
     settings = newSettings;
   }
 
-  /// How far the clocks of the second zone are ahead on [day]. Null when the
-  /// person has no second zone.
-  Duration? secondaryZoneIsAheadBy(DateTime day) {
-    final zoneClock = _zoneClock, secondaryZoneClock = _secondaryZoneClock;
-    if (zoneClock == null || secondaryZoneClock == null) return null;
+  Future<ZoneClock> _loadZoneClock(String zone) async =>
+      ZoneClock(await api.zoneOffsets(zone, _yearsFromNow(-5), _yearsFromNow(14)));
+
+  /// The second and third zone, each with how far its clocks are ahead on [day].
+  /// Without the ones that the person didn't pick or that are not loaded yet.
+  List<(String, Duration)> otherHoursOn(DateTime day) {
+    final zoneClock = _zoneClock;
     final noon = day.add(const Duration(hours: 12));
-    return secondaryZoneClock.clockTimeAt(noon).difference(zoneClock.clockTimeAt(noon));
+    final otherHours = <(String, Duration)>[];
+    for (final zone in [?settings.secondaryTimeZone, ?settings.thirdTimeZone]) {
+      final otherZoneClock = _otherZoneClocks[zone];
+      if (zoneClock == null || otherZoneClock == null) continue;
+      final isAheadBy = otherZoneClock.clockTimeAt(noon).difference(zoneClock.clockTimeAt(noon));
+      otherHours.add((zone, isAheadBy));
+    }
+    return otherHours;
   }
+
+  /// What the clocks show now in [zone], which is one of the zones in the settings.
+  /// Null until its offsets are loaded.
+  DateTime? clockNowIn(String zone) => _otherZoneClocks[zone]?.clockTimeAt(_now());
 
   DateTime _yearsFromNow(int years) => DateTime.utc(_now().year + years);
 
@@ -881,10 +902,8 @@ class CalendarData extends ChangeNotifier {
     final ownClock = _zoneClock;
     if (ownClock == null) return clockTime;
     if (timeZone == settings.timeZone) return ownClock.momentAt(clockTime);
-    final secondaryClock = _secondaryZoneClock;
-    if (secondaryClock != null && timeZone == settings.secondaryTimeZone) {
-      return secondaryClock.momentAt(clockTime);
-    }
+    final otherClock = _otherZoneClocks[timeZone];
+    if (otherClock != null) return otherClock.momentAt(clockTime);
     if (oldTime == null || oldMoment == null) return ownClock.momentAt(clockTime);
     return oldMoment.add(clockTime.difference(readDayOrClockTime(oldTime)));
   }
@@ -1074,6 +1093,43 @@ class CalendarData extends ChangeNotifier {
       isFromHome: isFromHome,
     );
   }
+
+  /// What was deleted in the last 30 days, the last first.
+  Future<List<TrashEntry>> listTrash() async {
+    final entries = <TrashEntry>[];
+    for (final deleted in await api.trash()) {
+      final calendar = findCalendar(deleted.instance.calendarId);
+      if (calendar == null) continue;
+      entries.add(
+        TrashEntry(
+          deleted: deleted,
+          entry: _makeEntry(deleted.instance, calendar),
+          deletedAt: _zoneClock?.clockTimeAt(deleted.deletedAt) ?? deleted.deletedAt,
+        ),
+      );
+    }
+    return entries;
+  }
+
+  /// Brings something back. Its guests may have to hear that it isn't cancelled.
+  Future<void> restoreFromTrash(TrashEntry entry) async {
+    final deleted = entry.deleted;
+    final restored = await api.restoreEvent(
+      deleted.instance.eventId,
+      recurrenceId: deleted.recurrenceId,
+      key: newEventId(),
+    );
+    if (restored.guestsToTell > 0) {
+      _untold[restored.invitationId] = Untold(restored.invitationId, restored.guestsToTell);
+    }
+    await refresh();
+  }
+
+  /// Removes one thing from the trash for good.
+  Future<void> removeFromTrash(TrashEntry entry) =>
+      api.removeFromTrash(entry.deleted.instance.eventId, recurrenceId: entry.deleted.recurrenceId);
+
+  Future<void> emptyTrash() => api.emptyTrash();
 
   /// Lets Kevin read an event in a sentence. Nothing is saved.
   Future<KevinDraft> quickAdd(String sentence) => api.quickAdd(sentence, settings.timeZone);

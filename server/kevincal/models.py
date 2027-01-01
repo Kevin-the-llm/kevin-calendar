@@ -17,6 +17,8 @@ class Settings:
 
     time_zone: str = "UTC"
     secondary_time_zone: str | None = None
+    third_time_zone: str | None = None
+    world_clock: tuple = ()
     week_start: str = "monday"
     time_format: str = "12h"
     default_view: str = "automatic"

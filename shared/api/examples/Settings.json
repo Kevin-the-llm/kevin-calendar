@@ -1,6 +1,8 @@
 {
   "time_zone": "Europe/Paris",
   "secondary_time_zone": "America/New_York",
+  "third_time_zone": "Asia/Tokyo",
+  "world_clock": ["Asia/Tokyo", "Australia/Sydney"],
   "week_start": "monday",
   "time_format": "12h",
   "default_view": "automatic",

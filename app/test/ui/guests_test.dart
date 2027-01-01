@@ -1,16 +1,22 @@
 // Inviting people, answering them, and finding a time, in the demo.
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kevincalendar/data/calendar_data.dart';
 import 'package:kevincalendar/data/fake_calendar_api.dart';
 import 'package:kevincalendar/ui/calendar_screen.dart';
 import 'package:kevincalendar/ui/find_time.dart';
+import 'package:kevincalendar/ui/trash_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app_for_tests.dart';
 
 Finder _field(String label) => find.widgetWithText(TextField, label);
 
-FakeCalendarApi _apiOf(WidgetTester tester) =>
-    tester.widget<CalendarScreen>(find.byType(CalendarScreen)).data.api as FakeCalendarApi;
+CalendarData _dataOf(WidgetTester tester) =>
+    tester.widget<CalendarScreen>(find.byType(CalendarScreen)).data;
+
+FakeCalendarApi _apiOf(WidgetTester tester) => _dataOf(tester).api as FakeCalendarApi;
 
 /// Opens the editor for Call Grandma, which is today at 11:00.
 Future<void> _editCall(WidgetTester tester) async {
@@ -101,6 +107,23 @@ void main() {
     expect(find.text('Tell 1 guest that this is cancelled?'), findsOneWidget);
     await tapOn(tester, find.text('Send'));
     expect(find.text('Call Grandma'), findsNothing);
+  });
+
+  testWidgets('guests can hear that an event is back from the trash', (tester) async {
+    await openDemo(tester, phoneSize);
+    await _editCall(tester);
+    await _inviteSam(tester);
+    await tapOn(tester, find.text('Save'));
+    await tapOn(tester, find.text("Don't send"));
+    await tapOn(tester, find.text('Call Grandma'));
+    await tapOn(tester, find.byTooltip('Delete'));
+    await tapOn(tester, find.text("Don't send"));
+    unawaited(openTrash(tester.element(find.byType(CalendarScreen)), _dataOf(tester)));
+    await tester.pumpAndSettle();
+
+    await tapOn(tester, find.byTooltip('Restore Call Grandma'));
+
+    expect(find.text('Send this to 1 guest?'), findsOneWidget);
   });
 
   for (final size in [phoneSize, computerSize]) {
