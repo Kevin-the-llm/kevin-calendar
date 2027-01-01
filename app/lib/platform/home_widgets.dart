@@ -28,7 +28,8 @@ Map<String, Object?> widgetCalendar(CalendarData data) {
     'month_after': writeDay(monthAfter),
     'entries': [
       for (final entry in data.entriesBetween(firstMonth, monthAfter))
-        _writeEntry(entry, timeWords),
+        // A widget can't strike out what was declined or cancelled, so it leaves it out.
+        if (!entry.instance.isOff) _writeEntry(entry, timeWords),
     ],
   };
 }

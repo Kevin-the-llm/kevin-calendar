@@ -5,6 +5,7 @@ import '../data/calendar_api.dart';
 import '../data/calendar_data.dart';
 import '../data/days.dart';
 import '../data/models.dart';
+import 'invitations.dart';
 import 'pickers.dart';
 import 'repeat_picker.dart';
 import 'widgets.dart';
@@ -41,7 +42,8 @@ Future<void> moveEntry(
     ),
   );
   if (undo == null || !context.mounted) return;
-  offerUndo(context, covers == RepeatScope.one ? 'Event moved' : 'Events moved', undo);
+  _offerUndo(context, data, covers == RepeatScope.one ? 'Event moved' : 'Events moved', undo);
+  await offerToTellGuests(context, data);
 }
 
 /// Asks for a new day and time, and moves [entry] there. For who can't drag.
@@ -98,7 +100,8 @@ Future<bool> deleteEntry(BuildContext context, CalendarData data, Instance insta
   if (covers == null || !context.mounted) return false;
   final undo = await callHome(context, () => data.deleteEvent(instance, covers: covers));
   if (undo == null || !context.mounted) return false;
-  offerUndo(context, _deletedWords(instance, covers), undo);
+  _offerUndo(context, data, _deletedWords(instance, covers), undo);
+  await offerToTellGuests(context, data);
   return true;
 }
 
@@ -123,5 +126,18 @@ Future<RepeatScope?> _askWhatItCovers(
 void offerUndo(BuildContext context, String message, Future<void> Function() undo) {
   showUndo(ScaffoldMessenger.of(context), message, () async {
     if (context.mounted) await callHome(context, undo);
+  });
+}
+
+/// An Undo that brings back what the guests know already, or asks to tell them.
+void _offerUndo(
+  BuildContext context,
+  CalendarData data,
+  String message,
+  Future<void> Function() undo,
+) {
+  offerUndo(context, message, () async {
+    await undo();
+    if (context.mounted) await offerToTellGuests(context, data);
   });
 }

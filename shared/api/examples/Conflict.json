@@ -25,6 +25,11 @@
       1440
     ],
     "details_hidden": false,
+    "guests": [],
+    "organizer": null,
+    "my_answer": null,
+    "is_reply_due": false,
+    "guests_to_tell": 0,
     "kind": "event",
     "birth_year": null
   }

@@ -331,6 +331,35 @@ Future<void> _addAReminder(WidgetTester tester) async {
   await _waitUntilGone(tester, find.byTooltip('Close'));
 }
 
+/// Invites someone at home, looks for a time that suits them, and tells them.
+Future<void> _inviteSomeone(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.text('Call Grandma'));
+  await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.edit_outlined));
+  await _type(tester, find.widgetWithText(TextField, 'Add guests'), 'sam');
+  await _tapWhenShown(tester, find.widgetWithText(ListTile, 'Sam'));
+  await _tapWhenShown(tester, find.text('Find a time'));
+  await _waitFor(tester, find.byType(ChoiceChip));
+  await _tapWhenShown(tester, find.byTooltip('Close'));
+  await _waitUntilGone(tester, find.text('Use this time'));
+  await _save(tester);
+  await _tapWhenShown(tester, find.text('Send'));
+  await _waitFor(tester, find.text('Sent'));
+  await _tapWhenShown(tester, find.text('Call Grandma'));
+  await _waitFor(tester, find.text('1 guest: 1 no answer yet'));
+  await _tapWhenShown(tester, find.byTooltip('Close'));
+  await _waitUntilGone(tester, find.byTooltip('Close'));
+}
+
+/// Answers the invitation that waits in the demo.
+Future<void> _answerAnInvitation(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.byTooltip('1 invitation'));
+  await _tapWhenShown(tester, find.text('Yes'));
+  await _waitFor(tester, find.text('You answered them all.'));
+  await _tapWhenShown(tester, find.byTooltip('Close'));
+  await _waitUntilGone(tester, find.byTooltip('1 invitation'));
+  await _waitUntilGone(tester, find.byTooltip('Close'));
+}
+
 /// Lets the phone itself ring. The demo only reminds in its own page.
 Future<void> _ringOnThePhone(WidgetTester tester) async {
   final soon = DateTime.now().add(const Duration(seconds: 3));
@@ -707,6 +736,8 @@ void main() {
     await _mixAColour(tester);
     await _addAReminder(tester);
     await _repeatAnEvent(tester);
+    await _inviteSomeone(tester);
+    await _answerAnInvitation(tester);
     await _useTheTrash(tester);
     await _makeABirthday(tester);
     await _seeEveryView(tester);

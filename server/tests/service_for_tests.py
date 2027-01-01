@@ -10,6 +10,7 @@ from kevincal.api.connection import DEFAULT_VPN_NETWORKS, parse_networks
 from kevincal.api.server import Services, make_api_server
 from kevincal.feeds.subscriber import Subscriber
 from kevincal.housekeeping import Housekeeping
+from kevincal.invitations.services import make_invitation_services
 from kevincal.kevin.choose import EventChooser
 from kevincal.kevin.service import CalendarKevin
 from kevincal.memory.plans import PlanFinder
@@ -17,6 +18,7 @@ from kevincal.memory.reporter import PlanReporter
 from kevincal.metrics import Registry
 from kevincal.models import Person
 from kevincal.store.answers import AnswerStore
+from kevincal.store.busy_times import BusyTimes
 from kevincal.store.calendars import CalendarStore
 from kevincal.store.changes import ChangeStore
 from kevincal.store.crypto import Keyring
@@ -34,6 +36,7 @@ from kevincal.store.shares import ShareStore
 from kevincal.store.subscriptions import SubscriptionStore
 from kevincal.store.trash import TrashStore
 
+SERVICE_SECRET = "s3cret"
 STORE_KEY = bytes(range(32))
 ALEX = Person(user_id_for("alex@example.com"), "Alex")
 SAM = Person(user_id_for("sam@example.com"), "Sam")
@@ -69,7 +72,7 @@ def make_database():
 class ServiceForTests:
     """The real API over an empty store, on a free port."""
 
-    def __init__(self, test_case):
+    def __init__(self, test_case, kevin_mail=None):
         self.auth = FakeAuth()
         self.database = make_database()
         changes = ChangeStore(self.database)
@@ -78,6 +81,7 @@ class ServiceForTests:
         importer = Importer(self.database, calendars, events)
         subscriptions = SubscriptionStore(self.database, changes)
         people = PeopleStore(self.database, changes, "Europe/Paris")
+        exporter = Exporter(self.database, calendars, events)
         plans = PlanFinder(self.database, calendars, events, subscriptions)
         metrics = Registry()
         debug_folder = tempfile.TemporaryDirectory()
@@ -92,7 +96,7 @@ class ServiceForTests:
             series=SeriesStore(self.database, events),
             trash=TrashStore(self.database, events),
             importer=importer,
-            exporter=Exporter(self.database, calendars, events),
+            exporter=exporter,
             subscriptions=subscriptions,
             subscriber=Subscriber(calendars, subscriptions, importer, fetcher=None, metrics=metrics),
             feed_tokens=FeedTokenStore(self.database, changes, calendars),
@@ -105,6 +109,10 @@ class ServiceForTests:
             plan_reporter=PlanReporter(
                 None, self.auth, people, changes, plans, ReportedPlanStore(self.database)),
             kevin_tasks=None,
+            invitations=make_invitation_services(
+                self.auth, self.database, calendars, events, importer, exporter, people, kevin_mail),
+            busy_times=BusyTimes(calendars, events, people),
+            service_secret=SERVICE_SECRET,
             debug_reports=DebugReportStore(debug_folder.name),
             metrics=metrics,
             vpn_networks=parse_networks(DEFAULT_VPN_NETWORKS))

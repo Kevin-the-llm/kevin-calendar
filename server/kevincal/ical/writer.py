@@ -35,6 +35,9 @@ class FileEvent:
     extra: list
     series: Event | None = None
 
+    # For an invitation. An export counts the event's changes.
+    sequence: int | None = None
+
 
 def write_calendar(calendar: Calendar, file_events, now):
     """Returns the bytes of a file with these events in it. now is a UTC datetime."""
@@ -48,6 +51,24 @@ def write_calendar(calendar: Calendar, file_events, now):
         f"X-WR-TIMEZONE:{calendar.time_zone}",
         *write_colour(calendar.colour),
     ]
+    return _write_file(lines, file_events, now)
+
+
+def write_invitation(method, file_events, now):
+    """Returns the bytes of a message about these events, like a REQUEST. It says
+    nothing about the calendar that they are in."""
+    lines = [
+        "BEGIN:VCALENDAR",
+        f"PRODID:{PRODUCT}",
+        "VERSION:2.0",
+        "CALSCALE:GREGORIAN",
+        f"METHOD:{method}",
+    ]
+    return _write_file(lines, file_events, now)
+
+
+def _write_file(lines, file_events, now):
+    """Returns the bytes of a file that begins with these lines."""
     pieces = [_write_lines(lines)]
     for zone, first_day in sorted(_list_zones(file_events).items()):
         pieces.append(Timezone.from_tzid(zone, first_date=first_day, last_date=ZONES_UNTIL).to_ical())
@@ -79,12 +100,13 @@ def _list_zones(file_events):
 def _write_event(file_event, now):
     """Returns the lines of one event."""
     event = file_event.event
+    sequence = event.revision - 1 if file_event.sequence is None else file_event.sequence
     lines = [
         "BEGIN:VEVENT",
         f"UID:{write_text(file_event.uid)}",
         f"DTSTAMP:{_shorten_time(format_utc(now))}",
         # Other apps take a file's event for a newer one when this went up.
-        f"SEQUENCE:{event.revision - 1}",
+        f"SEQUENCE:{sequence}",
         _write_time("DTSTART", event.start, event.time_zone),
         _write_time("DTEND", event.end, event.end_time_zone or event.time_zone),
         f"SUMMARY:{write_text(event.title)}",

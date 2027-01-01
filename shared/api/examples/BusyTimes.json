@@ -1,0 +1,19 @@
+{
+  "people": [
+    {
+      "address": "sam@example.com",
+      "is_known": true,
+      "busy": [
+        {
+          "start": "2027-01-04T08:00:00Z",
+          "end": "2027-01-04T09:30:00Z"
+        }
+      ]
+    },
+    {
+      "address": "robin@example.org",
+      "is_known": false,
+      "busy": []
+    }
+  ]
+}

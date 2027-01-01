@@ -25,6 +25,9 @@ const _fileTimeout = Duration(minutes: 2);
 /// Home gives up on Kevin after 55 seconds.
 const _kevinTimeout = Duration(seconds: 65);
 
+/// Home sends the emails one after the other.
+const _sendTimeout = Duration(minutes: 2);
+
 class HttpCalendarApi implements CalendarApi {
   HttpCalendarApi({required this.base, required this.http, required this.login});
 
@@ -220,6 +223,45 @@ class HttpCalendarApi implements CalendarApi {
     final path = '/v1/events/$eventId/restore${_occurrence(recurrenceId)}';
     return _call('POST', path, Event.fromJson, key: key);
   }
+
+  @override
+  Future<int> sendInvitations(String eventId) => _call(
+    'POST',
+    '/v1/events/$eventId/invitations',
+    (answer) => answer['guests_to_tell'] as int,
+    timeout: _sendTimeout,
+  );
+
+  @override
+  Future<bool> answerInvitation(String eventId, Answer answer, {String? note}) => _call(
+    'POST',
+    '/v1/events/$eventId/answer',
+    (answer) => answer['is_sent'] as bool,
+    body: {'answer': answer.apiName, 'note': ?note},
+    timeout: _sendTimeout,
+  );
+
+  @override
+  Future<List<Guest>> contacts() =>
+      _call('GET', '/v1/contacts', (answer) => readList(answer['contacts'], Guest.fromJson));
+
+  @override
+  Future<List<BusyPerson>> busyTimes(
+    List<String> addresses,
+    DateTime firstDay,
+    DateTime dayAfter, {
+    String? withoutEventId,
+  }) => _call(
+    'POST',
+    '/v1/busy-times',
+    (answer) => readList(answer['people'], BusyPerson.fromJson),
+    body: {
+      'addresses': addresses,
+      'from': writeDay(firstDay),
+      'to': writeDay(dayAfter),
+      'without_event_id': ?withoutEventId,
+    },
+  );
 
   @override
   Future<List<DeletedEvent>> trash() =>
@@ -489,7 +531,8 @@ class HttpCalendarApi implements CalendarApi {
       throw const NotHome();
     }
     if (answer is! Map<String, Object?>) throw const NotHome();
-    final isRefused = response.status >= 400 && response.status != 409;
+    final isConflict = response.status == 409 && answer.containsKey('event');
+    final isRefused = response.status >= 400 && !isConflict;
     if (isRefused) {
       final message = answer['error'] as String? ?? "That didn't work. Try again.";
       if (answer['code'] == 'google_sign_in') throw GoogleSignInNeeded(message);
