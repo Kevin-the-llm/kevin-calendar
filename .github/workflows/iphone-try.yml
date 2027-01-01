@@ -23,6 +23,13 @@ jobs:
       - if: always()
         timeout-minutes: 15
         run: scripts/try-iphone.sh
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with: {name: shots, path: shots}
+      - if: always()
+        run: |
+          cd shots
+          number=0
+          for shot in $(ls *.png); do
+            number=$((number + 1))
+            if [ $((number % 5)) -ne 0 ] && [ "$shot" != "open.png" ]; then continue; fi
+            sips -s format jpeg -s formatOptions 50 --resampleWidth 360 "$shot" --out small.jpg > /dev/null
+            echo "SHOT $shot $(base64 -i small.jpg | tr -d '\n')"
+          done
