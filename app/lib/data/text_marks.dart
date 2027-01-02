@@ -29,6 +29,9 @@ class TextRun {
   final Uri? link;
 
   String get words => shown ?? text;
+
+  TextRun withLink(Uri link) =>
+      TextRun(text, shown: shown, isMark: isMark, isBold: isBold, isItalic: isItalic, link: link);
 }
 
 /// The look of the text around a part.
@@ -109,7 +112,12 @@ void _addNamedLink(RegExpMatch match, _Look look, List<TextRun> runs) {
     return;
   }
   runs.add(const TextRun('[', shown: '', isMark: true));
-  runs.add(TextRun(words, isBold: look.isBold, isItalic: look.isItalic, link: link));
+  final wordRuns = <TextRun>[];
+  _readInline(words, look, wordRuns);
+  for (final run in wordRuns) {
+    // Words that are an address of their own still lead to the link's.
+    runs.add(run.isMark ? run : run.withLink(link));
+  }
   runs.add(TextRun(']($address)', shown: '', isMark: true));
 }
 

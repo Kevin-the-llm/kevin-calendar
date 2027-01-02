@@ -34,6 +34,17 @@ void main() {
     expect(_describe('- Milk\n- Eggs'), ['•  ', 'Milk', '\n', '•  ', 'Eggs']);
   });
 
+  test('the words of a link can have marks', () {
+    expect(_describe('[**Two** _tickets_](https://a.example)'), [
+      'Two (bold, to https://a.example)',
+      '  (to https://a.example)',
+      'tickets (italic, to https://a.example)',
+    ]);
+    expect(_describe('[https://b.example](https://a.example)'), [
+      'https://b.example (to https://a.example)',
+    ]);
+  });
+
   test('text that only looks like marks stays as it is', () {
     for (final text in [
       'snake_case_name',
