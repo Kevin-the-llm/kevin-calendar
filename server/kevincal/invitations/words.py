@@ -43,6 +43,8 @@ def write_invitation_mail(event, organizer, is_update):
         lines.append("It repeats. This is the first time.")
     if event.location:
         lines.append(f"Where: {event.location}")
+    if event.video_link:
+        lines.append(f"Video call: {event.video_link}")
     if event.description:
         lines += ["", event.description]
     return f"{word}: {_shorten(title)}", "\n".join(lines)

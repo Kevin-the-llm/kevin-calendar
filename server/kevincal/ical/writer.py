@@ -140,6 +140,10 @@ def _write_event(file_event, now):
         lines.append(f"DESCRIPTION:{write_text(event.description)}")
     if event.location:
         lines.append(f"LOCATION:{write_text(event.location)}")
+    if event.video_link:
+        # Calendars that don't know the standard's CONFERENCE may know Google's name.
+        lines.append(f"CONFERENCE;VALUE=URI;FEATURE=VIDEO:{event.video_link}")
+        lines.append(f"X-GOOGLE-CONFERENCE:{event.video_link}")
     if event.colour is not None:
         lines += write_colour(event.colour)
     if event.kind == BIRTHDAY:
@@ -150,9 +154,11 @@ def _write_event(file_event, now):
         lines.append(f"CLASS:{event.visibility.upper()}")
     for text in file_event.extra:
         is_old_rule = text.upper().startswith(("RRULE", "RDATE", "EXDATE"))
-        # The person gave the event a rule of their own since.
-        if event.rrule is None or not is_old_rule:
-            lines.append(text)
+        is_old_link = text.upper().startswith("X-GOOGLE-CONFERENCE")
+        # The person gave the event a rule or a video call of their own since.
+        if (is_old_rule and event.rrule is not None) or (is_old_link and event.video_link):
+            continue
+        lines.append(text)
     if file_event.reminders is not None:
         lines += write_alarms(file_event.reminders, file_event.has_own_reminders, write_text(event.title))
     lines.append("END:VEVENT")

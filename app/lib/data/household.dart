@@ -21,6 +21,7 @@ class Me {
     required this.household,
     this.offersFamily = false,
     this.googleClientId,
+    this.videoCallSite,
   });
 
   factory Me.fromJson(Map<String, Object?> json) {
@@ -33,6 +34,7 @@ class Me {
       household: household,
       offersFamily: json['offers_family'] as bool? ?? false,
       googleClientId: json['google_client_id'] as String?,
+      videoCallSite: json['video_call_site'] as String?,
     );
   }
 
@@ -46,6 +48,9 @@ class Me {
 
   /// Home's own client at Google. Null when home can't import from there.
   final String? googleClientId;
+
+  /// Where any name is a new video call. Null when home has no such site.
+  final String? videoCallSite;
 }
 
 /// What a person may do with a calendar. The names are the API's.

@@ -67,6 +67,7 @@ class FakeCalendarApi implements CalendarApi {
   /// The tests set these to see what the app asks the person.
   bool offersFamily = false;
   String? googleClientId = 'demo';
+  String? videoCallSite = 'https://meet.example.com/';
   List<ShareRequest> shareRequests = const [];
 
   @override
@@ -77,6 +78,7 @@ class FakeCalendarApi implements CalendarApi {
       household: demoHousehold,
       offersFamily: offersFamily,
       googleClientId: googleClientId,
+      videoCallSite: videoCallSite,
     );
   }
 

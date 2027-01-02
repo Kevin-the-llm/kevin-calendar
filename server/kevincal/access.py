@@ -30,6 +30,7 @@ def hide_details(role, event):
         title="Busy" if event.busy else "Free",
         description="",
         location="",
+        video_link="",
         colour=None,
         attachments=(),
         visibility="private",

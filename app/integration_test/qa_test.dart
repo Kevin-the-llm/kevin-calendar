@@ -356,6 +356,19 @@ Future<void> _formatADescription(WidgetTester tester) async {
   await _waitUntilGone(tester, find.byTooltip('Close'));
 }
 
+/// Gives an event a video call, and finds the button to join it.
+Future<void> _addAVideoCall(WidgetTester tester) async {
+  await _tapWhenShown(tester, find.text('Post cards'));
+  await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.edit_outlined));
+  await _tapWhenShown(tester, find.text('New call'));
+  await _waitFor(tester, find.textContaining('https://meet.example.com/'));
+  await _save(tester);
+  await _tapWhenShown(tester, find.text('Post cards'));
+  await _waitFor(tester, find.text('Join video call'));
+  await _tapWhenShown(tester, find.byTooltip('Close'));
+  await _waitUntilGone(tester, find.byTooltip('Close'));
+}
+
 /// Invites someone at home, looks for a time that suits them, and tells them.
 Future<void> _inviteSomeone(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('Call Grandma'));
@@ -823,6 +836,7 @@ void main() {
     await _mixAColour(tester);
     await _addAReminder(tester);
     await _formatADescription(tester);
+    await _addAVideoCall(tester);
     await _attachAFile(tester);
     await _repeatAnEvent(tester);
     await _inviteSomeone(tester);

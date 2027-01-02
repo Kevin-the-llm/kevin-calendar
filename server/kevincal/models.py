@@ -70,6 +70,7 @@ class Event:
     title: str = ""
     description: str = ""
     location: str = ""
+    video_link: str = ""
     colour: str | None = None
 
     # Each is {"id", "name", "size"}. The files themselves are in store/files.py.

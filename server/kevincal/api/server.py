@@ -145,6 +145,7 @@ class Services:
     invitations: InvitationServices
     busy_times: BusyTimes
     service_secret: str | None
+    video_call_site: str | None
     debug_reports: DebugReportStore
     metrics: Registry
     vpn_networks: list

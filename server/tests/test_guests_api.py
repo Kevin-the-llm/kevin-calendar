@@ -190,6 +190,14 @@ class SendingTest(GuestsTestCase):
         self.assertEqual((message.method, message.uid, message.sequence), ("REQUEST", LUNCH_ID, 0))
         self.assertNotIn("Personal", mail["calendar"]["ics"])
 
+    def test_the_email_has_the_link_of_the_video_call(self):
+        link = "https://meet.example.com/lunch"
+        self.make_event(guests=[ROBIN], video_link=link)
+        self.send()
+        [mail] = self.mail.sent
+        self.assertIn(f"Video call: {link}", mail["body_text"])
+        self.assertIn(f"CONFERENCE;VALUE=URI;FEATURE=VIDEO:{link}", unfold(mail["calendar"]["ics"]))
+
     def test_sending_again_sends_nothing(self):
         self.make_event(guests=[ROBIN])
         self.send()

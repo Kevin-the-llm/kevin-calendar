@@ -9,6 +9,7 @@ import '../data/event_draft.dart';
 import '../data/kevin.dart';
 import '../data/models.dart';
 import '../data/repeat_rule.dart';
+import '../data/video_calls.dart';
 import 'attachments.dart';
 import 'dates.dart';
 import 'description_field.dart';
@@ -95,6 +96,7 @@ class EventEditor extends StatefulWidget {
 class _EventEditorState extends State<EventEditor> {
   late final _title = TextEditingController(text: _draft.title);
   late final _location = TextEditingController(text: _draft.location);
+  late final _videoLink = TextEditingController(text: _draft.videoLink);
   late final _description = DescriptionController(text: _draft.description);
 
   /// A guest that the person is typing.
@@ -126,6 +128,7 @@ class _EventEditorState extends State<EventEditor> {
   void dispose() {
     _title.dispose();
     _location.dispose();
+    _videoLink.dispose();
     _description.dispose();
     _nextGuest.dispose();
     super.dispose();
@@ -134,6 +137,7 @@ class _EventEditorState extends State<EventEditor> {
   void _readTextFields() {
     _draft.title = _title.text;
     _draft.location = _location.text;
+    _draft.videoLink = _videoLink.text.trim();
     _draft.description = _description.text;
   }
 
@@ -178,7 +182,7 @@ class _EventEditorState extends State<EventEditor> {
   Future<void> _save() async {
     if (_isSaving || _isReading) return;
     _readTextFields();
-    final problem = _draft.problem;
+    final problem = _draft.problem ?? _readVideoLink();
     if (problem != null) {
       showMessage(context, problem);
       return;
@@ -198,6 +202,16 @@ class _EventEditorState extends State<EventEditor> {
     navigator.pop();
     // The navigator's context stays when this page closes.
     if (navigator.mounted) await offerToTellGuests(navigator.context, widget.data);
+  }
+
+  /// Completes the link of the video call in the draft. Returns what is wrong
+  /// with it, or null.
+  String? _readVideoLink() {
+    final typed = _draft.videoLink;
+    final link = typed.isEmpty ? '' : readVideoLink(typed);
+    if (link == null) return 'The video call needs an https:// link.';
+    _draft.videoLink = link;
+    return null;
   }
 
   /// Goes on with another kind in place of an event.
@@ -441,6 +455,7 @@ class _EventEditorState extends State<EventEditor> {
         ),
       _buildCalendar(),
       _buildReminders(),
+      _buildVideoCall(),
       DescriptionField(controller: _description),
       AttachmentRows(
         api: widget.data.api,
@@ -629,6 +644,25 @@ class _EventEditorState extends State<EventEditor> {
   }
 
   Calendar? get _calendar => widget.data.findCalendar(_draft.calendarId);
+
+  Widget _buildVideoCall() {
+    final site = widget.data.videoCallSite;
+    return ListenableBuilder(
+      listenable: _videoLink,
+      builder: (context, _) => EditorText(
+        icon: Icons.videocam_outlined,
+        hint: 'Add a video call link',
+        controller: _videoLink,
+        isAddress: true,
+        trailing: site == null || _videoLink.text.isNotEmpty
+            ? null
+            : TextButton(
+                onPressed: () => _videoLink.text = makeVideoLink(site),
+                child: const Text('New call'),
+              ),
+      ),
+    );
+  }
 
   Widget _buildCalendar() => EditorChoice<String>(
     mark: ColourMark(colour: _calendar?.colour ?? 'grey'),

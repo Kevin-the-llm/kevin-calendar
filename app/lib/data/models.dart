@@ -307,6 +307,7 @@ class Event {
     this.title = '',
     this.description = '',
     this.location = '',
+    this.videoLink = '',
     this.colour,
     this.attachments = const [],
     this.busy = true,
@@ -338,6 +339,8 @@ class Event {
     title: json['title'] as String,
     description: json['description'] as String,
     location: json['location'] as String,
+    // A copy on the phone can be from before there were any.
+    videoLink: json['video_link'] as String? ?? '',
     colour: json['colour'] as String?,
     // A copy on the phone can be from before there were any.
     attachments: readList(json['attachments'] ?? const [], Attachment.fromJson),
@@ -377,6 +380,9 @@ class Event {
   final String title;
   final String description;
   final String location;
+
+  /// Where the video call is, or empty.
+  final String videoLink;
 
   /// Null for the calendar's colour.
   final String? colour;
@@ -452,6 +458,7 @@ class Event {
     'title': title,
     'description': description,
     'location': location,
+    'video_link': videoLink,
     'colour': colour,
     'attachments': [for (final attachment in attachments) attachment.toJson()],
     'busy': busy,

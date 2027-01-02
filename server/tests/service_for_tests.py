@@ -112,6 +112,7 @@ class ServiceForTests:
             dav_objects=dav_objects,
             dav_writer=DavWriter(self.database, calendars, events, importer, dav_objects),
             google_access=None,
+            video_call_site=None,
             google=None,
             google_links=GoogleLinkStore(self.database, calendars),
             changes=changes,

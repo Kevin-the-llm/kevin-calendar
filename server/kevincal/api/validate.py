@@ -18,6 +18,7 @@ from ..repeats import (
 from ..store.guests import ANSWERS
 from ..store.series import SCOPES
 from ..times import CLOCK_FORMAT, DAY_FORMAT, known_time_zones, when_it_happens
+from ..video import is_video_link
 from .errors import bad_request
 
 
@@ -302,6 +303,15 @@ def repeat_rule(name, value):
     return value
 
 
+def optional_video_link(name, value):
+    """Checks the link of a video call, or an empty text for none."""
+    if value == "":
+        return value
+    if not isinstance(value, str) or not is_video_link(value):
+        raise bad_request(f"{name} must be an https:// address")
+    return value
+
+
 MOST_ATTACHMENTS = 20
 
 ATTACHMENT_CHECKS = {
@@ -325,6 +335,7 @@ EVENT_CHECKS = {
     "title": text_up_to(1000),
     "description": text_up_to(20000),
     "location": text_up_to(1000),
+    "video_link": optional_video_link,
     "all_day": switch,
     "start": text_up_to(16),
     "end": text_up_to(16),

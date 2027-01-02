@@ -2,5 +2,6 @@
   "user": {"id": "u_alex@example.com", "name": "Alex"},
   "household": [{"id": "u_sam@example.com", "name": "Sam"}],
   "offers_family": true,
-  "google_client_id": "1234-made-up.apps.googleusercontent.com"
+  "google_client_id": "1234-made-up.apps.googleusercontent.com",
+  "video_call_site": "https://meet.example.com/"
 }

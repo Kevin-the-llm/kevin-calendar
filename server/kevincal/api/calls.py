@@ -41,6 +41,7 @@ def get_me(request):
         "household": household,
         "offers_family": _offers_family(request),
         "google_client_id": _google_client_id(request),
+        "video_call_site": request.services.video_call_site,
     }
 
 

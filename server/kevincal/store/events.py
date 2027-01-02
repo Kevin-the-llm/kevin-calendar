@@ -17,7 +17,8 @@ from .search import SearchIndex, is_match
 from .trash import DeletedOccurrenceStore
 
 # An event from before a field was there gets its default from Event.
-SEALED_FIELDS = ("title", "description", "location", "colour", "kind", "birth_year", "attachments")
+SEALED_FIELDS = ("title", "description", "location", "video_link", "colour", "kind",
+                 "birth_year", "attachments")
 
 # Merging these one by one could make an event that ends before it starts.
 TIME_FIELDS = {"all_day", "start", "end", "time_zone", "end_time_zone", "rrule", "exdates", "rdates"}

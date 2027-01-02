@@ -8,6 +8,7 @@ import '../data/days.dart';
 import '../data/event_draft.dart';
 import '../data/models.dart';
 import '../data/reminders.dart';
+import '../data/video_calls.dart';
 import 'attachments.dart';
 import 'birthday_editor.dart';
 import 'dates.dart';
@@ -204,6 +205,7 @@ class _EventDetailsState extends State<EventDetails> {
     final entry = widget.entry;
     final event = _event;
     final timeWords = TimeWords.of(widget.data.settings.timeFormat);
+    final videoCall = event == null ? null : findVideoCall(event);
     final otherZoneTime = event == null ? null : _otherZoneTime(event, timeWords);
     final isBirthday = entry.instance.isBirthday;
     return Padding(
@@ -296,6 +298,17 @@ class _EventDetailsState extends State<EventDetails> {
             _DetailRow(
               mark: const _DetailIcon(Icons.repeat),
               child: Text(repeatWords(event!.rrule!, entry.start)),
+            ),
+          if (videoCall != null)
+            _DetailRow(
+              mark: const _DetailIcon(Icons.videocam_outlined),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: FilledButton(
+                  onPressed: () => askAndOpenLink(context, videoCall),
+                  child: const Text('Join video call'),
+                ),
+              ),
             ),
           if (entry.instance.location.isNotEmpty)
             _DetailRow(
