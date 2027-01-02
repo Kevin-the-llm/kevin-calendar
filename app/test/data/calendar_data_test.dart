@@ -38,6 +38,22 @@ void main() {
     expect(data.clockNow, DateTime.utc(2026, 12, 25, 12));
   });
 
+  test('a link finds a whole day by its midnight', () {
+    final days = data.entriesBetween(_today, DateTime.utc(2026, 12, 28));
+    final away = days.firstWhere((entry) => entry.title == 'Sam is away').instance;
+
+    final entry = data.findEntry(away.eventId, DateTime.utc(2026, 12, 26, 6));
+
+    expect(entry?.title, 'Sam is away');
+  });
+
+  test('a link finds an event by its time, and nothing for an unknown one', () {
+    final walk = data.entriesBetween(_today, _tomorrow).last.instance;
+
+    expect(data.findEntry(walk.eventId, walk.start)?.title, 'Walk');
+    expect(data.findEntry('unknown', walk.start), isNull);
+  });
+
   test('a hidden calendar takes its events away', () async {
     final family = data.calendars.firstWhere((calendar) => calendar.name == 'Family');
 
