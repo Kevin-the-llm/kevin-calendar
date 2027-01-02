@@ -38,6 +38,41 @@ void main() {
     expect(data.clockNow, DateTime.utc(2026, 12, 25, 12));
   });
 
+  test('a link finds a whole day by its midnight', () {
+    final days = data.entriesBetween(_today, DateTime.utc(2026, 12, 28));
+    final away = days.firstWhere((entry) => entry.title == 'Sam is away').instance;
+
+    final entry = data.findEntry(away.eventId, DateTime.utc(2026, 12, 26, 6));
+
+    expect(entry?.title, 'Sam is away');
+  });
+
+  test('a link finds the right day of a whole day that repeats', () async {
+    const binDay = Event(
+      id: 'bin-day',
+      calendarId: 'c_work',
+      allDay: true,
+      start: '2026-12-06',
+      end: '2026-12-07',
+      title: 'Bin day',
+      rrule: 'FREQ=WEEKLY;COUNT=4',
+    );
+    await api.createEvent(binDay, key: 'bin-day');
+    await data.refresh();
+
+    final entry = data.findEntry('bin-day', DateTime.utc(2026, 12, 20, 6));
+
+    expect(entry?.start, DateTime.utc(2026, 12, 20));
+    expect(data.findEntry('bin-day', DateTime.utc(2026, 12, 22, 6)), isNull);
+  });
+
+  test('a link finds an event by its time, and nothing for an unknown one', () {
+    final walk = data.entriesBetween(_today, _tomorrow).last.instance;
+
+    expect(data.findEntry(walk.eventId, walk.start)?.title, 'Walk');
+    expect(data.findEntry('unknown', walk.start), isNull);
+  });
+
   test('a hidden calendar takes its events away', () async {
     final family = data.calendars.firstWhere((calendar) => calendar.name == 'Family');
 

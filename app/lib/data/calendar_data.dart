@@ -1234,14 +1234,21 @@ class CalendarData extends ChangeNotifier {
     return reminders;
   }
 
-  /// The event that starts at [start], if the app knows it.
+  /// The event that starts at [start], if the app knows it. [eventId] can also name
+  /// a series. A link from Kevin has the midnight of a whole day, which is not
+  /// what the app keeps, so otherwise this is the one that starts on that day.
   CalendarEntry? findEntry(String eventId, DateTime start) {
-    for (final instance in _listInstances(addDays(dayOf(start), -1), addDays(dayOf(start), 2))) {
+    final day = dayAt(start);
+    CalendarEntry? entryOnDay;
+    for (final instance in _listInstances(addDays(day, -1), addDays(day, 2))) {
       final calendar = findCalendar(instance.calendarId);
-      final isIt = instance.eventId == eventId && instance.start.isAtSameMomentAs(start);
-      if (isIt && calendar != null) return _makeEntry(instance, calendar);
+      final isIt = instance.eventId == eventId || instance.seriesId == eventId;
+      if (!isIt || calendar == null) continue;
+      final entry = _makeEntry(instance, calendar);
+      if (instance.start.isAtSameMomentAs(start)) return entry;
+      if (entry.startsOn(day)) entryOnDay ??= entry;
     }
-    return null;
+    return entryOnDay;
   }
 
   /// What home said, with the changes that it doesn't have yet.
