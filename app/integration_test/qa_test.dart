@@ -241,6 +241,7 @@ Future<void> _deleteWaterPlants(WidgetTester tester) async {
   await _tapWhenShown(tester, find.text('All events'));
   await _tapWhenShown(tester, find.text('Delete'));
   await _waitUntilGone(tester, find.text('Water plants'));
+  await _goToToday(tester);
 }
 
 /// Makes a birthday with a year, reads the age, and deletes it.
@@ -259,6 +260,7 @@ Future<void> _makeABirthday(WidgetTester tester) async {
   await _waitFor(tester, find.textContaining('Born in 1990, turns'));
   await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.delete_outline));
   await _waitUntilGone(tester, find.text("Mia's birthday"));
+  await _goToToday(tester);
 }
 
 /// Brings a deleted event back from the trash, and empties the trash.
@@ -301,6 +303,8 @@ Future<void> _seeEveryView(WidgetTester tester) async {
   await _waitFor(tester, find.text('Call Grandma'));
 }
 
+/// A new event is on tomorrow from 11:30 pm on, and the schedule stays there
+/// after a tap on it.
 Future<void> _goToToday(WidgetTester tester) =>
     _tapWhenShown(tester, _hasDrawer() ? find.byTooltip('Go to today') : find.text('Today'));
 
@@ -354,9 +358,6 @@ Future<void> _formatADescription(WidgetTester tester) async {
 
 /// Invites someone at home, looks for a time that suits them, and tells them.
 Future<void> _inviteSomeone(WidgetTester tester) async {
-  // Late in the evening the event of the steps before is on tomorrow, and the
-  // schedule stays there.
-  await _goToToday(tester);
   await _tapWhenShown(tester, find.text('Call Grandma'));
   await _tapWhenEnabled(tester, find.widgetWithIcon(IconButton, Icons.edit_outlined));
   await _type(tester, find.widgetWithText(TextField, 'Add guests'), 'sam');
