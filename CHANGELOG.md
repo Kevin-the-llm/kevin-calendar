@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.36.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.35.0...v0.36.0) (2027-01-02)
+
+
+### Features
+
+* format descriptions with bold, italic, lists and links ([#110](https://github.com/Kevin-the-llm/kevin-calendar/issues/110)) ([db12b87](https://github.com/Kevin-the-llm/kevin-calendar/commit/db12b87d3b1b0aacec25f6f0b5ce1ce837298f40))
+
 ## [0.35.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.34.0...v0.35.0) (2027-01-02)
 
 
