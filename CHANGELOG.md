@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.35.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.34.0...v0.35.0) (2027-01-02)
+
+
+### Features
+
+* print the days on the screen ([#97](https://github.com/Kevin-the-llm/kevin-calendar/issues/97)) ([463a24d](https://github.com/Kevin-the-llm/kevin-calendar/commit/463a24d9caacbcb089dea51ab1c22a8fe567cd8c))
+
 ## [0.34.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.33.0...v0.34.0) (2027-01-01)
 
 
