@@ -46,8 +46,28 @@ TextEditingValue toggleMark(TextEditingValue value, String mark) {
   while (end < text.length && _letterOrDigit.hasMatch(text[end])) {
     end++;
   }
+  return _leaveMarksOut(text, start, end);
+}
+
+/// The selection without the marks at its ends, if it is a marked text as a whole.
+(int, int) _leaveMarksOut(String text, int start, int end) {
+  for (final mark in const [boldMark, italicMark, boldMark]) {
+    if (!_isMarked(text.substring(start, end), mark)) continue;
+    start += mark.length;
+    end -= mark.length;
+  }
   return (start, end);
 }
+
+/// Whether [words] are one line between two of [mark]. "**a** or **b**" isn't.
+bool _isMarked(String words, String mark) {
+  if (words.length <= 2 * mark.length || words.contains('\n')) return false;
+  if (!words.startsWith(mark) || !words.endsWith(mark)) return false;
+  return !_withoutEnds(words, mark).contains(mark);
+}
+
+String _withoutEnds(String words, String mark) =>
+    words.substring(mark.length, words.length - mark.length);
 
 /// Where [mark] stands on both sides of the words, maybe with the other mark in
 /// between. Returns null when it doesn't.
@@ -70,16 +90,35 @@ String? _markOnBothSides(String text, int start, int end) {
   return null;
 }
 
-/// Marks each line by itself, because a mark ends with its line.
+/// Marks each line by itself, because a mark ends with its line. Lines that are
+/// all marked become plain.
 String _markLines(String words, String mark) {
   if (!words.contains('\n')) return '$mark$words$mark';
-  final lines = <String>[];
-  for (final line in words.split('\n')) {
-    final listMark = _listMark.firstMatch(line)?[0] ?? '';
-    final rest = line.substring(listMark.length).trim();
-    lines.add(rest.isEmpty ? line : '$listMark$mark$rest$mark');
+  final lines = words.split('\n');
+  final isPlain = lines.any((line) {
+    final (_, rest) = _splitListMark(line);
+    return rest.isNotEmpty && !_isMarked(rest, mark);
+  });
+  final newLines = <String>[];
+  for (final line in lines) {
+    final (listMark, rest) = _splitListMark(line);
+    if (rest.isEmpty) {
+      newLines.add(line);
+    } else if (!isPlain) {
+      newLines.add('$listMark${_withoutEnds(rest, mark)}');
+    } else if (_isMarked(rest, mark)) {
+      newLines.add(line);
+    } else {
+      newLines.add('$listMark$mark$rest$mark');
+    }
   }
-  return lines.join('\n');
+  return newLines.join('\n');
+}
+
+/// Splits a line into its "- " or "1. ", if it has one, and its words.
+(String, String) _splitListMark(String line) {
+  final listMark = _listMark.firstMatch(line)?[0] ?? '';
+  return (listMark, line.substring(listMark.length).trim());
 }
 
 /// Makes the selected lines a list, or plain lines again if they are one.

@@ -33,7 +33,12 @@ void main() {
       ('a **|**', 'a |'),
       ('_|big|_', '_**|big|**_'),
       ('**_|big|_**', '_|big|_'),
+      ('a |**big**| b', 'a |big| b'),
+      ('|_**big**_|', '_|big|_'),
+      ('|**a** or **b**|', '**|**a** or **b**|**'),
       ('|- one\n\ntwo|', '|- **one**\n\n**two**|'),
+      ('|- **one**\n\n**two**|', '|- one\n\ntwo|'),
+      ('|**one**\ntwo|', '|**one**\n**two**|'),
     ]) {
       expect(_write(toggleMark(_read(before), boldMark)), after, reason: before);
     }
