@@ -9,7 +9,7 @@ from ..ical.colours import OWN_COLOUR_PROPERTY, read_colour
 from ..ical.files import find_uid, read_calendar
 from ..ical.guests import without_people
 from ..ical.parts import NotACalendar
-from ..ical.reader import KIND_PROPERTY, CannotRead, EventReader
+from ..ical.reader import KIND_PROPERTY, VIDEO_PROPERTIES, CannotRead, EventReader
 from ..repeats import is_by_rule
 from .importer import ImportTarget, find_main, make_uid, read_group
 
@@ -193,9 +193,9 @@ def _read_one_event(content):
 
 
 def _keep_unsaid(group, old_events):
-    """Keeps an event private, and its colour, when the app's file doesn't mention
-    them: some apps drop what they don't know, and others could read it then. A
-    birthday stays one too."""
+    """Keeps an event private, its colour and its video call when the app's file
+    doesn't mention them: some apps drop what they don't know, and others could
+    read a private event then. A birthday stays one too."""
     for read_event in (group.main, *group.occurrences):
         old_event = old_events.get(read_event.recurrence_id) or old_events.get(None)
         if old_event is None:
@@ -206,6 +206,8 @@ def _keep_unsaid(group, old_events):
             kept_fields["visibility"] = old_event.visibility
         if "COLOR" not in read_event.names or _lost_its_mix(read_event, old_event):
             kept_fields["colour"] = old_event.colour
+        if VIDEO_PROPERTIES.isdisjoint(read_event.names):
+            kept_fields["video_link"] = old_event.video_link
         read_event.event = dataclasses.replace(read_event.event, **kept_fields)
     old_main = old_events.get(None)
     if old_main is not None and old_main.kind == BIRTHDAY and KIND_PROPERTY not in group.main.names:

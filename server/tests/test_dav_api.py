@@ -200,6 +200,20 @@ class WriteTest(DavTestCase):
         event = self.call_ok("GET", f"/v1/events/{LUNCH_ID}")
         self.assertEqual((event["title"], event["visibility"], event["colour"]), ("Brunch", "private", "teal"))
 
+    def test_a_video_call_stays_until_an_app_picks_another(self):
+        link = "https://meet.example.com/lunch"
+        self.make_event(video_link=link)
+        content, _etag = self.read(LUNCH_NAME)
+        lines = [line for line in content.splitlines() if "CONFERENCE" not in line]
+        without_link = "\r\n".join(lines)
+        other_link = content.replace(link, "https://meet.example.com/brunch")
+        for changed_content, expected_link in (
+                (content, link), (without_link, link), (other_link, "https://meet.example.com/brunch")):
+            with self.subTest(expected_link=expected_link):
+                answer = self.dav("PUT", self.folder + LUNCH_NAME, changed_content.encode())
+                self.assertEqual(answer.status, 204)
+                self.assertEqual(self.call_ok("GET", f"/v1/events/{LUNCH_ID}")["video_link"], expected_link)
+
     def test_a_mixed_colour_stays_until_an_app_picks_another(self):
         self.make_event(colour="#FF2968")
         content, _etag = self.read(LUNCH_NAME)
