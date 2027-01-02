@@ -35,6 +35,12 @@ class SearchApiTest(CalendarApiTestCase):
             with self.subTest(words=words):
                 self.assertEqual(self.search(words), ([], []))
 
+    def test_finds_formatted_words(self):
+        self.make("Exam", description="Bring _a pen_, **two** _rulers_ and snake_case")
+        for words in ["pen", "two", "rulers", "a", "case", "snake_case"]:
+            with self.subTest(words=words):
+                self.assertEqual(self.search(words), (["Exam"], []))
+
     def test_finds_words_that_have_no_spaces_between_them(self):
         self.make("東京の会議")
         self.assertEqual(self.search("会議"), (["東京の会議"], []))

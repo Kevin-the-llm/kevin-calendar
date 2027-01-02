@@ -11,6 +11,7 @@ import '../data/models.dart';
 import '../data/repeat_rule.dart';
 import 'attachments.dart';
 import 'dates.dart';
+import 'description_field.dart';
 import 'editor_rows.dart';
 import 'birthday_editor.dart';
 import 'calendar_screen.dart';
@@ -94,7 +95,7 @@ class EventEditor extends StatefulWidget {
 class _EventEditorState extends State<EventEditor> {
   late final _title = TextEditingController(text: _draft.title);
   late final _location = TextEditingController(text: _draft.location);
-  late final _description = TextEditingController(text: _draft.description);
+  late final _description = DescriptionController(text: _draft.description);
 
   /// A guest that the person is typing.
   final _nextGuest = TextEditingController();
@@ -440,12 +441,7 @@ class _EventEditorState extends State<EventEditor> {
         ),
       _buildCalendar(),
       _buildReminders(),
-      EditorText(
-        icon: Icons.notes,
-        hint: 'Add a description',
-        controller: _description,
-        isLong: true,
-      ),
+      DescriptionField(controller: _description),
       AttachmentRows(
         api: widget.data.api,
         attachments: _draft.attachments,

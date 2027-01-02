@@ -3,7 +3,8 @@
 import re
 import unicodedata
 
-WORD = re.compile(r"\w+")
+# Without the underscore, which marks italic words in a description.
+WORD = re.compile(r"[^\W_]+")
 
 # Scripts that are written without spaces between words: Thai, Lao, Myanmar,
 # Khmer, Japanese and Chinese. Each character counts as a word there.

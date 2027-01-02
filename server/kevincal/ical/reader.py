@@ -13,7 +13,7 @@ from .alarms import read_duration, read_reminders
 from .colours import OWN_COLOUR_PROPERTY, read_colour, read_own_colour
 from .parts import first_by_name, read_lines, split_alarms
 from .rules import UnusualRule, read_file_rule, require_quick
-from .texts import read_text, to_plain_text
+from .texts import read_text, to_marked_text
 
 LONGEST_TITLE = 1000
 LONGEST_LOCATION = 1000
@@ -265,7 +265,7 @@ def _convert(clock, old_zone, new_zone):
 
 def _read_words(found, notes):
     """Returns the title, the place and the description."""
-    description = to_plain_text(_text_of(found, "DESCRIPTION"))
+    description = to_marked_text(_text_of(found, "DESCRIPTION"))
     for name, words in (("X-GOOGLE-CONFERENCE", "Video call"), ("ATTACH", "Attachment")):
         link = _text_of(found, name)
         if link.startswith("https://") and link not in description:

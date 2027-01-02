@@ -200,7 +200,7 @@ class GoogleApiTest(ImportTestCase):
         self.assertEqual((lunch["location"], lunch["colour"]), ("12 Rue Cler; Paris", "red"))
         self.assertEqual(lunch["reminders"], [10])
         self.assertEqual(
-            lunch["description"], "Bring the plans\n\nVideo call: https://meet.google.com/abc-defg-hij")
+            lunch["description"], "Bring **the plans**\n\nVideo call: https://meet.google.com/abc-defg-hij")
         away = self.get_by_title("Away")
         self.assertEqual((away["start"], away["end"], away["all_day"]), ("2027-03-01", "2027-03-04", True))
         self.assertEqual((away["busy"], away["visibility"], away["reminders"]), (False, "private", None))

@@ -34,7 +34,7 @@ class GoogleImportTest(ImportTestCase):
         self.assertEqual(event["reminders"], [10, 1440])
         self.assertEqual(
             event["description"],
-            "Bring the plans\N{NO-BREAK SPACE}please.\nSee the plans (https://example.com/plans)\n\n"
+            "Bring the **plans**\N{NO-BREAK SPACE}please.\nSee [the plans](https://example.com/plans)\n\n"
             "Video call: https://meet.google.com/abc-defg-hij")
 
     def test_a_series_keeps_its_deleted_and_changed_days(self):

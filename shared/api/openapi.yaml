@@ -2029,7 +2029,12 @@ components:
       properties:
         calendar_id: {type: string}
         title: {type: string, maxLength: 1000}
-        description: {type: string, maxLength: 20000}
+        description:
+          type: string
+          maxLength: 20000
+          description: >-
+            Can have marks for the app: **bold**, _italic_, [words](https://address),
+            and lines that start with "- " for a list.
         location: {type: string, maxLength: 1000}
         all_day: {type: boolean}
         start:

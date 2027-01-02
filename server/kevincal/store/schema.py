@@ -303,4 +303,9 @@ MIGRATIONS = [
     );
     CREATE INDEX dav_names_by_name ON dav_names (name_key);
     """,
+    """
+    -- The underscore is no part of a word any more. The next start writes the words
+    -- of every event again.
+    DELETE FROM event_numbers;
+    """,
 ]
