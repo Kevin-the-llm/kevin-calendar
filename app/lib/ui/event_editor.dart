@@ -137,6 +137,7 @@ class _EventEditorState extends State<EventEditor> {
   void _readTextFields() {
     _draft.title = _title.text;
     _draft.location = _location.text;
+    _draft.videoLink = _videoLink.text.trim();
     _draft.description = _description.text;
   }
 
@@ -203,10 +204,10 @@ class _EventEditorState extends State<EventEditor> {
     if (navigator.mounted) await offerToTellGuests(navigator.context, widget.data);
   }
 
-  /// Puts the typed link of the video call in the draft. Returns what is wrong
+  /// Completes the link of the video call in the draft. Returns what is wrong
   /// with it, or null.
   String? _readVideoLink() {
-    final typed = _videoLink.text.trim();
+    final typed = _draft.videoLink;
     final link = typed.isEmpty ? '' : readVideoLink(typed);
     if (link == null) return 'The video call needs an https:// link.';
     _draft.videoLink = link;

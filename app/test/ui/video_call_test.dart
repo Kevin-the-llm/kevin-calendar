@@ -48,6 +48,13 @@ void main() {
     expect('$opened', matches(r'^https://meet\.example\.com/[a-z2-9]{20}$'));
   });
 
+  testWidgets('closing asks before a new call is lost', (tester) async {
+    await _openEditor(tester);
+    await tapOn(tester, find.text('New call'));
+    await tapOn(tester, find.byTooltip('Close without saving'));
+    expect(find.text('Discard'), findsOneWidget);
+  });
+
   testWidgets('a link that is not https is not saved', (tester) async {
     final field = await _openEditor(tester);
     await tester.ensureVisible(field);
