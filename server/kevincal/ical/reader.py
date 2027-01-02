@@ -32,11 +32,14 @@ FILE_TIME = re.compile(r"(\d{8})(?:T(\d{6})(Z?))?")
 # For an event that has occurrences beside the first one, but no rule.
 RULE_FOR_ONCE = "FREQ=DAILY;COUNT=1"
 
+# Only our own files say that an event is a birthday.
+KIND_PROPERTY = "X-KEVIN-KIND"
+
 # Every other property is kept as it is, for the export.
 KNOWN_PROPERTIES = {
     "UID", "DTSTAMP", "LAST-MODIFIED", "SEQUENCE", "DTSTART", "DTEND", "DURATION", "RECURRENCE-ID",
     "RRULE", "RDATE", "EXDATE", "SUMMARY", "DESCRIPTION", "LOCATION", "STATUS", "CLASS", "TRANSP",
-    "COLOR", OWN_COLOUR_PROPERTY, "X-KEVIN-REMINDERS", "X-KEVIN-KIND", "X-KEVIN-BIRTH-YEAR",
+    "COLOR", OWN_COLOUR_PROPERTY, "X-KEVIN-REMINDERS", KIND_PROPERTY, "X-KEVIN-BIRTH-YEAR",
 }
 
 # The standard's name, and the one that Google writes.
@@ -55,13 +58,14 @@ class ReadEvent:
     """An event of a file. Its Event has no id and no calendar yet.
 
     reminders is None when the file says nothing about them. recurrence_id is
-    only there for a changed occurrence."""
+    only there for a changed occurrence. names has the properties of the file."""
 
     event: Event
     reminders: list | None
     extra: list
     notes: list
     recurrence_id: str | None = None
+    names: frozenset = frozenset()
 
 
 @dataclasses.dataclass(frozen=True)
@@ -108,7 +112,7 @@ class EventReader:
         if series is None:
             event = _read_kind(self._read_repeats(event, lines, extra, notes), found)
         reminders = read_reminders(found.get("X-KEVIN-REMINDERS"), alarm_blocks, event, notes, self.read_moment)
-        return ReadEvent(event, reminders, extra, notes, recurrence_id)
+        return ReadEvent(event, reminders, extra, notes, recurrence_id, frozenset(found))
 
     def _read_time(self, value, zone_name, notes):
         """Reads 20261225, 20261225T140000 or 20261225T130000Z."""
@@ -322,7 +326,7 @@ def _read_choices(found):
 
 def _read_kind(event, found):
     """Returns the event as a birthday, if the file says so and it can be one."""
-    if _word_of(found, "X-KEVIN-KIND") != BIRTHDAY.upper():
+    if _word_of(found, KIND_PROPERTY) != BIRTHDAY.upper():
         return event
     year = _word_of(found, "X-KEVIN-BIRTH-YEAR")
     has_year = re.fullmatch("[0-9]{4}", year) is not None and int(year) >= FIRST_YEAR

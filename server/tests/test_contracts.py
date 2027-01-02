@@ -41,6 +41,7 @@ CALLS_WITHOUT_KEY = {
     # The answers have a secret in them, which must not be kept.
     ("/v1/google/access", "post"),
     ("/v1/calendars/{id}/feed", "post"),
+    ("/v1/app-passwords", "post"),
     # A second try only sends what is missing.
     ("/v1/events/{id}/invitations", "post"),
     ("/v1/events/{id}/answer", "post"),

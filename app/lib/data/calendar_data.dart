@@ -421,6 +421,16 @@ class CalendarData extends ChangeNotifier {
     return _callHome(_loadShownDays);
   }
 
+  /// Loads these days too, and goes on showing the ones from before.
+  Future<void> showAlso(DateTime firstDay, DateTime dayAfter) {
+    final shownFirst = _firstDay ?? firstDay;
+    final shownAfter = _dayAfter ?? dayAfter;
+    return show(
+      firstDay.isBefore(shownFirst) ? firstDay : shownFirst,
+      dayAfter.isAfter(shownAfter) ? dayAfter : shownAfter,
+    );
+  }
+
   /// Loads the tasks that are missing. Not one of the calls in [_callHome],
   /// because the events never wait for the tasks.
   Future<void> loadTasks() async {

@@ -87,8 +87,7 @@ class ChangeStore:
         Returns None when the app has to start again: the log doesn't go back that
         far, the cursor is from another store, there are too many, or the person
         may see something else now."""
-        oldest = self.database.row("SELECT COALESCE(MIN(seq), 1) AS seq FROM changes")["seq"]
-        if cursor < oldest - 1 or cursor > self.latest():
+        if not self._reaches_back_to(cursor):
             return None
         starts_again = self.database.row(
             "SELECT 1 FROM changes WHERE seq > ? AND user_id = ? AND starts_again", (cursor, user_id))
@@ -101,6 +100,26 @@ class ChangeStore:
         if len(rows) > MOST_CHANGES:
             return None
         return [row["event_id"] for row in rows]
+
+    def list_events_in(self, user_id, calendar_id, cursor):
+        """Returns the ids of the events that changed in a calendar after cursor, or
+        for this person only. An event that left the calendar counts too.
+
+        Returns None when the log doesn't go back that far."""
+        if not self._reaches_back_to(cursor):
+            return None
+        rows = self.database.rows(
+            "SELECT DISTINCT event_id FROM changes WHERE seq > :cursor AND event_id IS NOT NULL "
+            "AND (calendar_id = :calendar_id OR (user_id = :user_id "
+            "AND event_id IN (SELECT id FROM events WHERE calendar_id = :calendar_id)))",
+            {"user_id": user_id, "calendar_id": calendar_id, "cursor": cursor})
+        return [row["event_id"] for row in rows]
+
+    def _reaches_back_to(self, cursor):
+        """Returns whether the log has everything after cursor. It doesn't when the
+        cursor is too old or from another store."""
+        oldest = self.database.row("SELECT COALESCE(MIN(seq), 1) AS seq FROM changes")["seq"]
+        return oldest - 1 <= cursor <= self.latest()
 
     def wait(self, user_id, seen, timeout):
         """Waits until there is a change for the person after the seq seen.

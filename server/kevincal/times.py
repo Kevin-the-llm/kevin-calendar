@@ -58,6 +58,11 @@ def format_utc(moment):
     return moment.astimezone(datetime.UTC).strftime(UTC_FORMAT)
 
 
+def format_seconds(seconds):
+    """Writes the seconds of a clock like time.time() in the API's form."""
+    return format_utc(datetime.datetime.fromtimestamp(seconds, datetime.UTC))
+
+
 def offset_minutes(moment, time_zone):
     """Returns how far a zone's clocks are ahead of UTC at a moment."""
     offset = moment.astimezone(zoneinfo.ZoneInfo(time_zone)).utcoffset()

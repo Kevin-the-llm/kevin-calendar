@@ -27,6 +27,7 @@ signing out signs out all of them
 - **Your calendars.** Bring them in from Google with one tap on Android, or from other
   apps as files, and take them out as files. Subscribe to a calendar from a link, or
   to a country's holidays.
+- **On paper.** Print the days that are on the screen.
 - **Your tasks.** With [Kevin Tasks](https://github.com/kevin-the-llm/kevin-tasks) at
   home, your open tasks are drawn between your events. You can add, finish and
   reschedule them here too. Everything else about a task is in Kevin Tasks.
@@ -38,7 +39,8 @@ signing out signs out all of them
   days, on your own model. He only writes words. You save. If you turn on Kevin's
   memory, he also reads your coming events and reminds you of what to bring.
 
-Not there yet: calendar apps that connect with CalDAV.
+Other calendar apps, like Apple Calendar, Thunderbird and DAVx5, can read and change
+the same calendars (CalDAV, see below).
 
 To run it at home, use the [kevin-deploy](https://github.com/kevin-the-llm/kevin-deploy)
 chart (`calendar.enabled`). The app comes from the
@@ -86,9 +88,10 @@ Every setting is an environment variable.
 | `KEVINCAL_LOG_KEY` | Optional: the key that hides ids in the logs, so they match across restarts |
 | `KEVINCAL_PORT`, `KEVINCAL_METRICS_PORT` | The API (8080) and Prometheus `/metrics` (9100). `/metrics` has no login: never publish 9100 |
 
-The web app and the API share one host. The ingress sends `/v1/` and `/feeds/` to
-the service and everything else to the web image. A path under `/feeds/` is a
-secret, so keep those out of the ingress's log. Calendar files to import need a
+The web app and the API share one host. The ingress sends `/v1/`, `/feeds/`, `/dav/`
+and `/.well-known/caldav` to the service and everything else to the web image. A path
+under `/feeds/` is a secret, and one under `/dav/` can say something about an event, so
+keep those out of the ingress's log. Calendar files to import need a
 body size of 14 MB. The web image passes sign-in calls at
 `/kevin/api/auth/` to LibreChat at `KEVIN_CHAT_URL` (default
 `http://librechat:3080`), so the login cookie belongs to the calendar's host. It
@@ -102,6 +105,19 @@ network. If it is wrong, the whole household shares one limit.
 Kevin's prompts are in `server/kevincal/kevin/prompts/`. After a change to one, run
 `python -m kevincal.kevin.evaluate` where the service runs. It tries made-up cases
 on the real model.
+
+## Other calendar apps
+
+The settings have "Sync with other calendar apps". It makes a password for each app,
+and shows the address and user name to type there. The service speaks CalDAV (RFC
+4791) with sync tokens (RFC 6578) at `/dav/`, so changes go both ways.
+
+- An app that doesn't know your home's own certificate refuses to connect. Install the
+  certificate on that device first.
+- Calendars are made, renamed, shared and deleted in Kevin Calendar only. Another app
+  can change the events in those that the person may change.
+- Reminders belong to one person. Those that another app sends are that person's only.
+- There are no tasks, and no invitations go out: each app sends its own.
 
 ## Import from Google
 

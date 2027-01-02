@@ -84,7 +84,7 @@ class _SharingCardState extends State<SharingCard> {
       icon: person == _everyone ? Icons.group_outlined : Icons.person_outline,
       onTap: isOwner ? null : () => _change([person], currentRole: role),
       trailing: isOwner ? null : const EditorIcon(Icons.keyboard_arrow_down),
-      child: _TwoLines(title: words ?? person.name, details: roleWords(role)),
+      child: TwoLines(title: words ?? person.name, details: roleWords(role)),
     );
   }
 
@@ -114,26 +114,11 @@ class SharedByCard extends StatelessWidget {
     rows: [
       EditorRow(
         icon: Icons.person_outline,
-        child: _TwoLines(
+        child: TwoLines(
           title: 'From ${calendar.owner.name}',
           details: 'You can: ${roleWords(calendar.role).toLowerCase()}',
         ),
       ),
     ],
-  );
-}
-
-class _TwoLines extends StatelessWidget {
-  const _TwoLines({required this.title, required this.details});
-
-  final String title, details;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 12),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [Text(title), SmallText(details)],
-    ),
   );
 }

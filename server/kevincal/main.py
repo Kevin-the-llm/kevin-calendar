@@ -25,11 +25,14 @@ from .memory.plans import PlanFinder
 from .memory.reporter import PlanReporter
 from .metrics import Registry
 from .store.answers import AnswerStore
+from .store.app_passwords import AppPasswordStore
 from .store.busy_times import BusyTimes
 from .store.calendars import CalendarStore
 from .store.changes import ChangeStore
 from .store.crypto import Keyring
 from .store.database import Database
+from .store.dav_objects import DavObjectStore
+from .store.dav_writer import DavWriter
 from .store.debug_reports import DebugReportStore
 from .store.events import EventStore
 from .store.exporter import Exporter
@@ -142,9 +145,10 @@ def make_services(environment):
     calendars = CalendarStore(database, changes)
     events = EventStore(database, changes, calendars)
     importer = Importer(database, calendars, events)
+    exporter = Exporter(database, calendars, events)
+    dav_objects = DavObjectStore(database, calendars, events, changes, exporter)
     subscriptions = SubscriptionStore(database, changes)
     people = PeopleStore(database, changes, time_zone)
-    exporter = Exporter(database, calendars, events)
     plans = PlanFinder(database, calendars, events, subscriptions)
     metrics = Registry()
     return Services(
@@ -162,6 +166,9 @@ def make_services(environment):
         subscriber=Subscriber(calendars, subscriptions, importer, make_fetcher(environment), metrics),
         files=FileStore(database, calendars, events),
         feed_tokens=FeedTokenStore(database, changes, calendars),
+        app_passwords=AppPasswordStore(database),
+        dav_objects=dav_objects,
+        dav_writer=DavWriter(database, calendars, events, importer, dav_objects),
         google_access=make_google_access(environment),
         video_call_site=read_call_site(environment.get("KEVINCAL_VIDEO_CALL_SITE")),
         google=GoogleCalendarClient(open_without_redirects()),
@@ -191,7 +198,8 @@ def main():
     threading.Thread(target=metrics_server.serve_forever, daemon=True).start()
 
     housekeeping = Housekeeping(
-        services.events, services.trash, services.files, services.changes, services.answers)
+        services.events, services.trash, services.files, services.changes, services.answers,
+        services.dav_objects)
     housekeeping.start()
     services.subscriber.start()
     services.plan_reporter.start()

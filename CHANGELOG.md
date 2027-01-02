@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.34.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.33.0...v0.34.0) (2027-01-01)
+
+
+### Features
+
+* sync both ways with other calendar apps ([#94](https://github.com/Kevin-the-llm/kevin-calendar/issues/94)) ([1c05c6d](https://github.com/Kevin-the-llm/kevin-calendar/commit/1c05c6dccf19c33999d0dc738e0b04a9ff9553fd))
+
+## [0.33.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.32.0...v0.33.0) (2027-01-01)
+
+
+### Features
+
+* attach files to events ([#101](https://github.com/Kevin-the-llm/kevin-calendar/issues/101)) ([80c64e8](https://github.com/Kevin-the-llm/kevin-calendar/commit/80c64e81fc9d462d285733de64c2989e4575faa0))
+
 ## [0.32.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.31.0...v0.32.0) (2027-01-01)
 
 

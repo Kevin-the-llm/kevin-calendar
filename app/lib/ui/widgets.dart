@@ -98,6 +98,22 @@ class SmallText extends StatelessWidget {
       Text(words, style: TextStyle(fontSize: 13, color: context.palette.soft));
 }
 
+/// A row's text with a quieter one under it.
+class TwoLines extends StatelessWidget {
+  const TwoLines({super.key, required this.title, required this.details});
+
+  final String title, details;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [Text(title), SmallText(details)],
+    ),
+  );
+}
+
 /// A labelled text field on a card.
 class LabeledField extends StatelessWidget {
   const LabeledField({
