@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.37.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.36.0...v0.37.0) (2027-01-02)
+
+
+### Features
+
+* add a video call to an event and join it with one tap ([#114](https://github.com/Kevin-the-llm/kevin-calendar/issues/114)) ([5eb9a53](https://github.com/Kevin-the-llm/kevin-calendar/commit/5eb9a53937b204242adcafa7a7cb770ae628f9d9))
+* open whole days and repeating events from Kevin's links ([#112](https://github.com/Kevin-the-llm/kevin-calendar/issues/112)) ([68dc4ec](https://github.com/Kevin-the-llm/kevin-calendar/commit/68dc4ecbde65b365a53e9713e5678cf7fc9e7f77))
+
 ## [0.36.0](https://github.com/Kevin-the-llm/kevin-calendar/compare/v0.35.0...v0.36.0) (2027-01-02)
 
 
