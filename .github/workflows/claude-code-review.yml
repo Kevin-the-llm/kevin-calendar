@@ -24,7 +24,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
-    uses: kevin-the-llm/.github/.github/workflows/claude-code-review.yml@main
+    uses: kevin-the-llm/.github/.github/workflows/claude-code-review.yml@3a218d30bc7a827995487f9ff281a22a9900f4b1 # main
     with:
       review_every_push: true
       # A few lines on what this repo is, what it talks to and how it ships.
