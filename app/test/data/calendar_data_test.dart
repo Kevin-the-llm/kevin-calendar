@@ -47,6 +47,25 @@ void main() {
     expect(entry?.title, 'Sam is away');
   });
 
+  test('a link finds the right day of a whole day that repeats', () async {
+    const binDay = Event(
+      id: 'bin-day',
+      calendarId: 'c_work',
+      allDay: true,
+      start: '2026-12-06',
+      end: '2026-12-07',
+      title: 'Bin day',
+      rrule: 'FREQ=WEEKLY;COUNT=4',
+    );
+    await api.createEvent(binDay, key: 'bin-day');
+    await data.refresh();
+
+    final entry = data.findEntry('bin-day', DateTime.utc(2026, 12, 20, 6));
+
+    expect(entry?.start, DateTime.utc(2026, 12, 20));
+    expect(data.findEntry('bin-day', DateTime.utc(2026, 12, 22, 6)), isNull);
+  });
+
   test('a link finds an event by its time, and nothing for an unknown one', () {
     final walk = data.entriesBetween(_today, _tomorrow).last.instance;
 
